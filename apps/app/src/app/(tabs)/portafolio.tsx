@@ -147,6 +147,7 @@ function PortfolioView({ t }: { t: Theme }) {
             <Text style={[s.buttonText, editing && { color: t.accentText }]}>{editing ? "Listo" : "Editar"}</Text>
           </Pressable>
         )}
+        <Pressable onPress={() => router.push("/lote")} style={s.button}><Text style={s.buttonText}>＋ En lote</Text></Pressable>
         <ViewToggle t={t} view={view} onChange={(v) => { setView(v); saveViewMode(v); }} />
         <Pressable onPress={logout} style={s.button}><Text style={s.buttonText}>Salir</Text></Pressable>
       </View>
@@ -197,6 +198,7 @@ function PortfolioView({ t }: { t: Theme }) {
             <Text style={s.muted}>Tu portafolio está vacío.</Text>
             <Text style={s.muted}>En Buscar o Explorar, toca "Seleccionar", elige varias y agrégalas; o usa el botón de la ficha de cada carta.</Text>
             <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>Buscar cartas</Text></Pressable>
+            <Pressable onPress={() => router.push("/lote")}><Text style={s.link}>o pega tu lista y agrégalas en lote</Text></Pressable>
           </View>
         ) : <ActivityIndicator style={{ margin: 24 }} color={t.accent} />
       }

@@ -157,3 +157,22 @@ test("alertas: límite del plan gratis, se cumplen con el precio actual y se bor
   list = (await app.inject({ url: "/alerts", headers: auth(token) })).json();
   assert.equal(list.alerts[0].triggered_at, null);
 });
+
+test("lote: lee cantidades y busca cada línea", async () => {
+  const { parseLine } = await import("../src/batch.js");
+  assert.deepEqual(parseLine("3x Charizard 4/102"), { qty: 3, text: "Charizard 4/102" });
+  assert.deepEqual(parseLine("- Pikachu x2"), { qty: 2, text: "Pikachu" });
+  assert.deepEqual(parseLine("2 Booster Box"), { qty: 2, text: "Booster Box" });
+  assert.deepEqual(parseLine("Charizard 4/102"), { qty: 1, text: "Charizard 4/102" });
+  assert.equal(parseLine("   "), null);
+
+  const { token } = (await app.inject({ method: "POST", url: "/auth/login", payload: { email: EMAIL, password: "secreto123" } })).json();
+  assert.equal((await app.inject({ method: "POST", url: "/portfolio/match", payload: { lines: ["x"] } })).statusCode, 401);
+  const r = (await app.inject({
+    method: "POST", url: "/portfolio/match", headers: auth(token), payload: { lines: ["2x carta uno", "", "caja sellada"], game: GAME },
+  })).json();
+  assert.equal(r.lines.length, 2);
+  assert.equal(r.lines[0].quantity, 2);
+  assert.equal(r.lines[0].candidates[0].id, 990101);
+  assert.equal(r.lines[1].candidates[0].id, 990102);
+});

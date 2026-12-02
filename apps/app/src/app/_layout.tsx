@@ -41,6 +41,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: wide }} />
         <Stack.Screen name="card/[id]" options={{ title: "Carta" }} />
         <Stack.Screen name="set/[id]" options={{ title: "Set" }} />
+        <Stack.Screen name="lote" options={{ title: "Agregar en lote" }} />
         <Stack.Screen name="privacidad" options={{ title: "Aviso de privacidad" }} />
         <Stack.Screen name="terminos" options={{ title: "Términos de uso" }} />
       </Stack>
