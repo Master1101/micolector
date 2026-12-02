@@ -1,11 +1,15 @@
-// Buscador de cartas reutilizable: la pestaña Buscar (todos los sets) y la página de un set (fijo).
+// Buscador reutilizable: pestaña Buscar, búsqueda desde Explorar y página de un set (fijo).
+// Busca cartas y producto sellado, sugiere sets, muestra lista o cuadrícula y permite elegir varias para el portafolio.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Link } from "expo-router";
-import { CardImage } from "@/components/card-image";
-import { ChangeBadge, Chip } from "@/components/chip";
+import { Link, useRouter } from "expo-router";
+import { Chip } from "@/components/chip";
 import { FilterPanel } from "@/components/filter-panel";
-import { api, PAGE_SIZE, type Game, type SearchFilters, type SearchResult, type SetHit, type Sort } from "@/lib/api";
+import {
+  ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode,
+} from "@/components/product-views";
+import { api, PAGE_SIZE, type Game, type Kind, type SearchFilters, type SearchResult, type SetHit, type Sort } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
 
@@ -20,22 +24,37 @@ const SORT_OPTIONS: { value: Sort; label: string; needsText?: boolean; setOnly?:
   { value: "name", label: "Nombre A-Z" },
 ];
 
+const KINDS: { value: Kind; label: string }[] = [
+  { value: "all", label: "Todo" },
+  { value: "cards", label: "Cartas" },
+  { value: "sealed", label: "Sellado" },
+];
+
 /** Cuántos filtros extra (del panel) están activos. */
 function activeExtras(f: SearchFilters, locked: boolean) {
   return [f.rarity, locked ? undefined : f.set, f.variant, f.min, f.max].filter((v) => v !== undefined).length;
 }
 
-/**
- * Con `locked`, la búsqueda queda dentro de un set: sin selector de juego ni de set, y orden por número.
- * `top` se muestra arriba de la caja de búsqueda (encabezado del set).
- */
-export function CardSearch({ locked, top }: { locked?: { game: number; set: number }; top?: ReactNode }) {
+export function CardSearch({
+  locked, top, autoFocus, onCancel,
+}: {
+  /** Búsqueda dentro de un set: sin selector de juego ni de set, orden por número. */
+  locked?: { game: number; set: number };
+  /** Se muestra arriba de la caja de búsqueda (encabezado del set). */
+  top?: ReactNode;
+  autoFocus?: boolean;
+  /** Si existe, aparece "Cancelar" junto a la caja (búsqueda abierta desde Explorar). */
+  onCancel?: () => void;
+}) {
   const t = useTheme();
   const s = useMemo(() => styles(t), [t]);
   const money = useMoney();
+  const router = useRouter();
+  const { user } = useAuth();
+  const { cols, tileWidth } = useGridColumns();
   const [q, setQ] = useState("");
   const [games, setGames] = useState<Game[]>([]);
-  const base: SearchFilters = locked ? { cardsOnly: true, game: locked.game, set: locked.set } : { cardsOnly: true };
+  const base: SearchFilters = locked ? { game: locked.game, set: locked.set } : {};
   const [filters, setFilters] = useState<SearchFilters>(base);
   const [setHits, setSetHits] = useState<SetHit[]>([]);
   const [showFilters, setShowFilters] = useState(false);
@@ -43,6 +62,11 @@ export function CardSearch({ locked, top }: { locked?: { game: number; set: numb
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<ViewMode>(readViewMode);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Map<number, SearchResult>>(new Map());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const request = useRef(0);
 
   useEffect(() => {
@@ -54,20 +78,23 @@ export function CardSearch({ locked, top }: { locked?: { game: number; set: numb
   // Sin texto, "Relevancia" no aplica: se exploran las que más subieron (o por número dentro de un set).
   const fallback: Sort = locked ? "number" : "change_desc";
   const sort: Sort = filters.sort && (filters.sort !== "relevance" || term) ? filters.sort : term ? "relevance" : fallback;
-  const query = useMemo<SearchFilters>(() => ({ ...filters, q: term, sort }), [filters, term, sort]);
+  // Sin tipo elegido: con texto se busca todo (cartas y sellado); sin texto, solo cartas.
+  const kind: Kind = filters.kind ?? (term ? "all" : "cards");
+  const query = useMemo<SearchFilters>(() => ({ ...filters, q: term, sort, kind }), [filters, term, sort, kind]);
 
   const update = (patch: Partial<SearchFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const changeGame = (game?: number) => setFilters((f) => ({ ...f, game, set: undefined, rarity: undefined, variant: undefined }));
+  const changeView = (v: ViewMode) => { setView(v); saveViewMode(v); };
 
   // Sets que coinciden con el texto: se sugieren arriba para abrir su página.
   useEffect(() => {
-    if (locked || !term) { setSetHits([]); return; }
+    if (locked || !term || kind === "sealed") { setSetHits([]); return; }
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       api.sets(term, filters.game, ctrl.signal).then(setSetHits).catch(() => {});
     }, 250);
     return () => { clearTimeout(timer); ctrl.abort(); };
-  }, [locked, term, filters.game]);
+  }, [locked, term, filters.game, kind]);
 
   // Búsqueda con pequeño retraso mientras se escribe; cada cambio reinicia la lista.
   useEffect(() => {
@@ -104,21 +131,62 @@ export function CardSearch({ locked, top }: { locked?: { game: number; set: numb
       .finally(() => setLoading(false));
   }, [loading, hasMore, query, results.length]);
 
+  const toggle = (item: SearchResult) => {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(item.id)) next.delete(item.id);
+      else next.set(item.id, item);
+      return next;
+    });
+  };
+  const startSelecting = (item?: SearchResult) => {
+    setSelecting(true);
+    setNotice(null);
+    if (item) toggle(item);
+  };
+  const stopSelecting = () => { setSelecting(false); setSelected(new Map()); };
+
+  const addSelected = async () => {
+    if (!user) {
+      setNotice("Inicia sesión o crea tu cuenta en la pestaña Portafolio para guardar cartas.");
+      return;
+    }
+    setAdding(true);
+    try {
+      const items = [...selected.values()].map((r) => ({ product_id: r.id, sub_type: r.sub_type ?? undefined }));
+      await api.addToPortfolio(items);
+      setNotice(`${items.length === 1 ? "Se agregó 1" : `Se agregaron ${items.length}`} a tu portafolio.`);
+      stopSelecting();
+    } catch (e) {
+      setNotice((e as Error).message || "No se pudo agregar.");
+    } finally {
+      setAdding(false);
+    }
+  };
+
   const extras = activeExtras(filters, !!locked);
   const title = term || locked ? null : SORT_OPTIONS.find((o) => o.value === sort)?.label;
 
   const header = (
     <View style={s.header}>
       {top}
-      <TextInput
-        style={s.input}
-        placeholder={locked ? "Busca en este set por nombre o número…" : "Busca una carta o un set: Charizard ex, Luffy, 151…"}
-        placeholderTextColor={t.muted}
-        value={q}
-        onChangeText={setQ}
-        autoCorrect={false}
-        returnKeyType="search"
-      />
+      <View style={s.searchRow}>
+        <TextInput
+          style={s.input}
+          placeholder={locked ? "Busca en este set por nombre o número…" : "Busca cartas, sets o sellado: Charizard ex, 151, booster box…"}
+          placeholderTextColor={t.muted}
+          value={q}
+          onChangeText={setQ}
+          autoCorrect={false}
+          autoFocus={autoFocus}
+          returnKeyType="search"
+        />
+        {onCancel && (
+          <Pressable onPress={onCancel} hitSlop={8}>
+            <Text style={s.link}>Cancelar</Text>
+          </Pressable>
+        )}
+      </View>
       {!locked && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
           <Chip t={t} label="Todos los juegos" active={!filters.game} onPress={() => changeGame(undefined)} />
@@ -127,6 +195,12 @@ export function CardSearch({ locked, top }: { locked?: { game: number; set: numb
           ))}
         </ScrollView>
       )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+        <Text style={s.sortLabel}>Tipo:</Text>
+        {KINDS.map((k) => (
+          <Chip key={k.value} t={t} label={k.label} active={kind === k.value} onPress={() => update({ kind: k.value })} />
+        ))}
+      </ScrollView>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
         <Text style={s.sortLabel}>Ordenar:</Text>
         {SORT_OPTIONS.filter((o) => (!o.needsText || term) && (!o.setOnly || locked)).map((o) => (
@@ -139,13 +213,29 @@ export function CardSearch({ locked, top }: { locked?: { game: number; set: numb
             {showFilters ? "Ocultar filtros" : "Más filtros"}{extras ? ` (${extras})` : ""}
           </Text>
         </Pressable>
+        <Pressable onPress={() => (selecting ? stopSelecting() : startSelecting())} style={[s.filterButton, selecting && s.filterButtonOn]}>
+          <Text style={[s.filterButtonText, selecting && { color: t.accentText }]}>{selecting ? "Terminar selección" : "Seleccionar"}</Text>
+        </Pressable>
         {(extras > 0 || (!locked && filters.game)) && (
-          <Pressable onPress={() => setFilters({ ...base, cardsOnly: filters.cardsOnly, sort: filters.sort })}>
+          <Pressable onPress={() => setFilters({ ...base, kind: filters.kind, sort: filters.sort })}>
             <Text style={s.link}>Limpiar filtros</Text>
           </Pressable>
         )}
+        <View style={{ flex: 1 }} />
+        <ViewToggle t={t} view={view} onChange={changeView} />
       </View>
       {showFilters && <FilterPanel t={t} filters={filters} onChange={update} lockedSet={!!locked} />}
+      {selecting && <Text style={s.muted}>Toca las cartas o productos que quieras agregar a tu portafolio.</Text>}
+      {notice && (
+        <View style={s.notice}>
+          <Text style={{ color: t.text, flex: 1 }}>{notice}</Text>
+          {!user ? (
+            <Pressable onPress={() => router.push("/portafolio")}><Text style={s.link}>Ir a Portafolio</Text></Pressable>
+          ) : (
+            <Pressable onPress={() => setNotice(null)}><Text style={s.link}>Cerrar</Text></Pressable>
+          )}
+        </View>
+      )}
       {error && <Text style={s.error}>{error}</Text>}
       {setHits.length > 0 && (
         <View style={s.setBox}>
@@ -165,46 +255,61 @@ export function CardSearch({ locked, top }: { locked?: { game: number; set: numb
           ))}
         </View>
       )}
-      {term && setHits.length > 0 && <Text style={s.h2}>Cartas</Text>}
+      {term && setHits.length > 0 && <Text style={s.h2}>{kind === "cards" ? "Cartas" : "Cartas y productos"}</Text>}
       {title && <Text style={s.h2}>{title}{filters.game ? ` · ${games.find((g) => g.id === filters.game)?.name ?? ""}` : ""}</Text>}
     </View>
   );
 
+  const itemProps = (item: SearchResult) => ({
+    t,
+    href: `/card/${item.id}`,
+    image: item.image_url,
+    title: item.name,
+    line1: locked
+      ? (item.number ? `#${item.number}` : item.is_card ? "Sin número" : "Producto sellado")
+      : `${item.set_name}${item.number ? ` · ${item.number}` : ""}`,
+    line2: locked ? (item.rarity ?? "") : `${item.game_name}${item.rarity ? ` · ${item.rarity}` : item.is_card ? "" : " · Sellado"}`,
+    price: money(item.market),
+    change: item.change_pct,
+    note: item.sub_type && item.sub_type !== "Normal" ? item.sub_type : null,
+    selecting,
+    selected: selected.has(item.id),
+    onToggle: () => toggle(item),
+    onLongPress: () => (selecting ? toggle(item) : startSelecting(item)),
+  });
+
   return (
-    <FlatList
-      style={s.screen}
-      data={results}
-      keyExtractor={(r) => String(r.id)}
-      contentContainerStyle={s.list}
-      ListHeaderComponent={header}
-      onEndReached={loadMore}
-      onEndReachedThreshold={0.5}
-      ListEmptyComponent={
-        loading ? undefined : <Text style={s.empty}>{term ? `Sin resultados para “${term}”.` : "Sin resultados con estos filtros."}</Text>
-      }
-      ListFooterComponent={loading ? <ActivityIndicator style={{ margin: 16 }} color={t.accent} /> : undefined}
-      renderItem={({ item }) => (
-        <Link href={`/card/${item.id}`} asChild>
-          <Pressable style={s.row}>
-            <CardImage url={item.image_url} style={s.thumb} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.name} numberOfLines={2}>{item.name}</Text>
-              <Text style={s.muted} numberOfLines={1}>
-                {locked ? (item.number ? `#${item.number}` : "Sin número") : `${item.set_name}${item.number ? ` · ${item.number}` : ""}`}
-              </Text>
-              <Text style={s.muted} numberOfLines={1}>
-                {locked ? (item.rarity ?? "") : `${item.game_name}${item.rarity ? ` · ${item.rarity}` : ""}`}
-              </Text>
-            </View>
-            <View style={s.priceCol}>
-              <Text style={s.price}>{money(item.market)}</Text>
-              <ChangeBadge t={t} value={item.change_pct} />
-              {item.sub_type && item.sub_type !== "Normal" && <Text style={s.small}>{item.sub_type}</Text>}
-            </View>
+    <View style={{ flex: 1 }}>
+      <FlatList
+        key={view === "grid" ? `grid-${cols}` : "list"}
+        style={s.screen}
+        data={results}
+        numColumns={view === "grid" ? cols : 1}
+        columnWrapperStyle={view === "grid" ? { gap: 8 } : undefined}
+        keyExtractor={(r) => String(r.id)}
+        contentContainerStyle={[s.list, selecting && selected.size > 0 && { paddingBottom: 96 }]}
+        ListHeaderComponent={header}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+        ListEmptyComponent={
+          loading ? undefined : <Text style={s.empty}>{term ? `Sin resultados para “${term}”.` : "Sin resultados con estos filtros."}</Text>
+        }
+        ListFooterComponent={loading ? <ActivityIndicator style={{ margin: 16 }} color={t.accent} /> : undefined}
+        renderItem={({ item }) =>
+          view === "grid" ? <ProductTile {...itemProps(item)} width={tileWidth} /> : <ProductRow {...itemProps(item)} />
+        }
+      />
+      {selecting && selected.size > 0 && (
+        <View style={s.bar}>
+          <Text style={{ color: t.text, fontWeight: "600" }}>
+            {selected.size} {selected.size === 1 ? "seleccionada" : "seleccionadas"}
+          </Text>
+          <Pressable onPress={addSelected} disabled={adding} style={s.primary}>
+            <Text style={s.primaryText}>{adding ? "Agregando…" : "Agregar al portafolio"}</Text>
           </Pressable>
-        </Link>
+        </View>
       )}
-    />
+    </View>
   );
 }
 
@@ -212,7 +317,9 @@ const styles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.bg },
     header: { paddingVertical: 16, gap: 10 },
+    searchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     input: {
+      flex: 1,
       backgroundColor: t.card,
       color: t.text,
       borderWidth: 1,
@@ -224,31 +331,27 @@ const styles = (t: Theme) =>
     },
     chips: { gap: 8, alignItems: "center" },
     sortLabel: { color: t.muted, fontSize: 13 },
-    toolbar: { flexDirection: "row", alignItems: "center", gap: 16 },
+    toolbar: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
     filterButton: { borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: t.card },
+    filterButtonOn: { backgroundColor: t.accent, borderColor: t.accent },
     filterButtonText: { color: t.text, fontSize: 13, fontWeight: "600" },
     link: { color: t.accent, fontSize: 13 },
     h2: { color: t.text, fontSize: 17, fontWeight: "700", marginTop: 4 },
     list: { paddingHorizontal: 16, paddingBottom: 32, gap: 8, maxWidth: 900, width: "100%", alignSelf: "center" },
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 10,
-      backgroundColor: t.card,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: t.border,
-    },
-    thumb: { width: 52, height: 72, borderRadius: 4 },
     name: { color: t.text, fontSize: 15, fontWeight: "600" },
     muted: { color: t.muted, fontSize: 13 },
-    small: { color: t.muted, fontSize: 11 },
-    priceCol: { alignItems: "flex-end", minWidth: 84, gap: 2 },
-    price: { color: t.text, fontSize: 16, fontWeight: "700" },
     error: { color: t.down },
     empty: { color: t.muted, textAlign: "center", marginTop: 24 },
+    notice: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: t.accent, backgroundColor: t.card },
     setBox: { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
     setBoxTitle: { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
     setRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
+    bar: {
+      position: "absolute", left: 16, right: 16, bottom: 16, maxWidth: 868, alignSelf: "center",
+      flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12,
+      padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.card,
+      shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
+    },
+    primary: { backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
+    primaryText: { color: t.accentText, fontWeight: "700" },
   });

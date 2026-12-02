@@ -1,0 +1,208 @@
+// Portafolio: sin sesión muestra entrar / crear cuenta; con sesión, el valor total y las cartas guardadas.
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode } from "@/components/product-views";
+import { api, pct, type Portfolio, type PortfolioItem } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { useMoney } from "@/lib/currency";
+import { useTheme, type Theme } from "@/theme";
+
+export default function PortfolioScreen() {
+  const t = useTheme();
+  const { user, ready } = useAuth();
+  if (!ready) return <ActivityIndicator style={{ marginTop: 32 }} color={t.accent} />;
+  return user ? <PortfolioView t={t} /> : <AuthForm t={t} />;
+}
+
+function AuthForm({ t }: { t: Theme }) {
+  const s = useMemo(() => styles(t), [t]);
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState<"login" | "register">("register");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (mode === "login") await login(email, password);
+      else await register(email, password, name || undefined);
+    } catch (e) {
+      setError((e as Error).message || "No se pudo continuar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={s.screen}>
+      <View style={s.authCard}>
+        <Text style={s.title}>{mode === "register" ? "Crea tu cuenta" : "Inicia sesión"}</Text>
+        <Text style={s.muted}>Guarda tus cartas y producto sellado, y mira cuánto vale tu colección cada semana.</Text>
+        {mode === "register" && (
+          <TextInput style={s.input} placeholder="Tu nombre (opcional)" placeholderTextColor={t.muted} value={name} onChangeText={setName} />
+        )}
+        <TextInput
+          style={s.input} placeholder="Correo" placeholderTextColor={t.muted} value={email} onChangeText={setEmail}
+          autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" inputMode="email"
+        />
+        <TextInput
+          style={s.input} placeholder={mode === "register" ? "Contraseña (mínimo 8 caracteres)" : "Contraseña"}
+          placeholderTextColor={t.muted} value={password} onChangeText={setPassword} secureTextEntry
+          autoComplete={mode === "register" ? "new-password" : "current-password"} onSubmitEditing={submit}
+        />
+        {error && <Text style={{ color: t.down }}>{error}</Text>}
+        <Pressable onPress={submit} disabled={busy} style={[s.primary, busy && { opacity: 0.6 }]}>
+          <Text style={s.primaryText}>{busy ? "Un momento…" : mode === "register" ? "Crear cuenta" : "Entrar"}</Text>
+        </Pressable>
+        <Pressable onPress={() => { setMode(mode === "login" ? "register" : "login"); setError(null); }}>
+          <Text style={s.link}>{mode === "login" ? "¿No tienes cuenta? Créala aquí" : "¿Ya tienes cuenta? Inicia sesión"}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+function PortfolioView({ t }: { t: Theme }) {
+  const s = useMemo(() => styles(t), [t]);
+  const money = useMoney();
+  const router = useRouter();
+  const { user, logout } = useAuth();
+  const { cols, tileWidth } = useGridColumns();
+  const [data, setData] = useState<Portfolio | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [view, setView] = useState<ViewMode>(readViewMode);
+  const [editing, setEditing] = useState(false);
+
+  const load = useCallback(() => {
+    setRefreshing(true);
+    api.portfolio()
+      .then((d) => { setData(d); setError(null); })
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setRefreshing(false));
+  }, []);
+
+  // Se recarga cada vez que se abre la pestaña (por si se agregaron cartas desde Buscar o una ficha).
+  useFocusEffect(load);
+
+  const changeQty = async (item: PortfolioItem, qty: number) => {
+    try {
+      if (qty < 1) await api.removeFromPortfolio(item.id);
+      else await api.setQuantity(item.id, qty);
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const sum = data?.summary;
+  const header = (
+    <View style={{ gap: 12, paddingVertical: 16 }}>
+      <View style={s.summary}>
+        <Text style={s.kicker}>Valor de tu portafolio</Text>
+        <Text style={s.big}>{sum ? money(sum.value) : "—"}</Text>
+        <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
+          <Text style={{ color: sum?.change_pct == null ? t.muted : sum.change_pct >= 0 ? t.up : t.down, fontWeight: "600" }}>
+            {pct(sum?.change_pct) ?? "—"} <Text style={s.muted}>vs. semana pasada</Text>
+          </Text>
+          <Text style={s.muted}>{sum ? `${sum.cards} ${sum.cards === 1 ? "pieza" : "piezas"} · ${sum.items} distintas` : ""}</Text>
+        </View>
+      </View>
+      <View style={s.toolbar}>
+        <Text style={s.muted} numberOfLines={1}>{user?.name || user?.email}</Text>
+        <View style={{ flex: 1 }} />
+        {!!data?.items.length && (
+          <Pressable onPress={() => setEditing((v) => !v)} style={[s.button, editing && s.buttonOn]}>
+            <Text style={[s.buttonText, editing && { color: t.accentText }]}>{editing ? "Listo" : "Editar"}</Text>
+          </Pressable>
+        )}
+        <ViewToggle t={t} view={view} onChange={(v) => { setView(v); saveViewMode(v); }} />
+        <Pressable onPress={logout} style={s.button}><Text style={s.buttonText}>Salir</Text></Pressable>
+      </View>
+      {error && <Text style={{ color: t.down }}>{error}</Text>}
+    </View>
+  );
+
+  const stepper = (item: PortfolioItem) => (
+    <View style={s.stepper}>
+      <Pressable onPress={() => changeQty(item, item.quantity - 1)} style={s.step} accessibilityLabel="Quitar uno">
+        <Text style={s.stepText}>{item.quantity === 1 ? "✕" : "−"}</Text>
+      </Pressable>
+      <Text style={{ color: t.text, fontWeight: "700", minWidth: 24, textAlign: "center" }}>{item.quantity}</Text>
+      <Pressable onPress={() => changeQty(item, item.quantity + 1)} style={s.step} accessibilityLabel="Agregar uno">
+        <Text style={s.stepText}>+</Text>
+      </Pressable>
+    </View>
+  );
+
+  const props = (item: PortfolioItem) => ({
+    t,
+    href: `/card/${item.product_id}`,
+    image: item.image_url,
+    title: item.name,
+    line1: `${item.set_name}${item.number ? ` · ${item.number}` : ""}`,
+    line2: `${item.game_name} · ${item.sub_type}`,
+    price: item.market == null ? "Sin precio" : money(item.market * item.quantity),
+    change: item.change_pct,
+    note: item.quantity > 1 && item.market != null ? `${item.quantity} × ${money(item.market)}` : null,
+    footer: editing ? stepper(item) : undefined,
+  });
+
+  return (
+    <FlatList
+      key={view === "grid" ? `grid-${cols}` : "list"}
+      style={s.screen}
+      contentContainerStyle={s.list}
+      data={data?.items ?? []}
+      numColumns={view === "grid" ? cols : 1}
+      columnWrapperStyle={view === "grid" ? { gap: 8 } : undefined}
+      keyExtractor={(i) => String(i.id)}
+      ListHeaderComponent={header}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}
+      ListEmptyComponent={
+        data ? (
+          <View style={{ alignItems: "center", gap: 10, marginTop: 24 }}>
+            <Text style={s.muted}>Tu portafolio está vacío.</Text>
+            <Text style={s.muted}>En Buscar o Explorar, toca "Seleccionar", elige varias y agrégalas; o usa el botón de la ficha de cada carta.</Text>
+            <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>Buscar cartas</Text></Pressable>
+          </View>
+        ) : <ActivityIndicator style={{ margin: 24 }} color={t.accent} />
+      }
+      renderItem={({ item }) => (view === "grid" ? <ProductTile {...props(item)} width={tileWidth} /> : <ProductRow {...props(item)} />)}
+    />
+  );
+}
+
+const styles = (t: Theme) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: t.bg },
+    list: { paddingHorizontal: 16, paddingBottom: 32, gap: 8, maxWidth: 900, width: "100%", alignSelf: "center" },
+    authCard: {
+      margin: 16, padding: 20, gap: 12, maxWidth: 420, width: "100%", alignSelf: "center",
+      backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border,
+    },
+    title: { color: t.text, fontSize: 22, fontWeight: "800" },
+    muted: { color: t.muted, fontSize: 13, textAlign: "left" },
+    input: {
+      color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10,
+      paddingHorizontal: 12, paddingVertical: 11, fontSize: 16,
+    },
+    primary: { backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
+    primaryText: { color: t.accentText, fontWeight: "700", fontSize: 15 },
+    link: { color: t.accent, fontSize: 14, textAlign: "center" },
+    summary: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16, gap: 4 },
+    kicker: { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
+    big: { color: t.text, fontSize: 32, fontWeight: "800" },
+    toolbar: { flexDirection: "row", alignItems: "center", gap: 8 },
+    button: { borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: t.card },
+    buttonOn: { backgroundColor: t.accent, borderColor: t.accent },
+    buttonText: { color: t.text, fontSize: 13, fontWeight: "600" },
+    stepper: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+    step: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: t.border, alignItems: "center", justifyContent: "center" },
+    stepText: { color: t.text, fontSize: 16, fontWeight: "700" },
+  });

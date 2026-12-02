@@ -15,6 +15,13 @@ export async function migrate() {
     const client = await pool.connect();
     try {
       await client.query("begin");
+      // Un solo proceso migra a la vez (pruebas en paralelo, sync y backfill juntos); el que espera vuelve a revisar.
+      await client.query("select pg_advisory_xact_lock(727001)");
+      const again = await client.query("select 1 from schema_migrations where name = $1", [f]);
+      if (again.rowCount) {
+        await client.query("commit");
+        continue;
+      }
       await client.query(sql);
       await client.query("insert into schema_migrations(name) values ($1)", [f]);
       await client.query("commit");

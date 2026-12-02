@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Link } from "expo-router";
 import { CardImage } from "@/components/card-image";
+import { CardSearch } from "@/components/card-search";
+import { SearchIcon } from "@/components/icons";
 import { AreaChart, Sparkline, weekLabel } from "@/components/charts";
 import { Chip } from "@/components/chip";
 import { api, pct, type Explore, type ExploreCard, type ExploreSet } from "@/lib/api";
@@ -34,6 +36,7 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -50,12 +53,19 @@ export default function ExploreScreen() {
   const index = data?.index;
   const points = (index?.series ?? []).map((p) => ({ label: weekLabel(p.week), value: Number(p.value) }));
 
+  // Al tocar la barra se abre el buscador completo (cartas, sets y sellado) en la misma pestaña.
+  if (searching) return <CardSearch autoFocus onCancel={() => setSearching(false)} />;
+
   return (
     <ScrollView
       style={s.screen}
       contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => setReload((n) => n + 1)} />}
     >
+      <Pressable onPress={() => setSearching(true)} style={s.searchBar} accessibilityRole="search">
+        <SearchIcon color={t.muted} size={18} />
+        <Text style={{ color: t.muted, fontSize: 15 }}>Busca cartas, sets o producto sellado…</Text>
+      </Pressable>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
         <Chip t={t} label="Todos" active={!game} onPress={() => setGame(0)} />
         {(data?.markets ?? []).map((m) => (
@@ -229,6 +239,10 @@ const styles = (t: Theme) =>
     screen: { flex: 1, backgroundColor: t.bg },
     content: { padding: 16, paddingBottom: 40, gap: 16, maxWidth: 1200, width: "100%", alignSelf: "center" },
     chips: { gap: 8, alignItems: "center" },
+    searchBar: {
+      flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.border,
+      borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
+    },
     card: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, gap: 8 },
     kicker: { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
     heroRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },

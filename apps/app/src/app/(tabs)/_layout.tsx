@@ -1,6 +1,6 @@
 import { Tabs } from "expo-router";
 import { CurrencyToggle } from "@/components/currency-toggle";
-import { ExploreIcon, SearchIcon } from "@/components/icons";
+import { ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useTheme } from "@/theme";
 
 export default function TabsLayout() {
@@ -24,6 +24,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="buscar"
         options={{ title: "Buscar", tabBarIcon: ({ color }) => <SearchIcon color={String(color)} /> }}
+      />
+      <Tabs.Screen
+        name="portafolio"
+        options={{ title: "Portafolio", tabBarIcon: ({ color }) => <PortfolioIcon color={String(color)} /> }}
       />
     </Tabs>
   );

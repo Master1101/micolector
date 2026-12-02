@@ -79,10 +79,6 @@ export function FilterPanel({
         />
       </View>
 
-      <Pressable onPress={() => onChange({ cardsOnly: !filters.cardsOnly })} style={s.toggle}>
-        <View style={[s.box, filters.cardsOnly && s.boxOn]} />
-        <Text style={s.muted}>Solo cartas (ocultar sobres y cajas)</Text>
-      </Pressable>
 
       {!filters.game ? (
         <Text style={s.muted}>Elige un juego para filtrar por rareza, set o variante.</Text>

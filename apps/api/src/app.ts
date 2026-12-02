@@ -1,11 +1,13 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import { AuthError, login, logout, register, userFromHeader, type User } from "./auth.js";
 import { getExplore } from "./explore.js";
+import { addItems, getPortfolio, removeItem, setQuantity } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
 type SearchQuery = {
   q?: string; game?: string; set?: string; rarity?: string; variant?: string; cards?: string;
-  min?: string; max?: string; sort?: string; limit?: string; offset?: string;
+  min?: string; max?: string; sort?: string; limit?: string; offset?: string; sealed?: string;
 };
 
 const num = (v?: string) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
@@ -17,6 +19,60 @@ export async function buildApp() {
   await app.register(cors, { origin: process.env.CORS_ORIGIN?.split(",") ?? true });
 
   app.get("/health", async () => ({ ok: true }));
+
+  // Errores esperados (datos inválidos, sin sesión) salen con su código y un mensaje en español.
+  app.setErrorHandler((err, _req, reply) => {
+    if (err instanceof AuthError) return reply.code(err.status).send({ error: err.message });
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status < 500) return reply.code(status).send({ error: (err as Error).message });
+    app.log.error(err);
+    return reply.code(500).send({ error: "Error del servidor" });
+  });
+
+  // Nada de lo que depende de la sesión se guarda en el CDN.
+  const requireUser = async (req: { headers: { authorization?: string } }, reply: { header: (k: string, v: string) => unknown }): Promise<User> => {
+    reply.header("cache-control", "no-store");
+    const user = await userFromHeader(req.headers.authorization);
+    if (!user) throw new AuthError(401, "Inicia sesión para continuar.");
+    return user;
+  };
+
+  app.post<{ Body: { email?: string; password?: string; name?: string } }>("/auth/register", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    return reply.code(201).send(await register(req.body ?? {}));
+  });
+
+  app.post<{ Body: { email?: string; password?: string } }>("/auth/login", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    return login(req.body ?? {});
+  });
+
+  app.post("/auth/logout", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    await logout(req.headers.authorization);
+    return { ok: true };
+  });
+
+  app.get("/me", async (req, reply) => ({ user: await requireUser(req, reply) }));
+
+  app.get("/portfolio", async (req, reply) => getPortfolio((await requireUser(req, reply)).id));
+
+  app.post<{ Body: { items?: unknown } }>("/portfolio/items", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    return addItems(user.id, req.body?.items);
+  });
+
+  app.patch<{ Params: { id: string }; Body: { quantity?: unknown } }>("/portfolio/items/:id", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await setQuantity(user.id, Number(req.params.id), req.body?.quantity);
+    return { ok: true };
+  });
+
+  app.delete<{ Params: { id: string } }>("/portfolio/items/:id", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await removeItem(user.id, Number(req.params.id));
+    return { ok: true };
+  });
 
   app.get("/games", async () => ({ games: await listGames() }));
 
@@ -53,6 +109,7 @@ export async function buildApp() {
       rarity: text(qs.rarity),
       variant: text(qs.variant),
       cardsOnly: qs.cards === "1",
+      sealedOnly: qs.sealed === "1",
       minPrice: num(qs.min),
       maxPrice: num(qs.max),
       sort,

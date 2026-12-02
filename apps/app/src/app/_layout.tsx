@@ -1,11 +1,13 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { AuthProvider } from "@/lib/auth";
 import { CurrencyProvider } from "@/lib/currency";
 import { useTheme } from "@/theme";
 
 export default function RootLayout() {
   const t = useTheme();
   return (
+    <AuthProvider>
     <CurrencyProvider>
       <StatusBar style="auto" />
       <Stack
@@ -20,5 +22,6 @@ export default function RootLayout() {
         <Stack.Screen name="set/[id]" options={{ title: "Set" }} />
       </Stack>
     </CurrencyProvider>
+    </AuthProvider>
   );
 }
