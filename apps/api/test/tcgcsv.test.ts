@@ -63,3 +63,12 @@ test("apiPath traduce la URL de Vercel a la ruta interna", async () => {
   assert.equal(apiPath("/api?__path="), "/");
   assert.equal(apiPath("/api/search?q=pika"), "/search?q=pika");
 });
+
+test("rareza \"None\" se guarda vacía pero sigue siendo carta", () => {
+  const row = toProductRow({
+    productId: 1, name: "Energy Marker", cleanName: "Energy Marker", imageUrl: "", categoryId: 80, groupId: 2,
+    url: "", modifiedOn: "2026-02-06T18:25:12.433", extendedData: [{ name: "Rarity", displayName: "Rarity", value: "None" }],
+  });
+  assert.equal(row.rarity, null);
+  assert.equal(row.is_card, true);
+});

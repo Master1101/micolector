@@ -6,8 +6,8 @@ import type { Theme } from "@/theme";
 export function Breadcrumbs({ t, items }: { t: Theme; items: { label: string; href?: string }[] }) {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  // En pantallas angostas solo se muestran las dos últimas partes para que quepa en una línea.
-  const shown = width < 600 ? items.slice(-2) : items;
+  // En pantallas angostas solo va el nivel de arriba (el set o el juego) junto a Volver, para que quepa en una línea.
+  const shown = width < 600 ? items.slice(-2, -1) : items;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
       <Pressable
