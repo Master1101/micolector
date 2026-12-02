@@ -23,6 +23,17 @@ export async function buildApp() {
 
   app.get("/health", async () => ({ ok: true }));
 
+  // Los precios cambian una vez por semana: las consultas públicas se guardan 10 min en el CDN de Vercel
+  // y se sirven viejas mientras se refrescan. Lo de la sesión (portafolio, alertas, cuenta) nunca.
+  const PUBLIC = /^\/(search|cards\/\d+$|sets|filters|games)/;
+  app.addHook("onSend", async (req, reply, payload) => {
+    const path = req.url.split("?")[0].replace(/^\/api/, "");
+    if (req.method === "GET" && reply.statusCode === 200 && !reply.hasHeader("cache-control") && PUBLIC.test(path)) {
+      reply.header("cache-control", "public, s-maxage=600, stale-while-revalidate=86400");
+    }
+    return payload;
+  });
+
   // Errores esperados (datos inválidos, sin sesión) salen con su código y un mensaje en español.
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof AuthError) return reply.code(err.status).send({ error: err.message });
