@@ -105,6 +105,7 @@ export const api = {
     return get<{ results: SearchResult[] }>(`/search?${params}`, signal).then((r) => r.results);
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
+  ebay: (id: number) => get<EbaySales>(`/cards/${id}/ebay`),
   register: (email: string, password: string, name?: string) =>
     request<{ token: string; user: User }>("POST", "/auth/register", { email, password, name }),
   login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/login", { email, password }),
@@ -179,4 +180,12 @@ export function pct(v: number | null | undefined) {
 export interface PortfolioHistory {
   weeks: number;
   points: { week: string; value: number; priced: number }[];
+}
+
+/** Últimas ventas en eBay (precios en USD). pending = aún no se consultan; none = sin ventas; blocked/error = no se pudo. */
+export interface EbaySales {
+  status: "pending" | "ok" | "none" | "blocked" | "error";
+  avg: number | null;
+  sales: { price: number; date: string | null; title: string }[];
+  fetched_at: string | null;
 }

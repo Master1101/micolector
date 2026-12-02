@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { AuthError, login, logout, register, userFromHeader, type User } from "./auth.js";
+import { getEbay } from "./ebay.js";
 import { getExplore } from "./explore.js";
 import { addItems, getPortfolio, getPortfolioHistory, removeItem, setQuantity } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
@@ -120,6 +121,16 @@ export async function buildApp() {
       offset: num(qs.offset),
     });
     return { results };
+  });
+
+  // Últimas ventas en eBay (de nuestra BD). Si aún no las tenemos, la carta queda pedida para el trabajo programado.
+  app.get<{ Params: { id: string } }>("/cards/:id/ebay", async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: "id inválido" });
+    const data = await getEbay(id);
+    if (!data) return reply.code(404).send({ error: "No encontrada" });
+    reply.header("cache-control", "public, max-age=300");
+    return data;
   });
 
   app.get<{ Params: { id: string } }>("/cards/:id", async (req, reply) => {

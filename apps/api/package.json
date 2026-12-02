@@ -11,7 +11,8 @@
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "backfill": "tsx src/sync/backfill.ts",
-    "stats": "tsx src/sync/stats-run.ts"
+    "stats": "tsx src/sync/stats-run.ts",
+    "ebay": "tsx src/sync/ebay-run.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

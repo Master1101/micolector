@@ -1,0 +1,34 @@
+# Últimas ventas de eBay para las cartas pedidas. Solo corre si la variable del repo EBAY_ENABLED vale 1
+# (GitHub › Settings › Secrets and variables › Actions › Variables). Si eBay bloquea, el script se detiene.
+name: Ventas de eBay
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Máximo de cartas a consultar"
+        required: false
+        default: "120"
+
+concurrency:
+  group: ebay
+  cancel-in-progress: false
+
+jobs:
+  ebay:
+    if: vars.EBAY_ENABLED == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace api --include-workspace-root
+      - name: Consultar eBay
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run ebay -w api -- --limit "${{ inputs.limit || '120' }}"
