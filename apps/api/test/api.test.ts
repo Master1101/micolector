@@ -1,9 +1,9 @@
 // Prueba de la API contra Postgres real (DATABASE_URL). Usa ids altos de prueba y los borra al final.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { pool } from "../src/db.ts";
-import { migrate } from "../src/migrate.ts";
-import { buildApp } from "../src/app.ts";
+import { pool } from "../src/db.js";
+import { migrate } from "../src/migrate.js";
+import { buildApp } from "../src/app.js";
 
 process.env.NODE_ENV = "test";
 const GAME = 990001, SET = 990001;

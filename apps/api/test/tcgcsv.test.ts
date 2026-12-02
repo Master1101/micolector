@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toPriceRow, toProductRow, weekStart } from "../src/sync/tcgcsv.ts";
-import { searchTerms } from "../src/queries.ts";
+import { toPriceRow, toProductRow, weekStart } from "../src/sync/tcgcsv.js";
+import { searchTerms } from "../src/queries.js";
 
 test("toProductRow saca número, rareza y marca cartas sueltas", () => {
   const row = toProductRow({
@@ -54,4 +54,12 @@ test("weekStart regresa el lunes UTC", () => {
 test("searchTerms limpia comodines y espacios", () => {
   assert.deepEqual(searchTerms("  Pikachu   EX%_ "), ["pikachu", "ex"]);
   assert.deepEqual(searchTerms("   "), []);
+});
+
+test("apiPath traduce la URL de Vercel a la ruta interna", async () => {
+  const { apiPath } = await import("../src/vercel.js");
+  assert.equal(apiPath("/api?__path=search&q=pika"), "/search?q=pika");
+  assert.equal(apiPath("/api?__path=cards/123"), "/cards/123");
+  assert.equal(apiPath("/api?__path="), "/");
+  assert.equal(apiPath("/api/search?q=pika"), "/search?q=pika");
 });

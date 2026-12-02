@@ -1,4 +1,4 @@
-import { pool } from "./db.ts";
+import { pool } from "./db.js";
 
 export interface SearchParams { q: string; game?: number; cardsOnly?: boolean; limit?: number; offset?: number }
 

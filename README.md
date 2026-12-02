@@ -32,7 +32,7 @@ npm run api                                  # API en http://localhost:3001
 npm run web                                  # app web (pulsa "w"); usa EXPO_PUBLIC_API_URL
 ```
 
-Sincronización completa (20 juegos, ~360 mil productos): `npm run sync`. Tarda alrededor de 1 a 2 minutos y ocupa ~500 MB en Postgres.
+Sincronización completa (20 juegos, ~400 mil productos): `npm run sync`. Tarda alrededor de 1 a 2 minutos y ocupa ~385 MB en Postgres; el historial crece ~60 MB por semana.
 
 Opciones de `npm run sync --`:
 
@@ -67,8 +67,8 @@ Si un set falla, la corrida sigue y queda como `partial`; la próxima vuelve a i
 
 La columna `source` en los precios deja lugar para eBay (promedio de las últimas 3 ventas) más adelante.
 
-## Producción (pendiente)
+## Producción
 
-- Postgres administrado (necesita ~1 GB: el plan gratis de 500 MB no alcanza con todos los juegos).
-- Poner `DATABASE_URL` como secreto del repo en GitHub para que corra `sync-semanal.yml`.
-- Hospedar la API y publicar la web (`npm run build:web -w app` genera `apps/app/dist`).
+- **Vercel** sirve la web y la API en el mismo dominio (`/api/*`). `npm run vercel-build` arma `.vercel/output` con la [Build Output API](https://vercel.com/docs/build-output-api): la web estática y la API empaquetada como una sola función. En Vercel van las variables `DATABASE_URL` (conexión *pooled* de Neon) y `PG_POOL_MAX=3`.
+- **Neon** (Postgres). Cabe en el plan gratis (0.5 GB) al inicio; el historial semanal lo va llenando, así que en unas semanas hay que pasar al plan de pago por uso.
+- **GitHub Actions** corre `sync-semanal.yml` con el secreto `DATABASE_URL` (conexión directa de Neon).

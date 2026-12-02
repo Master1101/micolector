@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { getCard, lastSync, listGames, searchProducts } from "./queries.ts";
+import { getCard, lastSync, listGames, searchProducts } from "./queries.js";
 
 // Todas las consultas de usuarios leen solo nuestra BD; nunca se llama a fuentes externas aquí.
 export async function buildApp() {

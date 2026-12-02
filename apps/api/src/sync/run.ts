@@ -4,9 +4,9 @@
 //   --max-sets  limita sets por juego (para pruebas rápidas)
 //   --full      vuelve a descargar productos aunque el set no haya cambiado
 import { parseArgs } from "node:util";
-import { pool } from "../db.ts";
-import { migrate } from "../migrate.ts";
-import { tcgcsv, toPriceRow, toProductRow, weekStart, type TcgcsvGroup } from "./tcgcsv.ts";
+import { pool } from "../db.js";
+import { migrate } from "../migrate.js";
+import { tcgcsv, toPriceRow, toProductRow, weekStart, type TcgcsvGroup } from "./tcgcsv.js";
 
 const CONCURRENCY = Number(process.env.SYNC_CONCURRENCY ?? 4);
 
@@ -50,6 +50,7 @@ async function upsertPrices(rows: ReturnType<typeof toPriceRow>[], week: string)
   await pool.query(
     `insert into price_history (product_id, sub_type, week, low, mid, market)
      select x.product_id, x.sub_type, $2::date, x.low, x.mid, x.market from ${recordset}
+     where x.market is not null
      on conflict (product_id, sub_type, source, week) do update set
        low = excluded.low, mid = excluded.mid, market = excluded.market`,
     [json, week],

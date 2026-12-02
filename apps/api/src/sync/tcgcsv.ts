@@ -3,6 +3,7 @@
 
 const BASE = process.env.TCGCSV_BASE ?? "https://tcgcsv.com/tcgplayer";
 const USER_AGENT = "micolector-weekly-sync/0.1";
+const MAX_EXTENDED_LEN = 80;
 
 export interface TcgcsvCategory { categoryId: number; name: string; displayName: string; modifiedOn: string }
 export interface TcgcsvGroup { groupId: number; name: string; abbreviation: string | null; publishedOn: string | null; modifiedOn: string; categoryId: number }
@@ -29,7 +30,8 @@ export interface PriceRow {
 /** Convierte un producto de TCGCSV a fila de la tabla products. */
 export function toProductRow(p: TcgcsvProduct): ProductRow {
   const extended: Record<string, string> = {};
-  for (const e of p.extendedData ?? []) extended[e.name] = e.value;
+  // Solo datos cortos (tipo, HP, color...). El texto largo de la carta ocupa ~1/3 de la BD y no lo usamos.
+  for (const e of p.extendedData ?? []) if (e.value.length <= MAX_EXTENDED_LEN) extended[e.name] = e.value;
   const number = extended["Number"] ?? null;
   const rarity = extended["Rarity"] ?? null;
   return {

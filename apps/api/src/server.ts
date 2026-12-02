@@ -1,5 +1,5 @@
-import { buildApp } from "./app.ts";
-import { migrate } from "./migrate.ts";
+import { buildApp } from "./app.js";
+import { migrate } from "./migrate.js";
 
 await migrate();
 const app = await buildApp();
