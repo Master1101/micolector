@@ -2,7 +2,7 @@
 //   - la web de Expo como archivos estáticos
 //   - la API como una sola función de Node empaquetada con esbuild
 import { execSync } from "node:child_process";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 
 const out = ".vercel/output";
@@ -14,6 +14,20 @@ execSync("npm run build:web -w app", {
   env: { ...process.env, EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL ?? "/api" },
 });
 cpSync("apps/app/dist", `${out}/static`, { recursive: true });
+
+// Título y descripción en el HTML inicial, para buscadores y vistas previas de links (no ejecutan la app).
+const indexFile = `${out}/static/index.html`;
+const meta = [
+  '<meta name="description" content="Precios semanales de cartas y producto sellado de Pokémon, Magic, Yu-Gi-Oh!, One Piece y más. Lleva el valor de tu colección en pesos o dólares.">',
+  '<meta property="og:title" content="MiColector · Precios de cartas TCG">',
+  '<meta property="og:description" content="Consulta precios de cartas coleccionables y sigue el valor de tu colección.">',
+  '<meta property="og:type" content="website">',
+  '<meta name="theme-color" content="#111318">',
+].join("");
+writeFileSync(
+  indexFile,
+  readFileSync(indexFile, "utf8").replace(/<title>[^<]*<\/title>/, `<title>MiColector · Precios de cartas TCG</title>${meta}`),
+);
 
 // Qué commit quedó publicado: el flujo "Publicar en Vercel" lo revisa después de cada merge.
 let commit = process.env.VERCEL_GIT_COMMIT_SHA;
