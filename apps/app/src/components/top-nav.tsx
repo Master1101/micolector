@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { CurrencyToggle } from "@/components/currency-toggle";
-import { ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
+import { CameraIcon, ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
 import { useTheme, type Theme } from "@/theme";
 
@@ -20,6 +20,7 @@ export function useIsWide() {
 const LINKS = [
   { href: "/", label: "Explorar", icon: ExploreIcon, match: (p: string) => p === "/" },
   { href: "/buscar", label: "Buscar", icon: SearchIcon, match: (p: string) => p.startsWith("/buscar") || p.startsWith("/set") || p.startsWith("/card") },
+  { href: "/escanear", label: "Escanear", icon: CameraIcon, match: (p: string) => p.startsWith("/escanear") },
   { href: "/portafolio", label: "Portafolio", icon: PortfolioIcon, match: (p: string) => p.startsWith("/portafolio") },
 ] as const;
 
