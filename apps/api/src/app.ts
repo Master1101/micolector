@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { AuthError, login, logout, register, userFromHeader, type User } from "./auth.js";
+import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, listAlerts, markAlertsSeen } from "./alerts.js";
 import { getEbay } from "./ebay.js";
 import { getExplore } from "./explore.js";
@@ -58,6 +59,11 @@ export async function buildApp() {
   app.get("/me", async (req, reply) => ({ user: await requireUser(req, reply) }));
 
   app.get("/portfolio", async (req, reply) => getPortfolio((await requireUser(req, reply)).id));
+  app.post<{ Body: { lines?: unknown; game?: unknown } }>("/portfolio/match", async (req, reply) => {
+    await requireUser(req, reply);
+    const game = Number(req.body?.game);
+    return matchLines(req.body?.lines, Number.isInteger(game) && game > 0 ? game : undefined);
+  });
   app.get("/alerts", async (req, reply) => listAlerts((await requireUser(req, reply)).id));
   app.post<{ Body: Record<string, unknown> }>("/alerts", async (req, reply) => {
     const user = await requireUser(req, reply);

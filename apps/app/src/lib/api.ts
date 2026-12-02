@@ -118,6 +118,8 @@ export const api = {
   me: () => get<{ user: User }>("/me").then((r) => r.user),
   portfolio: () => get<Portfolio>("/portfolio"),
   portfolioHistory: (weeks = 26) => get<PortfolioHistory>(`/portfolio/history?weeks=${weeks}`),
+  matchLines: (lines: string[]) =>
+    request<{ lines: { query: string; quantity: number; candidates: SearchResult[] }[] }>("POST", "/portfolio/match", { lines }),
   addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[]) =>
     request<{ added: number }>("POST", "/portfolio/items", { items }),
   setQuantity: (id: number, quantity: number) => request<{ ok: true }>("PATCH", `/portfolio/items/${id}`, { quantity }),
