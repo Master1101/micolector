@@ -176,3 +176,14 @@ test("lote: lee cantidades y busca cada línea", async () => {
   assert.equal(r.lines[0].candidates[0].id, 990101);
   assert.equal(r.lines[1].candidates[0].id, 990102);
 });
+
+test("caché: lo público se guarda en el CDN, lo de la sesión nunca", async () => {
+  const pub = await app.inject(`/search?set=${SET}`);
+  assert.match(String(pub.headers["cache-control"]), /public, s-maxage=600/);
+  const card = await app.inject("/cards/990101");
+  assert.match(String(card.headers["cache-control"]), /public/);
+  const priv = await app.inject("/portfolio");
+  assert.doesNotMatch(String(priv.headers["cache-control"] ?? ""), /public/);
+  const miss = await app.inject("/cards/999999991");
+  assert.equal(miss.headers["cache-control"], undefined);
+});

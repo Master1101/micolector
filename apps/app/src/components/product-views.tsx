@@ -95,7 +95,11 @@ export function ProductRow(p: ProductViewProps) {
   const s = styles(p.t);
   const onPress = usePress(p);
   return (
-    <Pressable onPress={onPress} onLongPress={p.onLongPress} style={[s.row, p.selected && s.selected]}>
+    <Pressable onPress={onPress} onLongPress={p.onLongPress} style={[s.row, p.selected && s.selected]}
+      accessibilityRole={p.selecting ? "checkbox" : "link"}
+      accessibilityState={p.selecting ? { checked: !!p.selected } : undefined}
+      accessibilityLabel={`${p.title}, ${p.line1}, ${p.price}`}
+    >
       {p.selecting && <Check t={p.t} on={!!p.selected} />}
       <CardImage url={p.image} style={s.thumb} />
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -117,7 +121,11 @@ export function ProductTile(p: ProductViewProps & { width: number }) {
   const s = styles(p.t);
   const onPress = usePress(p);
   return (
-    <Pressable onPress={onPress} onLongPress={p.onLongPress} style={[s.tile, { width: p.width }, p.selected && s.selected]}>
+    <Pressable onPress={onPress} onLongPress={p.onLongPress} style={[s.tile, { width: p.width }, p.selected && s.selected]}
+      accessibilityRole={p.selecting ? "checkbox" : "link"}
+      accessibilityState={p.selecting ? { checked: !!p.selected } : undefined}
+      accessibilityLabel={`${p.title}, ${p.line1}, ${p.price}`}
+    >
       <View>
         <CardImage url={p.image} style={s.tileImage} />
         {p.selecting && <View style={{ position: "absolute", top: 6, right: 6 }}><Check t={p.t} on={!!p.selected} /></View>}

@@ -62,6 +62,8 @@ writeFileSync(
     {
       version: 3,
       routes: [
+        // Los archivos de la app llevan su huella en el nombre: el navegador puede guardarlos para siempre.
+        { src: "^/_expo/static/(.*)$", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
         { handle: "filesystem" },
         { src: "^/api(?:/(.*))?$", dest: "/api?__path=$1" },
         { src: "^/(.*)$", dest: "/index.html" },
