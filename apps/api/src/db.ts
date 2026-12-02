@@ -2,6 +2,9 @@ import pg from "pg";
 
 // numeric -> number (los precios caben sin problema en un double).
 pg.types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
+// numeric[] -> number[] (las mini gráficas de Explorar).
+const parseNumericArray = pg.types.getTypeParser(1231 as never);
+pg.types.setTypeParser(1231 as never, (v) => (parseNumericArray(v) as (string | null)[]).map((x) => (x === null ? null : Number(x))));
 // date -> string YYYY-MM-DD (sin zona horaria).
 pg.types.setTypeParser(1082, (v) => v);
 

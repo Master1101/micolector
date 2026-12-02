@@ -5,6 +5,7 @@
 //   --full      vuelve a descargar productos aunque el set no haya cambiado
 import { parseArgs } from "node:util";
 import { pool } from "../db.js";
+import { refreshExploreStats } from "./explore-stats.js";
 import { migrate } from "../migrate.js";
 import { HISTORY_MIN_MARKET, fillPrevFromHistory, refreshMainPrices } from "./derived.js";
 import { tcgcsv, toPriceRow, toProductRow, weekStart, type TcgcsvGroup } from "./tcgcsv.js";
@@ -136,6 +137,8 @@ async function main() {
     const prevFilled = await fillPrevFromHistory(week);
     const mainUpdated = await refreshMainPrices();
     console.log(`precio anterior desde historial: ${prevFilled}; precios principales actualizados: ${mainUpdated}`);
+
+    await refreshExploreStats();
 
     const status = stats.failedSets.length ? "partial" : "ok";
     await pool.query("update sync_runs set finished_at = now(), status = $2, stats = $3 where id = $1", [runId, status, stats]);

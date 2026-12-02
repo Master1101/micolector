@@ -10,7 +10,8 @@
     "sync": "tsx src/sync/run.ts",
     "test": "node --import tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "backfill": "tsx src/sync/backfill.ts"
+    "backfill": "tsx src/sync/backfill.ts",
+    "stats": "tsx src/sync/stats-run.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

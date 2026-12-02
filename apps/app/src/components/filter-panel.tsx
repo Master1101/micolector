@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Chip } from "@/components/chip";
 import { api, type FilterOptions, type SearchFilters } from "@/lib/api";
+import { useCurrency } from "@/lib/currency";
 import type { Theme } from "@/theme";
 
 /** Panel de filtros extra: rareza, set, variante, rango de precio y solo cartas. */
@@ -17,8 +18,12 @@ export function FilterPanel({
   const s = useMemo(() => styles(t), [t]);
   const [options, setOptions] = useState<FilterOptions | null>(null);
   const [setQuery, setSetQuery] = useState("");
-  const [min, setMin] = useState(filters.min?.toString() ?? "");
-  const [max, setMax] = useState(filters.max?.toString() ?? "");
+  // La API filtra en USD; el usuario escribe en la moneda que eligió.
+  const { currency, rate } = useCurrency();
+  const fx = currency === "MXN" && rate ? rate : 1;
+  const shown = (usd?: number) => (usd === undefined ? "" : String(Math.round(usd * fx * 100) / 100));
+  const [min, setMin] = useState(shown(filters.min));
+  const [max, setMax] = useState(shown(filters.max));
 
   useEffect(() => {
     setOptions(null);
@@ -26,12 +31,13 @@ export function FilterPanel({
   }, [filters.game]);
 
   useEffect(() => {
-    setMin(filters.min?.toString() ?? "");
-    setMax(filters.max?.toString() ?? "");
-  }, [filters.min, filters.max]);
+    setMin(shown(filters.min));
+    setMax(shown(filters.max));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.min, filters.max, fx]);
 
   const applyPrice = () => {
-    const parse = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? undefined : Number(v));
+    const parse = (v: string) => (v.trim() === "" || isNaN(Number(v)) ? undefined : Number(v) / fx);
     onChange({ min: parse(min), max: parse(max) });
   };
 
@@ -44,7 +50,7 @@ export function FilterPanel({
 
   return (
     <View style={s.panel}>
-      <Text style={s.label}>Precio (USD)</Text>
+      <Text style={s.label}>Precio ({fx === 1 ? "USD" : "MXN"})</Text>
       <View style={s.row}>
         <TextInput
           style={s.priceInput}

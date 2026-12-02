@@ -4,7 +4,8 @@ import { Link } from "expo-router";
 import { CardImage } from "@/components/card-image";
 import { ChangeBadge, Chip } from "@/components/chip";
 import { FilterPanel } from "@/components/filter-panel";
-import { api, money, PAGE_SIZE, type Game, type SearchFilters, type SearchResult, type Sort } from "@/lib/api";
+import { api, PAGE_SIZE, type Game, type SearchFilters, type SearchResult, type Sort } from "@/lib/api";
+import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
 
 const SORT_OPTIONS: { value: Sort; label: string; needsText?: boolean }[] = [
@@ -25,6 +26,7 @@ function activeExtras(f: SearchFilters) {
 export default function SearchScreen() {
   const t = useTheme();
   const s = useMemo(() => styles(t), [t]);
+  const money = useMoney();
   const [q, setQ] = useState("");
   const [games, setGames] = useState<Game[]>([]);
   const [filters, setFilters] = useState<SearchFilters>({ cardsOnly: true });

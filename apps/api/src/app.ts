@@ -1,5 +1,6 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import { getExplore } from "./explore.js";
 import { SORTS, getCard, getFilters, lastSync, listGames, searchProducts, type Sort } from "./queries.js";
 
 type SearchQuery = {
@@ -53,6 +54,18 @@ export async function buildApp() {
     const card = await getCard(id);
     if (!card) return reply.code(404).send({ error: "no encontrada" });
     return card;
+  });
+
+  // Los datos cambian una vez por semana: el CDN de Vercel lo guarda 1 hora.
+  app.get<{ Querystring: { game?: string } }>("/explore", async (req, reply) => {
+    reply.header("cache-control", "public, s-maxage=3600, stale-while-revalidate=86400");
+    return getExplore(num(req.query.game));
+  });
+
+  app.get("/fx", async (_req, reply) => {
+    reply.header("cache-control", "public, s-maxage=3600, stale-while-revalidate=86400");
+    const { rows } = await (await import("./db.js")).pool.query("select currency, rate, updated_at from fx_rates");
+    return { rates: Object.fromEntries(rows.map((r) => [r.currency, Number(r.rate)])) };
   });
 
   app.get("/sync/status", async () => ({ last: await lastSync() }));
