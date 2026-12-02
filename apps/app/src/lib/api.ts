@@ -11,13 +11,16 @@ export interface SearchResult {
 
 export type Sort = "relevance" | "price_desc" | "price_asc" | "change_desc" | "change_asc" | "name" | "newest" | "number";
 
+export type Kind = "all" | "cards" | "sealed";
+
 export interface SearchFilters {
   q?: string;
   game?: number;
   set?: number;
   rarity?: string;
   variant?: string;
-  cardsOnly?: boolean;
+  /** cards = solo cartas, sealed = solo sellado, all = todo. Sin valor: todo si hay texto, cartas si no. */
+  kind?: Kind;
   min?: number;
   max?: number;
   sort?: Sort;
@@ -46,11 +49,32 @@ export interface Card {
            avg_8w: number | null; vs_avg: number | null; weeks: number } | null;
 }
 
-async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, { signal });
-  if (!res.ok) throw new Error(`Error ${res.status}`);
+/** Error de la API con el mensaje en español que manda el servidor. */
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+// Token de sesión; lo fija AuthProvider al iniciar sesión o al cargar la app.
+let sessionToken: string | null = null;
+export function setSessionToken(token: string | null) {
+  sessionToken = token;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["content-type"] = "application/json";
+  if (sessionToken) headers.authorization = `Bearer ${sessionToken}`;
+  const res = await fetch(`${API_URL}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!res.ok) {
+    const msg = await res.json().then((j: { error?: string }) => j.error).catch(() => undefined);
+    throw new ApiError(res.status, msg ?? `Error ${res.status}`);
+  }
   return res.json() as Promise<T>;
 }
+
+const get = <T,>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal);
 
 export const PAGE_SIZE = 40;
 
@@ -67,16 +91,41 @@ export const api = {
     if (f.set) params.set("set", String(f.set));
     if (f.rarity) params.set("rarity", f.rarity);
     if (f.variant) params.set("variant", f.variant);
-    if (f.cardsOnly) params.set("cards", "1");
+    if (f.kind === "cards") params.set("cards", "1");
+    if (f.kind === "sealed") params.set("sealed", "1");
     if (f.min !== undefined) params.set("min", String(f.min));
     if (f.max !== undefined) params.set("max", String(f.max));
     if (f.sort) params.set("sort", f.sort);
     return get<{ results: SearchResult[] }>(`/search?${params}`, signal).then((r) => r.results);
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
+  register: (email: string, password: string, name?: string) =>
+    request<{ token: string; user: User }>("POST", "/auth/register", { email, password, name }),
+  login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/login", { email, password }),
+  logout: () => request<{ ok: true }>("POST", "/auth/logout", {}),
+  me: () => get<{ user: User }>("/me").then((r) => r.user),
+  portfolio: () => get<Portfolio>("/portfolio"),
+  addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[]) =>
+    request<{ added: number }>("POST", "/portfolio/items", { items }),
+  setQuantity: (id: number, quantity: number) => request<{ ok: true }>("PATCH", `/portfolio/items/${id}`, { quantity }),
+  removeFromPortfolio: (id: number) => request<{ ok: true }>("DELETE", `/portfolio/items/${id}`),
   explore: (game?: number) => get<Explore>(`/explore${game ? `?game=${game}` : ""}`),
   fx: () => get<{ rates: Record<string, number> }>("/fx").then((r) => r.rates),
 };
+
+export interface User { id: number; email: string; name: string | null }
+
+export interface PortfolioItem {
+  id: number; product_id: number; sub_type: string; quantity: number; added_at: string;
+  name: string; number: string | null; rarity: string | null; is_card: boolean; image_url: string | null;
+  set_id: number; set_name: string; game_name: string;
+  market: number | null; market_prev: number | null; change_pct: number | null;
+}
+
+export interface Portfolio {
+  items: PortfolioItem[];
+  summary: { value: number; change_pct: number | null; items: number; cards: number };
+}
 
 export interface SetHit {
   id: number; name: string; code: string | null; published_on: string | null; game_name: string; products: number;

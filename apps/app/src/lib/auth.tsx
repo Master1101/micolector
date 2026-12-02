@@ -1,0 +1,89 @@
+// Sesión del usuario: guarda el token (web: localStorage; celular: almacenamiento seguro) y expone entrar/salir.
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
+import * as SecureStore from "expo-secure-store";
+import { api, setSessionToken, type User } from "@/lib/api";
+
+const KEY = "micolector.session";
+
+async function readToken(): Promise<string | null> {
+  try {
+    if (Platform.OS === "web") return globalThis.localStorage?.getItem(KEY) ?? null;
+    return await SecureStore.getItemAsync(KEY);
+  } catch {
+    return null;
+  }
+}
+
+async function writeToken(token: string | null) {
+  try {
+    if (Platform.OS === "web") {
+      if (token) globalThis.localStorage?.setItem(KEY, token);
+      else globalThis.localStorage?.removeItem(KEY);
+    } else if (token) await SecureStore.setItemAsync(KEY, token);
+    else await SecureStore.deleteItemAsync(KEY);
+  } catch {
+    // sin almacenamiento: la sesión dura solo esta visita
+  }
+}
+
+interface AuthState {
+  user: User | null;
+  ready: boolean; // ya se revisó si había sesión guardada
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name?: string) => Promise<void>;
+  logout: () => Promise<void>;
+}
+
+const Ctx = createContext<AuthState>({
+  user: null, ready: false, login: async () => {}, register: async () => {}, logout: async () => {},
+});
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    readToken().then(async (token) => {
+      if (token) {
+        setSessionToken(token);
+        try {
+          const me = await api.me();
+          if (alive) setUser(me);
+        } catch {
+          // token vencido o inválido
+          setSessionToken(null);
+          await writeToken(null);
+        }
+      }
+      if (alive) setReady(true);
+    });
+    return () => { alive = false; };
+  }, []);
+
+  const start = useCallback(async (r: { token: string; user: User }) => {
+    setSessionToken(r.token);
+    await writeToken(r.token);
+    setUser(r.user);
+  }, []);
+
+  const value = useMemo<AuthState>(() => ({
+    user,
+    ready,
+    login: async (email, password) => start(await api.login(email, password)),
+    register: async (email, password, name) => start(await api.register(email, password, name)),
+    logout: async () => {
+      await api.logout().catch(() => {});
+      setSessionToken(null);
+      await writeToken(null);
+      setUser(null);
+    },
+  }), [user, ready, start]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useAuth() {
+  return useContext(Ctx);
+}

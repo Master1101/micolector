@@ -1,0 +1,118 @@
+// Cuentas y portafolio contra Postgres real. Usa ids altos de prueba y correos de prueba; borra todo al final.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { pool } from "../src/db.js";
+import { migrate } from "../src/migrate.js";
+import { buildApp } from "../src/app.js";
+import { hashPassword, verifyPassword } from "../src/auth.js";
+
+process.env.NODE_ENV = "test";
+const GAME = 990002, SET = 990002;
+const EMAIL = "prueba-portafolio@micolector.test";
+let app: Awaited<ReturnType<typeof buildApp>>;
+
+async function cleanup() {
+  await pool.query("delete from users where lower(email) like '%@micolector.test'");
+  await pool.query("delete from products where game_id = $1", [GAME]);
+  await pool.query("delete from sets where id = $1", [SET]);
+  await pool.query("delete from games where id = $1", [GAME]);
+}
+
+before(async () => {
+  await migrate();
+  await cleanup();
+  await pool.query("insert into games (id, name, display_name, enabled) values ($1, 'Test2', 'Juego portafolio', true)", [GAME]);
+  await pool.query("insert into sets (id, game_id, name) values ($1, $2, 'Set Portafolio')", [SET, GAME]);
+  await pool.query(
+    `insert into products (id, game_id, set_id, name, is_card, main_sub_type) values
+       (990101, $1, $2, 'Carta Uno', true, 'Holofoil'), (990102, $1, $2, 'Caja Sellada', false, 'Normal')`,
+    [GAME, SET],
+  );
+  await pool.query(
+    `insert into prices_current (product_id, sub_type, market, market_prev) values
+       (990101, 'Holofoil', 10, 8), (990101, 'Normal', 2, 2), (990102, 'Normal', 100, 100)`,
+  );
+  app = await buildApp();
+});
+
+after(async () => {
+  await cleanup();
+  await app.close();
+  await pool.end();
+});
+
+const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+
+test("hash de contraseña verifica solo la correcta", async () => {
+  const h = await hashPassword("secreto123");
+  assert.ok(h.startsWith("scrypt$"));
+  assert.equal(await verifyPassword("secreto123", h), true);
+  assert.equal(await verifyPassword("otra-cosa", h), false);
+});
+
+test("registro, inicio de sesión y errores", async () => {
+  const bad = await app.inject({ method: "POST", url: "/auth/register", payload: { email: "no-es-correo", password: "12345678" } });
+  assert.equal(bad.statusCode, 400);
+  const short = await app.inject({ method: "POST", url: "/auth/register", payload: { email: EMAIL, password: "123" } });
+  assert.equal(short.statusCode, 400);
+
+  const reg = await app.inject({ method: "POST", url: "/auth/register", payload: { email: EMAIL.toUpperCase(), password: "secreto123", name: "Ogar" } });
+  assert.equal(reg.statusCode, 201);
+  assert.equal(reg.json().user.email, EMAIL);
+  assert.equal(reg.headers["cache-control"], "no-store");
+
+  const dup = await app.inject({ method: "POST", url: "/auth/register", payload: { email: EMAIL, password: "secreto123" } });
+  assert.equal(dup.statusCode, 409);
+
+  assert.equal((await app.inject({ method: "POST", url: "/auth/login", payload: { email: EMAIL, password: "mal" } })).statusCode, 401);
+  const ok = await app.inject({ method: "POST", url: "/auth/login", payload: { email: ` ${EMAIL} `, password: "secreto123" } });
+  assert.equal(ok.statusCode, 200);
+  const me = await app.inject({ url: "/me", headers: auth(ok.json().token) });
+  assert.equal(me.json().user.name, "Ogar");
+
+  await app.inject({ method: "POST", url: "/auth/logout", headers: auth(ok.json().token) });
+  assert.equal((await app.inject({ url: "/me", headers: auth(ok.json().token) })).statusCode, 401);
+  assert.equal((await app.inject({ url: "/me" })).statusCode, 401);
+});
+
+test("portafolio: agregar varias, sumar, valor total, cambiar y borrar", async () => {
+  const { token } = (await app.inject({ method: "POST", url: "/auth/login", payload: { email: EMAIL, password: "secreto123" } })).json();
+  assert.equal((await app.inject({ url: "/portfolio" })).statusCode, 401);
+
+  const add = await app.inject({
+    method: "POST", url: "/portfolio/items", headers: auth(token),
+    payload: { items: [{ product_id: 990101 }, { product_id: 990102, quantity: 2 }, { product_id: 990101, sub_type: "Normal" }] },
+  });
+  assert.equal(add.statusCode, 200);
+  assert.equal(add.json().added, 3);
+  // Volver a agregar suma cantidad en la misma variante.
+  await app.inject({ method: "POST", url: "/portfolio/items", headers: auth(token), payload: { items: [{ product_id: 990101 }] } });
+
+  let pf = (await app.inject({ url: "/portfolio", headers: auth(token) })).json();
+  assert.equal(pf.items.length, 3);
+  const holo = pf.items.find((i: { sub_type: string; product_id: number }) => i.product_id === 990101 && i.sub_type === "Holofoil");
+  assert.equal(holo.quantity, 2);
+  // 2×10 (holo) + 1×2 (normal) + 2×100 (caja) = 222; antes 2×8 + 2 + 200 = 218.
+  assert.equal(pf.summary.value, 222);
+  assert.equal(pf.summary.cards, 5);
+  assert.equal(pf.summary.change_pct, 1.83);
+
+  assert.equal((await app.inject({ method: "PATCH", url: `/portfolio/items/${holo.id}`, headers: auth(token), payload: { quantity: 0 } })).statusCode, 400);
+  await app.inject({ method: "PATCH", url: `/portfolio/items/${holo.id}`, headers: auth(token), payload: { quantity: 5 } });
+  await app.inject({ method: "DELETE", url: `/portfolio/items/${pf.items.find((i: { product_id: number }) => i.product_id === 990102).id}`, headers: auth(token) });
+  pf = (await app.inject({ url: "/portfolio", headers: auth(token) })).json();
+  assert.equal(pf.summary.value, 52);
+
+  // Otro usuario no puede tocar entradas ajenas.
+  const other = (await app.inject({ method: "POST", url: "/auth/register", payload: { email: "otro@micolector.test", password: "secreto123" } })).json();
+  assert.equal((await app.inject({ method: "DELETE", url: `/portfolio/items/${holo.id}`, headers: auth(other.token) })).statusCode, 404);
+  assert.equal((await app.inject({ url: "/portfolio", headers: auth(other.token) })).json().items.length, 0);
+
+  const bad = await app.inject({ method: "POST", url: "/portfolio/items", headers: auth(token), payload: { items: [] } });
+  assert.equal(bad.statusCode, 400);
+});
+
+test("búsqueda de solo producto sellado", async () => {
+  const r = (await app.inject(`/search?set=${SET}&sealed=1`)).json().results;
+  assert.deepEqual(r.map((x: { id: number }) => x.id), [990102]);
+});

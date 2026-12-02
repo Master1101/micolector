@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AddToPortfolio } from "@/components/add-to-portfolio";
 import { CardImage } from "@/components/card-image";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { ChangeBadge } from "@/components/chip";
@@ -56,6 +57,7 @@ export default function CardScreen() {
             <Text style={s.label}>Promedio última venta: eBay</Text>
             <Text style={s.muted}>Próximamente</Text>
           </View>
+          <AddToPortfolio t={t} productId={card.id} prices={card.prices} defaultSubType={main?.sub_type} />
           {updated && <Text style={s.small}>Actualizado: {updated} · precio de mercado en USD{currency === "MXN" && rate ? `, convertido a $${rate.toFixed(2)} MXN por dólar` : ""}</Text>}
         </View>
       </View>

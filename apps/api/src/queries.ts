@@ -10,6 +10,7 @@ export interface SearchParams {
   rarity?: string;
   variant?: string;
   cardsOnly?: boolean;
+  sealedOnly?: boolean;
   minPrice?: number;
   maxPrice?: number;
   sort?: Sort;
@@ -48,11 +49,16 @@ export async function searchProducts(p: SearchParams) {
     where.push(`exists (select 1 from prices_current c where c.product_id = p.id and c.sub_type = ${add(p.variant)})`);
   }
   if (p.cardsOnly) where.push("p.is_card");
+  else if (p.sealedOnly) where.push("not p.is_card");
   if (p.minPrice !== undefined) where.push(`p.main_market >= ${add(p.minPrice)}`);
   if (p.maxPrice !== undefined) where.push(`p.main_market <= ${add(p.maxPrice)}`);
   if (sort === "change_desc" || sort === "change_asc") {
     where.push("p.main_change_pct is not null");
-    if (p.minPrice === undefined) where.push(`p.main_market >= ${CHANGE_MIN_PRICE}`);
+    // Como en Explorar: la semana pasada también debía valer US$5+, así no salen saltos de centavos a dólares.
+    if (p.minPrice === undefined) {
+      where.push(`p.main_market >= ${CHANGE_MIN_PRICE}`);
+      where.push(`p.main_market / nullif(1 + p.main_change_pct / 100, 0) >= ${CHANGE_MIN_PRICE}`);
+    }
   }
 
   // El texto completo solo se usa para ordenar por relevancia (Postgres no acepta parámetros sin usar).
