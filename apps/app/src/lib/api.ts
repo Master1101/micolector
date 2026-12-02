@@ -6,12 +6,33 @@ export interface Game { id: number; name: string; products: number }
 export interface SearchResult {
   id: number; name: string; number: string | null; rarity: string | null; is_card: boolean;
   image_url: string | null; set_id: number; set_name: string; game_id: number; game_name: string;
-  sub_type: string | null; market: number | null; low: number | null;
+  sub_type: string | null; market: number | null; change_pct: number | null;
+}
+
+export type Sort = "relevance" | "price_desc" | "price_asc" | "change_desc" | "change_asc" | "name" | "newest";
+
+export interface SearchFilters {
+  q?: string;
+  game?: number;
+  set?: number;
+  rarity?: string;
+  variant?: string;
+  cardsOnly?: boolean;
+  min?: number;
+  max?: number;
+  sort?: Sort;
+}
+
+export interface FilterOptions {
+  rarities: { value: string; count: number }[];
+  sets: { id: number; name: string; published_on: string | null }[];
+  variants: { value: string; count: number }[];
 }
 
 export interface Price {
   sub_type: string; source: string; low: number | null; mid: number | null; high: number | null;
-  market: number | null; direct_low: number | null; currency: string; updated_at: string;
+  market: number | null; market_prev: number | null; change_pct: number | null;
+  direct_low: number | null; currency: string; updated_at: string;
 }
 
 export interface HistoryPoint { sub_type: string; source: string; week: string; market: number | null }
@@ -29,12 +50,22 @@ async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export const PAGE_SIZE = 40;
+
 export const api = {
   games: () => get<{ games: Game[] }>("/games").then((r) => r.games),
-  search: (q: string, opts: { game?: number; cardsOnly?: boolean }, signal?: AbortSignal) => {
-    const params = new URLSearchParams({ q, limit: "40" });
-    if (opts.game) params.set("game", String(opts.game));
-    if (opts.cardsOnly) params.set("cards", "1");
+  filters: (game: number) => get<FilterOptions>(`/filters?game=${game}`),
+  search: (f: SearchFilters, offset = 0, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
+    if (f.q) params.set("q", f.q);
+    if (f.game) params.set("game", String(f.game));
+    if (f.set) params.set("set", String(f.set));
+    if (f.rarity) params.set("rarity", f.rarity);
+    if (f.variant) params.set("variant", f.variant);
+    if (f.cardsOnly) params.set("cards", "1");
+    if (f.min !== undefined) params.set("min", String(f.min));
+    if (f.max !== undefined) params.set("max", String(f.max));
+    if (f.sort) params.set("sort", f.sort);
     return get<{ results: SearchResult[] }>(`/search?${params}`, signal).then((r) => r.results);
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
@@ -43,4 +74,10 @@ export const api = {
 export function money(v: number | null | undefined, currency = "USD") {
   if (v === null || v === undefined) return "—";
   return new Intl.NumberFormat("es-MX", { style: "currency", currency, minimumFractionDigits: 2 }).format(v);
+}
+
+/** "+12.5%" / "−3.0%"; null si no hay dato. */
+export function pct(v: number | null | undefined) {
+  if (v === null || v === undefined) return null;
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
 }

@@ -42,6 +42,8 @@ Opciones de `npm run sync --`:
 | `--max-sets 5` | Máximo de sets por juego, para pruebas |
 | `--full` | Vuelve a bajar los productos aunque el set no haya cambiado |
 
+Historial de semanas pasadas: `npm run backfill -- --weeks 8` lo llena con el archivo diario de TCGCSV (en GitHub: workflow *Rellenar historial de precios*). El historial solo guarda precios de US$1 o más.
+
 Los juegos que se sincronizan por defecto están en `games.enabled` (ver `db/migrations/002_default_games.sql`).
 
 ## Cómo funciona la sincronización
@@ -60,8 +62,8 @@ Si un set falla, la corrida sigue y queda como `partial`; la próxima vuelve a i
 | --- | --- |
 | `games` | Juegos (id = categoryId de TCGplayer) y si se sincronizan |
 | `sets` | Expansiones (id = groupId) |
-| `products` | Cartas y producto sellado (id = productId), con número, rareza e imagen |
-| `prices_current` | Último precio por variante (Normal, Holofoil, Foil…) y fuente |
+| `products` | Cartas y producto sellado (id = productId), con número, rareza, imagen y su precio principal copiado para filtrar y ordenar rápido |
+| `prices_current` | Último precio por variante (Normal, Holofoil, Foil…) y fuente, con el precio de la semana anterior y su cambio en % |
 | `price_history` | Un precio por semana por variante |
 | `sync_runs` | Bitácora de sincronizaciones |
 

@@ -6,6 +6,7 @@
 import { parseArgs } from "node:util";
 import { pool } from "../db.js";
 import { migrate } from "../migrate.js";
+import { HISTORY_MIN_MARKET, fillPrevFromHistory, refreshMainPrices } from "./derived.js";
 import { tcgcsv, toPriceRow, toProductRow, weekStart, type TcgcsvGroup } from "./tcgcsv.js";
 
 const CONCURRENCY = Number(process.env.SYNC_CONCURRENCY ?? 4);
@@ -43,6 +44,9 @@ async function upsertPrices(rows: ReturnType<typeof toPriceRow>[], week: string)
     `insert into prices_current (product_id, sub_type, low, mid, high, market, direct_low, updated_at)
      select x.product_id, x.sub_type, x.low, x.mid, x.high, x.market, x.direct_low, now() from ${recordset}
      on conflict (product_id, sub_type, source) do update set
+       -- Si el precio guardado es de hace 5+ días pasa a ser el "anterior"; si se corre dos veces en la semana, se conserva.
+       market_prev = case when prices_current.updated_at < now() - interval '5 days'
+                          then prices_current.market else prices_current.market_prev end,
        low = excluded.low, mid = excluded.mid, high = excluded.high, market = excluded.market,
        direct_low = excluded.direct_low, updated_at = now()`,
     [json],
@@ -50,7 +54,7 @@ async function upsertPrices(rows: ReturnType<typeof toPriceRow>[], week: string)
   await pool.query(
     `insert into price_history (product_id, sub_type, week, low, mid, market)
      select x.product_id, x.sub_type, $2::date, x.low, x.mid, x.market from ${recordset}
-     where x.market is not null
+     where x.market >= ${HISTORY_MIN_MARKET}
      on conflict (product_id, sub_type, source, week) do update set
        low = excluded.low, mid = excluded.mid, market = excluded.market`,
     [json, week],
@@ -128,6 +132,10 @@ async function main() {
       };
       await Promise.all(Array.from({ length: CONCURRENCY }, worker));
     }
+
+    const prevFilled = await fillPrevFromHistory(week);
+    const mainUpdated = await refreshMainPrices();
+    console.log(`precio anterior desde historial: ${prevFilled}; precios principales actualizados: ${mainUpdated}`);
 
     const status = stats.failedSets.length ? "partial" : "ok";
     await pool.query("update sync_runs set finished_at = now(), status = $2, stats = $3 where id = $1", [runId, status, stats]);
