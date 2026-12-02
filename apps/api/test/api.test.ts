@@ -117,3 +117,26 @@ test("ficha inexistente da 404", async () => {
   assert.equal((await app.inject("/cards/123456789")).statusCode, 404);
   assert.equal((await app.inject("/cards/abc")).statusCode, 400);
 });
+
+test("buscar sets por nombre sin acentos y ver su ficha", async () => {
+  const hits = (await app.inject("/sets?q=prúeba")).json().sets;
+  assert.ok(hits.some((x: { id: number }) => x.id === SET));
+  assert.deepEqual((await app.inject("/sets?q=a")).json().sets, []);
+  const set = (await app.inject(`/sets/${SET}`)).json();
+  assert.equal(set.name, "Set Prueba");
+  assert.equal(set.game_name, "Juego de prueba");
+  assert.equal(set.products, 3);
+  assert.equal(set.cards, 2);
+  assert.equal((await app.inject("/sets/123456789")).statusCode, 404);
+});
+
+test("dentro de un set: ordenar por número y opciones de filtro del set", async () => {
+  const r = (await app.inject(`/search?set=${SET}&sort=number&cards=1`)).json().results;
+  assert.deepEqual(r.map((x: { number: string | null }) => x.number), ["001/010", "002/010"]);
+  const byName = (await app.inject(`/search?set=${SET}&q=pato`)).json().results;
+  assert.deepEqual(byName.map((x: { id: number }) => x.id), [990003]);
+  const byNumber = (await app.inject(`/search?set=${SET}&q=002`)).json().results;
+  assert.deepEqual(byNumber.map((x: { id: number }) => x.id), [990003]);
+  const f = (await app.inject(`/filters?game=${GAME}&set=${SET}`)).json();
+  assert.deepEqual(f.rarities.map((x: { value: string }) => x.value).sort(), ["Common", "Rare"]);
+});

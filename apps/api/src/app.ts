@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { getExplore } from "./explore.js";
-import { SORTS, getCard, getFilters, lastSync, listGames, searchProducts, type Sort } from "./queries.js";
+import { SORTS, getCard, getFilters, getSet, lastSync, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
 type SearchQuery = {
   q?: string; game?: string; set?: string; rarity?: string; variant?: string; cards?: string;
@@ -20,10 +20,24 @@ export async function buildApp() {
 
   app.get("/games", async () => ({ games: await listGames() }));
 
-  app.get<{ Querystring: { game?: string } }>("/filters", async (req, reply) => {
+  app.get<{ Querystring: { game?: string; set?: string } }>("/filters", async (req, reply) => {
     const game = num(req.query.game);
     if (!game) return reply.code(400).send({ error: "falta game" });
-    return getFilters(game);
+    return getFilters(game, num(req.query.set));
+  });
+
+  // Búsqueda de sets por nombre o código (para sugerirlos arriba de los resultados de cartas).
+  app.get<{ Querystring: { q?: string; game?: string } }>("/sets", async (req) => {
+    const q = text(req.query.q);
+    return { sets: q && q.length >= 2 ? await searchSets(q, num(req.query.game)) : [] };
+  });
+
+  app.get<{ Params: { id: string } }>("/sets/:id", async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return reply.code(400).send({ error: "id inválido" });
+    const set = await getSet(id);
+    if (!set) return reply.code(404).send({ error: "no encontrado" });
+    return set;
   });
 
   // Sin texto se puede explorar con filtros y orden (p. ej. las cartas que más subieron en Pokémon).

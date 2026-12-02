@@ -203,7 +203,8 @@ function SetSection({
     <View style={[s.card, s.section, wide && s.half]}>
       <SectionTitle t={t} title={title} hint={hint} />
       {sets.slice(0, ROWS).map((st) => (
-        <View key={st.id} style={s.row}>
+        <Link key={st.id} href={`/set/${st.id}`} asChild>
+        <Pressable style={s.row}>
           <CardImage url={st.top_image} style={s.thumb} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.name} numberOfLines={1}>{st.name}</Text>
@@ -216,7 +217,8 @@ function SetSection({
             <Text style={s.price}>{money(st.value, { compact: true })}</Text>
             <Delta t={t} value={st.change_pct} suffix=" sem" />
           </View>
-        </View>
+        </Pressable>
+        </Link>
       ))}
     </View>
   );

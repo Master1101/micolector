@@ -33,11 +33,11 @@ export async function getExplore(game?: number) {
          where g.enabled group by g.id
          order by (select count(*) from products pr where pr.game_id = g.id) desc`,
       ),
-      // La semana anterior también debe valer US$5+: así no sale una carta de 50¢ que "subió 900%".
-      cards(`${byGame} and cs.market >= 5 and cs.weeks >= 4 and cs.spark[cs.weeks - 1] >= 5 and cs.ret_1w > 0`, "cs.ret_1w desc", p),
-      cards(`${byGame} and cs.market >= 5 and cs.weeks >= 4 and cs.spark[cs.weeks - 1] >= 5 and cs.ret_1w < 0`, "cs.ret_1w asc", p),
-      // Subida sostenida: sube en 4 semanas y también en la última (no es un solo brinco).
-      cards(`${byGame} and cs.market >= 10 and cs.weeks >= 5 and cs.spark[cs.weeks - 4] >= 10 and cs.ret_4w > 0 and cs.ret_1w > 0`, "cs.ret_4w desc", p),
+      // El precio de hace una semana (exacta) también debe valer US$5+: así no sale una carta de 50¢ que "subió 900%".
+      cards(`${byGame} and cs.market >= 5 and cs.weeks >= 4 and cs.market / (1 + cs.ret_1w / 100) >= 5 and cs.ret_1w > 0`, "cs.ret_1w desc", p),
+      cards(`${byGame} and cs.market >= 5 and cs.weeks >= 4 and cs.market / (1 + cs.ret_1w / 100) >= 5 and cs.ret_1w < 0`, "cs.ret_1w asc", p),
+      // Subida sostenida: sube esta semana y ya venía subiendo antes (hace 1 semana valía más que hace 4), no es un solo brinco.
+      cards(`${byGame} and cs.market >= 10 and cs.market / (1 + cs.ret_4w / 100) >= 10 and cs.ret_1w > 0 and cs.ret_4w > cs.ret_1w + 2`, "cs.ret_4w desc", p),
       // Debajo de su promedio de 8 semanas, con historial completo y sin ser cartas locas.
       cards(`${byGame} and cs.market >= 10 and cs.weeks >= 8 and cs.vs_avg < 0 and cs.vol < 15`, "cs.vs_avg asc", p),
       // Cartas caras y estables: menor volatilidad entre las de US$100+. vol 0 = sin ventas (precio congelado), se excluye.
