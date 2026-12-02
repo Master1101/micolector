@@ -1,0 +1,38 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { pool } from "./db.ts";
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
+
+export async function migrate() {
+  await pool.query(`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`);
+  const done = new Set((await pool.query<{ name: string }>("select name from schema_migrations")).rows.map((r) => r.name));
+  const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+  for (const f of files) {
+    if (done.has(f)) continue;
+    const sql = await readFile(join(dir, f), "utf8");
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query(sql);
+      await client.query("insert into schema_migrations(name) values ($1)", [f]);
+      await client.query("commit");
+      console.log(`migración aplicada: ${f}`);
+    } catch (e) {
+      await client.query("rollback");
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  migrate()
+    .then(() => pool.end())
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    });
+}
