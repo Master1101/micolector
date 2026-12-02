@@ -19,19 +19,30 @@ export async function refreshCardStats() {
          join products p on p.id = h.product_id and p.is_card and h.sub_type = p.main_sub_type
          where h.source = 'tcgplayer' and h.week > (select week from latest) - ${WEEKS * 7}
        ),
+       -- Solo semanas consecutivas: si falta una semana en el historial, ese salto no cuenta como "1 semana".
        r as (
-         select product_id, ln(market / lag(market) over (partition by product_id order by week)) as lr from h
+         select product_id, week, market,
+                lag(market) over (partition by product_id order by week) as prev_market,
+                lag(week) over (partition by product_id order by week) as prev_week
+         from h
        ),
-       v as (select product_id, stddev_samp(lr) as sd from r where lr is not null group by product_id),
+       v as (
+         select product_id, stddev_samp(ln(market / prev_market)) as sd
+         from r where prev_week = week - 7 group by product_id
+       ),
        a as (
          select product_id, min(game_id) as game_id, array_agg(market order by week) as arr,
-                count(*)::int as n, avg(market) as avg, max(week) as last_week
+                count(*)::int as n, avg(market) as avg, max(week) as last_week,
+                -- Precio exacto de hace 1, 4 y 8 semanas (por fecha, no por posición en el arreglo).
+                max(market) filter (where week = (select week from latest) - 7) as p1,
+                max(market) filter (where week = (select week from latest) - 28) as p4,
+                max(market) filter (where week = (select week from latest) - 56) as p8
          from h group by product_id
        )
        select a.product_id, a.game_id, a.arr[a.n],
-              case when a.n >= 2 then round((a.arr[a.n] / a.arr[a.n - 1] - 1) * 100, 2) end,
-              case when a.n >= 5 then round((a.arr[a.n] / a.arr[a.n - 4] - 1) * 100, 2) end,
-              case when a.n >= 9 then round((a.arr[a.n] / a.arr[a.n - 8] - 1) * 100, 2) end,
+              round((a.arr[a.n] / a.p1 - 1) * 100, 2),
+              round((a.arr[a.n] / a.p4 - 1) * 100, 2),
+              round((a.arr[a.n] / a.p8 - 1) * 100, 2),
               round(v.sd * 100, 2),
               round(a.avg, 2),
               round((a.arr[a.n] / a.avg - 1) * 100, 2),

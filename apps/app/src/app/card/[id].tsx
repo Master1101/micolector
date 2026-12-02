@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CardImage } from "@/components/card-image";
 import { AreaChart, weekLabel } from "@/components/charts";
-import { ChangeBadge, Chip } from "@/components/chip";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { ChangeBadge } from "@/components/chip";
+import { Link, Stack, useLocalSearchParams } from "expo-router";
 import { api, pct, type Card, type HistoryPoint } from "@/lib/api";
 import { useCurrency, useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
@@ -37,7 +37,8 @@ export default function CardScreen() {
           <Text style={s.title}>{card.name}</Text>
           <Text style={s.muted}>{card.game_name}</Text>
           <Text style={s.muted}>
-            {card.set_name}{card.number ? ` · #${card.number}` : ""}{card.rarity ? ` · ${card.rarity}` : ""}
+            <Link href={`/set/${card.set_id}`} style={{ color: t.accent }}>{card.set_name} ›</Link>
+            {card.number ? ` · #${card.number}` : ""}{card.rarity ? ` · ${card.rarity}` : ""}
           </Text>
 
           <View style={s.priceBox}>
@@ -92,7 +93,7 @@ export default function CardScreen() {
   );
 }
 
-/** Historial semanal con gráfica de área, estadísticas de inversión y calculadora de rendimiento. */
+/** Historial semanal con gráfica de área y estadísticas de inversión. */
 function History({ t, card, subType }: { t: Theme; card: Card; subType?: string }) {
   const s = styles(t);
   const money = useMoney();
@@ -102,6 +103,8 @@ function History({ t, card, subType }: { t: Theme; card: Card; subType?: string 
   const first = points[0].market!;
   const last = points.at(-1)!.market!;
   const change = first ? ((last - first) / first) * 100 : 0;
+  // Semanas reales entre el primer y el último dato (el historial puede tener huecos).
+  const span = Math.round((Date.parse(points.at(-1)!.week) - Date.parse(points[0].week)) / (7 * 86400000));
   const st = card.stats;
   return (
     <>
@@ -109,7 +112,7 @@ function History({ t, card, subType }: { t: Theme; card: Card; subType?: string 
         <Text style={s.h2}>Historial semanal ({subType})</Text>
         {points.length >= 2 && (
           <Text style={{ color: change >= 0 ? t.up : t.down, fontWeight: "600" }}>
-            {change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)}% en {points.length} semanas
+            {change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)}% en {span} {span === 1 ? "semana" : "semanas"}
           </Text>
         )}
         <AreaChart t={t} points={chart} height={180} format={(v) => money(v)} />
@@ -132,7 +135,6 @@ function History({ t, card, subType }: { t: Theme; card: Card; subType?: string 
         </View>
       )}
 
-      {points.length >= 2 && <RoiCalculator t={t} points={points.map((p) => ({ week: p.week, market: p.market! }))} />}
     </>
   );
 }
@@ -147,50 +149,6 @@ function Stat({ t, label, value, tone }: { t: Theme; label: string; value: strin
     <View style={{ minWidth: 150, flexGrow: 1, flexBasis: "30%", gap: 2 }}>
       <Text style={{ color: t.muted, fontSize: 12 }}>{label}</Text>
       <Text style={{ color, fontSize: 16, fontWeight: "700" }}>{value ?? "—"}</Text>
-    </View>
-  );
-}
-
-/** "Si hubieras invertido X hace N semanas": usa el historial real de la carta. */
-function RoiCalculator({ t, points }: { t: Theme; points: { week: string; market: number }[] }) {
-  const s = styles(t);
-  const money = useMoney();
-  const { currency, rate } = useCurrency();
-  const local = currency === "MXN" && rate ? rate : 1;
-  const [amount, setAmount] = useState(currency === "MXN" && rate ? "1000" : "100");
-  const options = [1, 4, 8, points.length - 1].filter((w, i, a) => w > 0 && w < points.length && a.indexOf(w) === i);
-  const [weeks, setWeeks] = useState(options.includes(4) ? 4 : options[0]);
-  const invested = Number(amount.replace(/[^0-9.]/g, "")) || 0;
-  const buy = points[points.length - 1 - weeks].market;
-  const now = points.at(-1)!.market;
-  const ret = buy ? (now - buy) / buy : 0;
-  const finalLocal = invested * (1 + ret);
-  return (
-    <View style={s.section}>
-      <Text style={s.h2}>Calculadora de rendimiento</Text>
-      <Text style={s.small}>Si hubieras comprado esta carta hace…</Text>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        {options.map((w) => (
-          <Chip key={w} t={t} label={`${w} ${w === 1 ? "semana" : "semanas"}`} active={weeks === w} onPress={() => setWeeks(w)} />
-        ))}
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Text style={s.muted}>Invirtiendo</Text>
-        <TextInput value={amount} onChangeText={setAmount} keyboardType="numeric" style={s.input} accessibilityLabel="Monto invertido" />
-        <Text style={s.muted}>{currency === "MXN" && rate ? "MXN" : "USD"}</Text>
-      </View>
-      <Text style={s.muted}>
-        Precio entonces {money(buy)} → hoy {money(now)}
-      </Text>
-      <Text style={{ color: t.text, fontSize: 15 }}>
-        Hoy tendrías{" "}
-        <Text style={{ fontWeight: "800", color: ret >= 0 ? t.up : t.down }}>{money(finalLocal / local)}</Text>
-        {"  "}
-        <Text style={{ color: ret >= 0 ? t.up : t.down, fontWeight: "600" }}>
-          ({ret >= 0 ? "+" : "−"}{money(Math.abs(finalLocal - invested) / local)} · {pct(ret * 100)})
-        </Text>
-      </Text>
-      <Text style={s.small}>Sin comisiones ni envío. Rendimientos pasados no garantizan resultados futuros.</Text>
     </View>
   );
 }
@@ -215,6 +173,5 @@ const styles = (t: Theme) =>
     td: { flex: 1, color: t.text, fontSize: 14 },
     tdName: { flex: 1.6 },
     stats: { flexDirection: "row", flexWrap: "wrap", rowGap: 12, columnGap: 16 },
-    input: { color: t.text, borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, width: 110, fontSize: 15, backgroundColor: t.bg },
     link: { alignSelf: "flex-start", paddingVertical: 8 },
   });

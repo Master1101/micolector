@@ -1,0 +1,67 @@
+// Página de un set: valor total, cambio semanal y buscador de cartas dentro del set con filtros.
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
+import { Stack, useLocalSearchParams } from "expo-router";
+import { CardSearch } from "@/components/card-search";
+import { api, pct, type SetInfo } from "@/lib/api";
+import { useMoney } from "@/lib/currency";
+import { useTheme, type Theme } from "@/theme";
+
+export default function SetScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const t = useTheme();
+  const [set, setSet] = useState<SetInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSet(null);
+    setError(null);
+    api.set(Number(id)).then(setSet).catch(() => setError("No se pudo cargar el set."));
+  }, [id]);
+
+  if (error) return <Text style={{ color: t.muted, padding: 24 }}>{error}</Text>;
+  if (!set) return <ActivityIndicator style={{ marginTop: 32 }} color={t.accent} />;
+
+  return (
+    <>
+      <Stack.Screen options={{ title: set.name }} />
+      <CardSearch key={set.id} locked={{ game: set.game_id, set: set.id }} top={<SetHeader t={t} set={set} />} />
+    </>
+  );
+}
+
+function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
+  const money = useMoney();
+  const released = set.published_on
+    ? new Date(set.published_on.slice(0, 10) + "T12:00:00Z").toLocaleDateString("es-MX", { dateStyle: "medium", timeZone: "UTC" })
+    : null;
+  const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 12, flexGrow: 1, minWidth: 140, gap: 2 } as const;
+  const label = { color: t.muted, fontSize: 12 } as const;
+  const value = { color: t.text, fontSize: 18, fontWeight: "700" } as const;
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: t.text, fontSize: 24, fontWeight: "800" }}>{set.name}</Text>
+        <Text style={{ color: t.muted, fontSize: 14 }}>
+          {set.game_name}{set.code ? ` · ${set.code}` : ""}{released ? ` · ${released}` : ""}
+        </Text>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View style={box}>
+          <Text style={label}>Valor del set (1 de cada carta)</Text>
+          <Text style={value}>{money(set.value, { compact: true })}</Text>
+        </View>
+        <View style={box}>
+          <Text style={label}>Cambio vs. semana pasada</Text>
+          <Text style={[value, { color: set.change_pct == null ? t.muted : set.change_pct >= 0 ? t.up : t.down }]}>
+            {pct(set.change_pct) ?? "—"}
+          </Text>
+        </View>
+        <View style={box}>
+          <Text style={label}>Cartas · productos</Text>
+          <Text style={value}>{set.cards} · {set.products}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}

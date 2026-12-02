@@ -17,6 +17,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="card/[id]" options={{ title: "Carta" }} />
+        <Stack.Screen name="set/[id]" options={{ title: "Set" }} />
       </Stack>
     </CurrencyProvider>
   );

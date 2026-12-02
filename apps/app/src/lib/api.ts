@@ -9,7 +9,7 @@ export interface SearchResult {
   sub_type: string | null; market: number | null; change_pct: number | null;
 }
 
-export type Sort = "relevance" | "price_desc" | "price_asc" | "change_desc" | "change_asc" | "name" | "newest";
+export type Sort = "relevance" | "price_desc" | "price_asc" | "change_desc" | "change_asc" | "name" | "newest" | "number";
 
 export interface SearchFilters {
   q?: string;
@@ -56,7 +56,10 @@ export const PAGE_SIZE = 40;
 
 export const api = {
   games: () => get<{ games: Game[] }>("/games").then((r) => r.games),
-  filters: (game: number) => get<FilterOptions>(`/filters?game=${game}`),
+  filters: (game: number, set?: number) => get<FilterOptions>(`/filters?game=${game}${set ? `&set=${set}` : ""}`),
+  sets: (q: string, game?: number, signal?: AbortSignal) =>
+    get<{ sets: SetHit[] }>(`/sets?q=${encodeURIComponent(q)}${game ? `&game=${game}` : ""}`, signal).then((r) => r.sets),
+  set: (id: number) => get<SetInfo>(`/sets/${id}`),
   search: (f: SearchFilters, offset = 0, signal?: AbortSignal) => {
     const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(offset) });
     if (f.q) params.set("q", f.q);
@@ -74,6 +77,15 @@ export const api = {
   explore: (game?: number) => get<Explore>(`/explore${game ? `?game=${game}` : ""}`),
   fx: () => get<{ rates: Record<string, number> }>("/fx").then((r) => r.rates),
 };
+
+export interface SetHit {
+  id: number; name: string; code: string | null; published_on: string | null; game_name: string; products: number;
+}
+
+export interface SetInfo {
+  id: number; name: string; code: string | null; published_on: string | null; game_id: number; game_name: string;
+  products: number; cards: number; value: number | null; change_pct: number | null;
+}
 
 export interface ExploreCard {
   id: number; name: string; number: string | null; rarity: string | null; image_url: string | null;

@@ -1,6 +1,6 @@
 import { pool } from "./db.js";
 
-export const SORTS = ["relevance", "price_desc", "price_asc", "change_desc", "change_asc", "name", "newest"] as const;
+export const SORTS = ["relevance", "price_desc", "price_asc", "change_desc", "change_asc", "name", "newest", "number"] as const;
 export type Sort = (typeof SORTS)[number];
 
 export interface SearchParams {
@@ -69,6 +69,8 @@ export async function searchProducts(p: SearchParams) {
     change_asc: "p.main_change_pct asc",
     name: "p.name asc",
     newest: "s.published_on desc nulls last, p.number asc nulls last",
+    // Número de carta dentro del set: "2" antes que "10" (por largo y luego texto).
+    number: "length(p.number) asc nulls last, p.number asc",
   };
 
   const limit = add(Math.min(Math.max(p.limit ?? 30, 1), 100));
@@ -88,13 +90,18 @@ export async function searchProducts(p: SearchParams) {
   return rows;
 }
 
-/** Opciones de filtro de un juego: rarezas, sets y variantes, con cuántas cartas tiene cada una. */
-export async function getFilters(game: number) {
+/**
+ * Opciones de filtro de un juego: rarezas, sets y variantes, con cuántas cartas tiene cada una.
+ * Con `set`, las rarezas y variantes se limitan a ese set (para la página del set).
+ */
+export async function getFilters(game: number, set?: number) {
+  const bySet = set ? "and p.set_id = $2" : "";
+  const args = set ? [game, set] : [game];
   const [rarities, sets, variants] = await Promise.all([
     pool.query(
-      `select rarity as value, count(*)::int as count from products
-       where game_id = $1 and rarity is not null group by rarity order by count(*) desc limit 60`,
-      [game],
+      `select p.rarity as value, count(*)::int as count from products p
+       where p.game_id = $1 ${bySet} and p.rarity is not null group by p.rarity order by count(*) desc limit 60`,
+      args,
     ),
     pool.query(
       `select s.id, s.name, s.published_on from sets s
@@ -105,11 +112,51 @@ export async function getFilters(game: number) {
     pool.query(
       `select c.sub_type as value, count(*)::int as count from prices_current c
        join products p on p.id = c.product_id
-       where p.game_id = $1 group by c.sub_type order by count(*) desc limit 20`,
-      [game],
+       where p.game_id = $1 ${bySet} group by c.sub_type order by count(*) desc limit 20`,
+      args,
     ),
   ]);
   return { rarities: rarities.rows, sets: sets.rows, variants: variants.rows };
+}
+
+/** Ficha de un set: datos, valor total (suma del precio principal de sus cartas) y cambio semanal. */
+export async function getSet(id: number) {
+  const { rows } = await pool.query(
+    `select s.id, s.name, s.abbreviation as code, s.published_on, g.id as game_id, g.display_name as game_name,
+            (select count(*)::int from products p where p.set_id = s.id) as products,
+            (select count(*)::int from products p where p.set_id = s.id and p.is_card) as cards,
+            ss.value, ss.change_pct
+     from sets s join games g on g.id = s.game_id
+     left join set_stats ss on ss.set_id = s.id
+     where s.id = $1`,
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
+/** Sets cuyo nombre o código coincide con el texto (sin acentos); los más nuevos primero entre iguales. */
+export async function searchSets(q: string, game?: number, limit = 6) {
+  const terms = searchTerms(q);
+  if (!terms.length) return [];
+  const params: unknown[] = [];
+  const add = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+  const doc = "lower(f_unaccent(s.name || ' ' || coalesce(s.abbreviation, '')))";
+  const where = terms.map((t) => `${doc} like lower(f_unaccent(${add(`%${t}%`)}))`);
+  if (game) where.push(`s.game_id = ${add(game)}`);
+  const qp = add(terms.join(" "));
+  const { rows } = await pool.query(
+    `select s.id, s.name, s.abbreviation as code, s.published_on, g.display_name as game_name,
+            (select count(*)::int from products p where p.set_id = s.id) as products
+     from sets s join games g on g.id = s.game_id and g.enabled
+     where ${where.join(" and ")} and exists (select 1 from products p where p.set_id = s.id)
+     order by word_similarity(lower(f_unaccent(${qp})), ${doc}) desc, s.published_on desc nulls last
+     limit ${add(limit)}`,
+    params,
+  );
+  return rows;
 }
 
 export async function getCard(id: number) {

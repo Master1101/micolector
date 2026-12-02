@@ -10,10 +10,13 @@ export function FilterPanel({
   t,
   filters,
   onChange,
+  lockedSet,
 }: {
   t: Theme;
   filters: SearchFilters;
   onChange: (patch: Partial<SearchFilters>) => void;
+  /** Dentro de la página de un set: opciones solo de ese set y sin selector de set. */
+  lockedSet?: boolean;
 }) {
   const s = useMemo(() => styles(t), [t]);
   const [options, setOptions] = useState<FilterOptions | null>(null);
@@ -27,8 +30,9 @@ export function FilterPanel({
 
   useEffect(() => {
     setOptions(null);
-    if (filters.game) api.filters(filters.game).then(setOptions).catch(() => setOptions(null));
-  }, [filters.game]);
+    const set = lockedSet ? filters.set : undefined;
+    if (filters.game) api.filters(filters.game, set).then(setOptions).catch(() => setOptions(null));
+  }, [filters.game, lockedSet, lockedSet ? filters.set : undefined]);
 
   useEffect(() => {
     setMin(shown(filters.min));
@@ -102,8 +106,8 @@ export function FilterPanel({
             ))}
           </ScrollView>
 
-          <Text style={s.label}>Set</Text>
-          {selectedSet ? (
+          {lockedSet ? null : <Text style={s.label}>Set</Text>}
+          {lockedSet ? null : selectedSet ? (
             <View style={s.row}>
               <Chip t={t} label={`${selectedSet.name}  ✕`} active onPress={() => onChange({ set: undefined })} />
             </View>
