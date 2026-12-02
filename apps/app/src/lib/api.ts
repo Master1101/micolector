@@ -1,5 +1,11 @@
 // Cliente de nuestra API. La app nunca consulta fuentes externas directamente.
-const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001").replace(/\/$/, "");
+import { Platform } from "react-native";
+
+// Web en desarrollo usa la API local; en celular (Expo Go o la app instalada) la de producción,
+// porque "localhost" ahí sería el propio teléfono. EXPO_PUBLIC_API_URL siempre manda.
+const API_URL = (
+  process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "web" ? "http://localhost:3001" : "https://micolector.vercel.app/api")
+).replace(/\/$/, "");
 
 export interface Game { id: number; name: string; products: number }
 
