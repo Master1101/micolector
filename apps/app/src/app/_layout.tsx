@@ -1,4 +1,5 @@
 import { Stack } from "expo-router";
+import Head from "expo-router/head";
 import { StatusBar } from "expo-status-bar";
 import { TopNav, useIsWide } from "@/components/top-nav";
 import { AuthProvider } from "@/lib/auth";
@@ -22,6 +23,12 @@ function RootStack() {
   const nav = wide ? { header: () => <TopNav /> } : {};
   return (
     <>
+      <Head>
+        <title>MiColector · Precios de cartas TCG</title>
+        <meta name="description" content="Precios semanales de cartas y producto sellado de Pokémon, Magic, Yu-Gi-Oh!, One Piece y más. Lleva el valor de tu colección en pesos o dólares." />
+        <meta property="og:title" content="MiColector · Precios de cartas TCG" />
+        <meta property="og:description" content="Consulta precios de cartas coleccionables y sigue el valor de tu colección." />
+      </Head>
       <StatusBar style="auto" />
       <Stack
         screenOptions={{
@@ -34,6 +41,8 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: wide }} />
         <Stack.Screen name="card/[id]" options={{ title: "Carta" }} />
         <Stack.Screen name="set/[id]" options={{ title: "Set" }} />
+        <Stack.Screen name="privacidad" options={{ title: "Aviso de privacidad" }} />
+        <Stack.Screen name="terminos" options={{ title: "Términos de uso" }} />
       </Stack>
     </>
   );

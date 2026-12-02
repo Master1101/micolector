@@ -5,6 +5,7 @@ import { Link } from "expo-router";
 import { CardImage } from "@/components/card-image";
 import { CardSearch } from "@/components/card-search";
 import { SearchIcon } from "@/components/icons";
+import { LegalLinks } from "@/components/legal-page";
 import { AreaChart, Sparkline, weekLabel } from "@/components/charts";
 import { Chip } from "@/components/chip";
 import { api, pct, type Explore, type ExploreCard, type ExploreSet } from "@/lib/api";
@@ -139,6 +140,7 @@ export default function ExploreScreen() {
           <Text style={s.disclaimer}>
             Datos de precios de mercado actualizados cada semana. Rendimientos pasados no garantizan resultados futuros. No es consejo financiero.
           </Text>
+          <LegalLinks center />
         </View>
       )}
     </ScrollView>

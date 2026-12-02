@@ -1,7 +1,7 @@
 // Portafolio: sin sesión muestra entrar / crear cuenta; con sesión, el valor total y las cartas guardadas.
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Link, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { AlertsList } from "@/components/price-alerts";
 import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode } from "@/components/product-views";
@@ -59,6 +59,12 @@ function AuthForm({ t }: { t: Theme }) {
           autoComplete={mode === "register" ? "new-password" : "current-password"} onSubmitEditing={submit}
         />
         {error && <Text style={{ color: t.down }}>{error}</Text>}
+        {mode === "register" && (
+          <Text style={[s.muted, { fontSize: 12 }]}>
+            Al crear tu cuenta aceptas los <Link href="/terminos" style={{ color: t.accent }}>Términos de uso</Link> y el{" "}
+            <Link href="/privacidad" style={{ color: t.accent }}>Aviso de privacidad</Link>.
+          </Text>
+        )}
         <Pressable onPress={submit} disabled={busy} style={[s.primary, busy && { opacity: 0.6 }]}>
           <Text style={s.primaryText}>{busy ? "Un momento…" : mode === "register" ? "Crear cuenta" : "Entrar"}</Text>
         </Pressable>

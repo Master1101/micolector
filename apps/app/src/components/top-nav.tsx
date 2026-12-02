@@ -133,6 +133,7 @@ export function AccountMenu({ t, compact }: { t: Theme; compact?: boolean }) {
           <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 14, paddingVertical: 6 }} numberOfLines={1}>{user.email}</Text>
           {item("Mi portafolio", () => router.push("/portafolio"))}
           {item("Buscar cartas", () => router.push("/buscar"))}
+          {item("Aviso de privacidad", () => router.push("/privacidad"))}
           {item("Cerrar sesión", () => { logout(); })}
         </View>
       )}
