@@ -43,3 +43,19 @@ jobs:
           done
           echo "::error::Después de 15 minutos el sitio no sirve $GITHUB_SHA."
           exit 1
+
+      - name: Revisar el sitio en vivo
+        run: |
+          set -e
+          base=https://micolector.vercel.app
+          check() { code=$(curl -s -o /tmp/r -w '%{http_code}' "$base$1"); echo "$1 → $code"; [ "$code" = "$2" ] || { echo "::error::$1 respondió $code (se esperaba $2)"; exit 1; }; }
+          check / 200
+          check /card/1 200
+          check /api/health 200
+          check "/api/search?q=pikachu&limit=3" 200
+          jq -e '.results | length > 0' /tmp/r > /dev/null || { echo "::error::La búsqueda no trajo resultados"; exit 1; }
+          check "/api/explore" 200
+          jq -e '.markets | length > 0' /tmp/r > /dev/null || { echo "::error::Explorar vino vacío"; exit 1; }
+          check /api/portfolio 401
+          check /api/alerts 401
+          echo "Sitio en vivo OK ✅"
