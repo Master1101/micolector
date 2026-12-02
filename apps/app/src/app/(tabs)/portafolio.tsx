@@ -1,7 +1,7 @@
 // Portafolio: sin sesión muestra entrar / crear cuenta; con sesión, el valor total y las cartas guardadas.
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode } from "@/components/product-views";
 import { api, pct, type Portfolio, type PortfolioItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -18,7 +18,8 @@ export default function PortfolioScreen() {
 function AuthForm({ t }: { t: Theme }) {
   const s = useMemo(() => styles(t), [t]);
   const { login, register } = useAuth();
-  const [mode, setMode] = useState<"login" | "register">("register");
+  const { modo } = useLocalSearchParams<{ modo?: string }>();
+  const [mode, setMode] = useState<"login" | "register">(modo === "entrar" ? "login" : "register");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

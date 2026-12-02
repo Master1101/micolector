@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CardSearch } from "@/components/card-search";
 import { api, pct, type SetInfo } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
@@ -40,6 +41,11 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
   const value = { color: t.text, fontSize: 18, fontWeight: "700" } as const;
   return (
     <View style={{ gap: 10 }}>
+      <Breadcrumbs t={t} items={[
+        { label: "Explorar", href: "/" },
+        { label: set.game_name, href: `/buscar?game=${set.game_id}` },
+        { label: set.name },
+      ]} />
       <View style={{ gap: 2 }}>
         <Text style={{ color: t.text, fontSize: 24, fontWeight: "800" }}>{set.name}</Text>
         <Text style={{ color: t.muted, fontSize: 14 }}>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { Chip } from "@/components/chip";
+import { AuthPrompt } from "@/components/auth-prompt";
 import { FilterPanel } from "@/components/filter-panel";
 import {
   ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode,
@@ -36,8 +37,10 @@ function activeExtras(f: SearchFilters, locked: boolean) {
 }
 
 export function CardSearch({
-  locked, top, autoFocus, onCancel,
+  locked, top, autoFocus, onCancel, initialQ, initialGame,
 }: {
+  initialQ?: string;
+  initialGame?: number;
   /** Búsqueda dentro de un set: sin selector de juego ni de set, orden por número. */
   locked?: { game: number; set: number };
   /** Se muestra arriba de la caja de búsqueda (encabezado del set). */
@@ -52,10 +55,11 @@ export function CardSearch({
   const router = useRouter();
   const { user } = useAuth();
   const { cols, tileWidth } = useGridColumns();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQ ?? "");
   const [games, setGames] = useState<Game[]>([]);
   const base: SearchFilters = locked ? { game: locked.game, set: locked.set } : {};
-  const [filters, setFilters] = useState<SearchFilters>(base);
+  const [filters, setFilters] = useState<SearchFilters>(initialGame ? { ...base, game: initialGame } : base);
+  const [askAccount, setAskAccount] = useState(false);
   const [setHits, setSetHits] = useState<SetHit[]>([]);
   const [showFilters, setShowFilters] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -140,6 +144,11 @@ export function CardSearch({
     });
   };
   const startSelecting = (item?: SearchResult) => {
+    // Sin cuenta no tiene caso elegir: se avisa de inmediato con acceso para crearla.
+    if (!user) {
+      setAskAccount(true);
+      return;
+    }
     setSelecting(true);
     setNotice(null);
     if (item) toggle(item);
@@ -148,7 +157,7 @@ export function CardSearch({
 
   const addSelected = async () => {
     if (!user) {
-      setNotice("Inicia sesión o crea tu cuenta en la pestaña Portafolio para guardar cartas.");
+      setAskAccount(true);
       return;
     }
     setAdding(true);
@@ -214,7 +223,7 @@ export function CardSearch({
           </Text>
         </Pressable>
         <Pressable onPress={() => (selecting ? stopSelecting() : startSelecting())} style={[s.filterButton, selecting && s.filterButtonOn]}>
-          <Text style={[s.filterButtonText, selecting && { color: t.accentText }]}>{selecting ? "Terminar selección" : "Seleccionar"}</Text>
+          <Text style={[s.filterButtonText, selecting && { color: t.accentText }]}>{selecting ? "Terminar selección" : "＋ Seleccionar para portafolio"}</Text>
         </Pressable>
         {(extras > 0 || (!locked && filters.game)) && (
           <Pressable onPress={() => setFilters({ ...base, kind: filters.kind, sort: filters.sort })}>
@@ -229,11 +238,8 @@ export function CardSearch({
       {notice && (
         <View style={s.notice}>
           <Text style={{ color: t.text, flex: 1 }}>{notice}</Text>
-          {!user ? (
-            <Pressable onPress={() => router.push("/portafolio")}><Text style={s.link}>Ir a Portafolio</Text></Pressable>
-          ) : (
-            <Pressable onPress={() => setNotice(null)}><Text style={s.link}>Cerrar</Text></Pressable>
-          )}
+          <Pressable onPress={() => router.push("/portafolio")}><Text style={s.link}>Ver portafolio</Text></Pressable>
+          <Pressable onPress={() => setNotice(null)}><Text style={s.link}>Cerrar</Text></Pressable>
         </View>
       )}
       {error && <Text style={s.error}>{error}</Text>}
@@ -280,6 +286,7 @@ export function CardSearch({
 
   return (
     <View style={{ flex: 1 }}>
+      <AuthPrompt t={t} visible={askAccount} onClose={() => setAskAccount(false)} />
       <FlatList
         key={view === "grid" ? `grid-${cols}` : "list"}
         style={s.screen}
