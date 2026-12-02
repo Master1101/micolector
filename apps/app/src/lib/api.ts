@@ -106,6 +106,11 @@ export const api = {
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
   ebay: (id: number) => get<EbaySales>(`/cards/${id}/ebay`),
+  alerts: () => get<Alerts>("/alerts"),
+  createAlert: (a: { product_id: number; sub_type?: string; direction: "below" | "above"; target: number }) =>
+    request<{ id: number }>("POST", "/alerts", a),
+  deleteAlert: (id: number) => request<{ ok: true }>("DELETE", `/alerts/${id}`),
+  alertsSeen: () => request<{ ok: true }>("POST", "/alerts/seen", {}),
   register: (email: string, password: string, name?: string) =>
     request<{ token: string; user: User }>("POST", "/auth/register", { email, password, name }),
   login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/login", { email, password }),
@@ -189,3 +194,11 @@ export interface EbaySales {
   sales: { price: number; date: string | null; title: string }[];
   fetched_at: string | null;
 }
+
+/** Alerta de precio (precios en USD). triggered_at queda la primera vez que el precio cruza el objetivo. */
+export interface PriceAlert {
+  id: number; product_id: number; sub_type: string; direction: "below" | "above"; target: number;
+  created_at: string; triggered_at: string | null; triggered_price: number | null; seen: boolean;
+  name: string; number: string | null; image_url: string | null; set_name: string; game_name: string; market: number | null;
+}
+export interface Alerts { alerts: PriceAlert[]; plan: string; limit: number; unseen: number }

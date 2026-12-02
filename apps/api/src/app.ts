@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { AuthError, login, logout, register, userFromHeader, type User } from "./auth.js";
+import { createAlert, deleteAlert, listAlerts, markAlertsSeen } from "./alerts.js";
 import { getEbay } from "./ebay.js";
 import { getExplore } from "./explore.js";
 import { addItems, getPortfolio, getPortfolioHistory, removeItem, setQuantity } from "./portfolio.js";
@@ -57,6 +58,20 @@ export async function buildApp() {
   app.get("/me", async (req, reply) => ({ user: await requireUser(req, reply) }));
 
   app.get("/portfolio", async (req, reply) => getPortfolio((await requireUser(req, reply)).id));
+  app.get("/alerts", async (req, reply) => listAlerts((await requireUser(req, reply)).id));
+  app.post<{ Body: Record<string, unknown> }>("/alerts", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    return reply.code(201).send(await createAlert(user.id, req.body ?? {}));
+  });
+  app.delete<{ Params: { id: string } }>("/alerts/:id", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await deleteAlert(user.id, Number(req.params.id));
+    return { ok: true };
+  });
+  app.post("/alerts/seen", async (req, reply) => {
+    await markAlertsSeen((await requireUser(req, reply)).id);
+    return { ok: true };
+  });
   app.get<{ Querystring: { weeks?: string } }>("/portfolio/history", async (req, reply) =>
     getPortfolioHistory((await requireUser(req, reply)).id, Number(req.query.weeks ?? 26)),
   );
