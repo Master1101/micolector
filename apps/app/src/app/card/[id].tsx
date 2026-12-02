@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AddToPortfolio } from "@/components/add-to-portfolio";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CardImage } from "@/components/card-image";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { ChangeBadge } from "@/components/chip";
@@ -32,6 +33,12 @@ export default function CardScreen() {
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Stack.Screen options={{ title: card.name }} />
+      <Breadcrumbs t={t} items={[
+        { label: "Explorar", href: "/" },
+        { label: card.game_name, href: `/buscar?game=${card.game_id}` },
+        { label: card.set_name, href: `/set/${card.set_id}` },
+        { label: card.name },
+      ]} />
       <View style={s.top}>
         <CardImage url={card.image_url} style={s.image} large />
         <View style={s.info}>
@@ -54,8 +61,16 @@ export default function CardScreen() {
             )}
           </View>
           <View style={s.priceBox}>
-            <Text style={s.label}>Promedio última venta: eBay</Text>
-            <Text style={s.muted}>Próximamente</Text>
+            <Text style={s.label}>eBay</Text>
+            <Text style={s.small}>El promedio de las últimas 3 ventas llega pronto. Mientras, revisa la búsqueda en eBay:</Text>
+            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+              <Pressable onPress={() => Linking.openURL(ebayUrl(card, true))} style={s.outButton}>
+                <Text style={s.outText}>Vendidas en eBay ↗</Text>
+              </Pressable>
+              <Pressable onPress={() => Linking.openURL(ebayUrl(card, false))} style={s.outButton}>
+                <Text style={s.outText}>En venta en eBay ↗</Text>
+              </Pressable>
+            </View>
           </View>
           <AddToPortfolio t={t} productId={card.id} prices={card.prices} defaultSubType={main?.sub_type} />
           {updated && <Text style={s.small}>Actualizado: {updated} · precio de mercado en USD{currency === "MXN" && rate ? `, convertido a $${rate.toFixed(2)} MXN por dólar` : ""}</Text>}
@@ -93,6 +108,14 @@ export default function CardScreen() {
       )}
     </ScrollView>
   );
+}
+
+/** Búsqueda de la carta en eBay: nombre + número (y el set si no tiene número). Vendidas = ventas terminadas. */
+function ebayUrl(card: Card, sold: boolean) {
+  const q = [card.name.replace(/\s*\(.*?\)\s*/g, " ").trim(), card.number ?? card.set_name].join(" ");
+  const params = new URLSearchParams({ _nkw: q });
+  if (sold) { params.set("LH_Sold", "1"); params.set("LH_Complete", "1"); }
+  return `https://www.ebay.com/sch/i.html?${params}`;
 }
 
 /** Historial semanal con gráfica de área y estadísticas de inversión. */
@@ -176,4 +199,6 @@ const styles = (t: Theme) =>
     tdName: { flex: 1.6 },
     stats: { flexDirection: "row", flexWrap: "wrap", rowGap: 12, columnGap: 16 },
     link: { alignSelf: "flex-start", paddingVertical: 8 },
+    outButton: { borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: t.bg },
+    outText: { color: t.accent, fontWeight: "600", fontSize: 13 },
   });

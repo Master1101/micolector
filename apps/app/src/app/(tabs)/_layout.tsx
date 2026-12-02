@@ -1,17 +1,27 @@
 import { Tabs } from "expo-router";
+import { View } from "react-native";
 import { CurrencyToggle } from "@/components/currency-toggle";
+import { AccountMenu, useIsWide } from "@/components/top-nav";
 import { ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useTheme } from "@/theme";
 
 export default function TabsLayout() {
   const t = useTheme();
+  const wide = useIsWide();
   return (
     <Tabs
       screenOptions={{
+        // Web ancha: el menú superior reemplaza encabezado y pestañas.
+        headerShown: !wide,
+        tabBarStyle: wide ? { display: "none" } : { backgroundColor: t.card, borderTopColor: t.border },
         headerStyle: { backgroundColor: t.card },
         headerTintColor: t.text,
-        headerRight: () => <CurrencyToggle t={t} />,
-        tabBarStyle: { backgroundColor: t.card, borderTopColor: t.border },
+        headerRight: () => (
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <CurrencyToggle t={t} />
+            <AccountMenu t={t} compact />
+          </View>
+        ),
         tabBarActiveTintColor: t.accent,
         tabBarInactiveTintColor: t.muted,
         sceneStyle: { backgroundColor: t.bg },
