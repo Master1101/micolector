@@ -25,6 +25,7 @@ export default function Privacidad() {
           "Puedes acceder a tus datos, corregirlos, cancelarlos u oponerte a su uso, y retirar tu consentimiento. Desde la app puedes editar o borrar lo que guardas en tu portafolio y tus alertas.",
           "Para cualquier otra solicitud, incluida la eliminación de tu cuenta, escríbenos al correo de soporte que publicaremos en esta página. Respondemos en un máximo de 20 días hábiles.",
         ] },
+        { h: "Escaneo de cartas", p: ["Cuando escaneas una carta, la foto se lee en tu propio dispositivo para sacar el nombre y el número. No subimos ni guardamos la foto."] },
         { h: "Cookies y almacenamiento local", p: ["Usamos el almacenamiento de tu navegador o teléfono solo para mantener tu sesión y tus preferencias (moneda y vista). No usamos cookies de publicidad."] },
         { h: "Cambios a este aviso", p: ["Si cambiamos este aviso lo publicaremos aquí con su nueva fecha."] },
       ]}

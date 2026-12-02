@@ -1,10 +1,10 @@
 // Explorar: termómetro del mercado y listas para invertir (subidas, bajadas, tendencias, ofertas, estables).
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import { Link } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { CardImage } from "@/components/card-image";
 import { CardSearch } from "@/components/card-search";
-import { SearchIcon } from "@/components/icons";
+import { CameraIcon, SearchIcon } from "@/components/icons";
 import { LegalLinks } from "@/components/legal-page";
 import { AreaChart, Sparkline, weekLabel } from "@/components/charts";
 import { Chip } from "@/components/chip";
@@ -28,6 +28,7 @@ const ROWS = 6;
 
 export default function ExploreScreen() {
   const t = useTheme();
+  const router = useRouter();
   const s = useMemo(() => styles(t), [t]);
   const money = useMoney();
   const { width } = useWindowDimensions();
@@ -63,10 +64,15 @@ export default function ExploreScreen() {
       contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => setReload((n) => n + 1)} />}
     >
-      <Pressable onPress={() => setSearching(true)} style={s.searchBar} accessibilityRole="search">
-        <SearchIcon color={t.muted} size={18} />
-        <Text style={{ color: t.muted, fontSize: 15 }}>Busca cartas, sets o producto sellado…</Text>
-      </Pressable>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Pressable onPress={() => setSearching(true)} style={[s.searchBar, { flex: 1 }]} accessibilityRole="search">
+          <SearchIcon color={t.muted} size={18} />
+          <Text style={{ color: t.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>Busca cartas, sets o producto sellado…</Text>
+        </Pressable>
+        <Pressable onPress={() => router.push("/escanear")} style={[s.searchBar, { paddingHorizontal: 12 }]} accessibilityLabel="Escanear carta con la cámara">
+          <CameraIcon color={t.accent} size={20} />
+        </Pressable>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
         <Chip t={t} label="Todos" active={!game} onPress={() => setGame(0)} />
         {(data?.markets ?? []).map((m) => (

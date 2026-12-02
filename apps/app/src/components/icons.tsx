@@ -51,3 +51,12 @@ export function CheckIcon({ color, size = 14 }: { color: string; size?: number }
     </Svg>
   );
 }
+
+export function CameraIcon({ color, size = 22 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" stroke={color} strokeWidth={2} strokeLinejoin="round" />
+      <Circle cx={12} cy={13} r={3.5} stroke={color} strokeWidth={2} />
+    </Svg>
+  );
+}
