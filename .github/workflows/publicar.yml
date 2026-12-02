@@ -1,0 +1,45 @@
+# Publica main en Vercel después de cada merge y revisa que el sitio sirva ese commit.
+# Vercel ya no despliega main solo (vercel.json → git.deploymentEnabled.main = false) porque su
+# webhook a veces se perdía o llegaba tarde y publicaba una versión vieja.
+# Usa un "Deploy Hook" de Vercel guardado en el secreto VERCEL_DEPLOY_HOOK; el hook siempre
+# construye la punta actual de main.
+name: Publicar en Vercel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publicar
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Pedir despliegue a Vercel
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Falta el secreto VERCEL_DEPLOY_HOOK (Vercel › Settings › Git › Deploy Hooks)."
+            exit 1
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Despliegue pedido para $GITHUB_SHA"
+
+      - name: Esperar a que el sitio sirva este commit
+        run: |
+          for i in $(seq 1 60); do
+            live=$(curl -fsS "https://micolector.vercel.app/version.json?t=$(date +%s)" | jq -r .commit 2>/dev/null || true)
+            echo "En vivo: ${live:-?}"
+            if [ "$live" = "$GITHUB_SHA" ]; then
+              echo "Publicado ✅"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Después de 15 minutos el sitio no sirve $GITHUB_SHA."
+          exit 1

@@ -15,6 +15,13 @@ execSync("npm run build:web -w app", {
 });
 cpSync("apps/app/dist", `${out}/static`, { recursive: true });
 
+// Qué commit quedó publicado: el flujo "Publicar en Vercel" lo revisa después de cada merge.
+let commit = process.env.VERCEL_GIT_COMMIT_SHA;
+if (!commit) {
+  try { commit = execSync("git rev-parse HEAD").toString().trim(); } catch { commit = "desconocido"; }
+}
+writeFileSync(`${out}/static/version.json`, JSON.stringify({ commit, built_at: new Date().toISOString() }));
+
 // 2. API
 const fn = `${out}/functions/api.func`;
 mkdirSync(fn, { recursive: true });
