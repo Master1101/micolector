@@ -116,3 +116,18 @@ test("búsqueda de solo producto sellado", async () => {
   const r = (await app.inject(`/search?set=${SET}&sealed=1`)).json().results;
   assert.deepEqual(r.map((x: { id: number }) => x.id), [990102]);
 });
+
+test("historial del portafolio usa el último precio conocido en semanas sin dato", async () => {
+  const { token } = (await app.inject({ method: "POST", url: "/auth/login", payload: { email: EMAIL, password: "secreto123" } })).json();
+  // Quedaron 5 × Holofoil y 1 × Normal de la prueba anterior.
+  await pool.query(
+    `insert into price_history (product_id, sub_type, week, market) values
+       (990101, 'Holofoil', current_date - 14, 8), (990101, 'Holofoil', current_date, 10),
+       (990101, 'Normal', current_date - 14, 2)`,
+  );
+  const unauth = await app.inject({ url: "/portfolio/history" });
+  assert.equal(unauth.statusCode, 401);
+  const h = (await app.inject({ url: "/portfolio/history?weeks=8", headers: auth(token) })).json();
+  assert.equal(h.weeks, 8);
+  assert.deepEqual(h.points.map((p: { value: number }) => p.value), [42, 52]);
+});

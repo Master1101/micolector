@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { AuthError, login, logout, register, userFromHeader, type User } from "./auth.js";
 import { getExplore } from "./explore.js";
-import { addItems, getPortfolio, removeItem, setQuantity } from "./portfolio.js";
+import { addItems, getPortfolio, getPortfolioHistory, removeItem, setQuantity } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
 type SearchQuery = {
@@ -56,6 +56,9 @@ export async function buildApp() {
   app.get("/me", async (req, reply) => ({ user: await requireUser(req, reply) }));
 
   app.get("/portfolio", async (req, reply) => getPortfolio((await requireUser(req, reply)).id));
+  app.get<{ Querystring: { weeks?: string } }>("/portfolio/history", async (req, reply) =>
+    getPortfolioHistory((await requireUser(req, reply)).id, Number(req.query.weeks ?? 26)),
+  );
 
   app.post<{ Body: { items?: unknown } }>("/portfolio/items", async (req, reply) => {
     const user = await requireUser(req, reply);

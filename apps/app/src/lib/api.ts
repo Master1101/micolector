@@ -105,6 +105,7 @@ export const api = {
   logout: () => request<{ ok: true }>("POST", "/auth/logout", {}),
   me: () => get<{ user: User }>("/me").then((r) => r.user),
   portfolio: () => get<Portfolio>("/portfolio"),
+  portfolioHistory: (weeks = 26) => get<PortfolioHistory>(`/portfolio/history?weeks=${weeks}`),
   addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[]) =>
     request<{ added: number }>("POST", "/portfolio/items", { items }),
   setQuantity: (id: number, quantity: number) => request<{ ok: true }>("PATCH", `/portfolio/items/${id}`, { quantity }),
@@ -166,4 +167,10 @@ export function money(v: number | null | undefined, currency = "USD") {
 export function pct(v: number | null | undefined) {
   if (v === null || v === undefined) return null;
   return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
+}
+
+/** Valor semanal de lo que tienes hoy (cada carta con su último precio conocido en esa semana). */
+export interface PortfolioHistory {
+  weeks: number;
+  points: { week: string; value: number; priced: number }[];
 }

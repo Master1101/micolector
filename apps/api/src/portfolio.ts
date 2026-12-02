@@ -79,3 +79,37 @@ export async function removeItem(userId: number, itemId: number) {
   const { rowCount } = await pool.query("delete from portfolio_items where id = $2 and user_id = $1", [userId, itemId]);
   if (!rowCount) throw new AuthError(404, "No está en tu portafolio.");
 }
+
+/**
+ * Valor semanal de lo que el usuario tiene hoy: cantidad × precio de cada semana.
+ * El historial tiene huecos, así que cada carta usa su último precio conocido hasta esa semana.
+ */
+export async function getPortfolioHistory(userId: number, weeks: number) {
+  const span = Math.min(Math.max(Math.trunc(weeks) || 26, 2), 104);
+  const { rows } = await pool.query(
+    `with items as (
+       select product_id, sub_type, quantity from portfolio_items where user_id = $1
+     ),
+     h as (
+       select ph.product_id, ph.sub_type, ph.week, ph.market
+       from price_history ph
+       join items i on i.product_id = ph.product_id and i.sub_type = ph.sub_type
+       where ph.source = 'tcgplayer' and ph.market is not null and ph.week >= current_date - ($2::int * 7)
+     ),
+     weeks as (select distinct week from h)
+     select to_char(w.week, 'YYYY-MM-DD') as week,
+            round(sum(i.quantity * lp.market)::numeric, 2)::float8 as value,
+            count(*)::int as priced
+     from weeks w
+     cross join items i
+     cross join lateral (
+       select h.market from h
+       where h.product_id = i.product_id and h.sub_type = i.sub_type and h.week <= w.week
+       order by h.week desc limit 1
+     ) lp
+     group by w.week
+     order by w.week`,
+    [userId, span],
+  );
+  return { weeks: span, points: rows as { week: string; value: number; priced: number }[] };
+}

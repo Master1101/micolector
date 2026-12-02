@@ -2,8 +2,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { AreaChart, weekLabel } from "@/components/charts";
 import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode } from "@/components/product-views";
-import { api, pct, type Portfolio, type PortfolioItem } from "@/lib/api";
+import { api, pct, type Portfolio, type PortfolioHistory, type PortfolioItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
@@ -75,6 +76,7 @@ function PortfolioView({ t }: { t: Theme }) {
   const { user, logout } = useAuth();
   const { cols, tileWidth } = useGridColumns();
   const [data, setData] = useState<Portfolio | null>(null);
+  const [history, setHistory] = useState<PortfolioHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<ViewMode>(readViewMode);
@@ -86,6 +88,8 @@ function PortfolioView({ t }: { t: Theme }) {
       .then((d) => { setData(d); setError(null); })
       .catch((e) => setError((e as Error).message))
       .finally(() => setRefreshing(false));
+    // La gráfica es extra: si falla, el resto del portafolio sigue funcionando.
+    api.portfolioHistory(26).then(setHistory).catch(() => setHistory(null));
   }, []);
 
   // Se recarga cada vez que se abre la pestaña (por si se agregaron cartas desde Buscar o una ficha).
@@ -113,6 +117,18 @@ function PortfolioView({ t }: { t: Theme }) {
           </Text>
           <Text style={s.muted}>{sum ? `${sum.cards} ${sum.cards === 1 ? "pieza" : "piezas"} · ${sum.items} distintas` : ""}</Text>
         </View>
+        {!!data?.items.length && history && (
+          <View style={{ marginTop: 10, gap: 4 }}>
+            <Text style={s.kicker}>Cómo ha cambiado su valor</Text>
+            <AreaChart
+              t={t}
+              points={history.points.map((p) => ({ label: weekLabel(p.week), value: p.value }))}
+              height={140}
+              format={(v) => money(v, { compact: true })}
+            />
+            <Text style={[s.muted, { fontSize: 11 }]}>Lo que tienes hoy, valuado con el precio de cada semana.</Text>
+          </View>
+        )}
       </View>
       <View style={s.toolbar}>
         <Text style={s.muted} numberOfLines={1}>{user?.name || user?.email}</Text>
