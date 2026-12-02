@@ -122,7 +122,7 @@ export async function getCard(id: number) {
     [id],
   );
   if (!rows[0]) return null;
-  const [prices, history] = await Promise.all([
+  const [prices, history, stats] = await Promise.all([
     pool.query(
       `select sub_type, source, low, mid, high, market, market_prev, change_pct, direct_low, currency, updated_at
        from prices_current where product_id = $1 order by (market is null), market desc`,
@@ -133,8 +133,12 @@ export async function getCard(id: number) {
        from price_history where product_id = $1 and week > now() - interval '1 year' order by week`,
       [id],
     ),
+    pool.query(
+      `select ret_1w, ret_4w, ret_8w, vol, avg_8w, vs_avg, weeks from card_stats where product_id = $1`,
+      [id],
+    ),
   ]);
-  return { ...rows[0], prices: prices.rows, history: history.rows };
+  return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null };
 }
 
 export async function listGames() {

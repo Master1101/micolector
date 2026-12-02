@@ -42,6 +42,8 @@ export interface Card {
   image_url: string | null; tcgplayer_url: string | null; extended: Record<string, string>;
   set_id: number; set_name: string; set_code: string | null; published_on: string | null;
   game_id: number; game_name: string; prices: Price[]; history: HistoryPoint[];
+  stats: { ret_1w: number | null; ret_4w: number | null; ret_8w: number | null; vol: number | null;
+           avg_8w: number | null; vs_avg: number | null; weeks: number } | null;
 }
 
 async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -69,7 +71,30 @@ export const api = {
     return get<{ results: SearchResult[] }>(`/search?${params}`, signal).then((r) => r.results);
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
+  explore: (game?: number) => get<Explore>(`/explore${game ? `?game=${game}` : ""}`),
+  fx: () => get<{ rates: Record<string, number> }>("/fx").then((r) => r.rates),
 };
+
+export interface ExploreCard {
+  id: number; name: string; number: string | null; rarity: string | null; image_url: string | null;
+  sub_type: string | null; set_name: string; game_name: string; market: number;
+  ret_1w: number | null; ret_4w: number | null; ret_8w: number | null; vol: number | null;
+  avg_8w: number | null; vs_avg: number | null; spark: number[];
+}
+
+export interface ExploreSet {
+  id: number; name: string; published_on: string | null; game_name: string; value: number;
+  change_pct: number | null; cards: number; top_image: string | null; top_name: string | null;
+}
+
+export interface Explore {
+  game: number;
+  index: { series: { week: string; value: number }[]; change_1w: number | null; change_4w: number | null; change_8w: number | null };
+  markets: { id: number; name: string; series: number[]; change_1w: number | null; change_8w: number | null }[];
+  gainers: ExploreCard[]; losers: ExploreCard[]; momentum: ExploreCard[]; dips: ExploreCard[];
+  blue_chips: ExploreCard[]; volatile: ExploreCard[]; valuable: ExploreCard[];
+  hot_sets: ExploreSet[]; new_sets: ExploreSet[];
+}
 
 export function money(v: number | null | undefined, currency = "USD") {
   if (v === null || v === undefined) return "—";

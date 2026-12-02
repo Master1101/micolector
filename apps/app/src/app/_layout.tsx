@@ -1,11 +1,12 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { CurrencyProvider } from "@/lib/currency";
 import { useTheme } from "@/theme";
 
 export default function RootLayout() {
   const t = useTheme();
   return (
-    <>
+    <CurrencyProvider>
       <StatusBar style="auto" />
       <Stack
         screenOptions={{
@@ -14,9 +15,9 @@ export default function RootLayout() {
           contentStyle: { backgroundColor: t.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: "MiColector" }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="card/[id]" options={{ title: "Carta" }} />
       </Stack>
-    </>
+    </CurrencyProvider>
   );
 }

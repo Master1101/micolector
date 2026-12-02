@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import sevenZip from "7zip-bin";
 import { pool } from "../db.js";
+import { refreshExploreStats } from "./explore-stats.js";
 import { migrate } from "../migrate.js";
 import { HISTORY_MIN_MARKET, fillPrevFromHistory, refreshMainPrices } from "./derived.js";
 import { weekStart, type TcgcsvPrice } from "./tcgcsv.js";
@@ -86,6 +87,7 @@ async function main() {
   const prev = await fillPrevFromHistory(weekStart(new Date()));
   const main = await refreshMainPrices();
   console.log(`precio anterior desde historial: ${prev}; precios principales actualizados: ${main}`);
+  await refreshExploreStats();
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
