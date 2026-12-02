@@ -1,15 +1,21 @@
 import { pool } from "./db.js";
 
-export interface SearchParams { q: string; game?: number; cardsOnly?: boolean; limit?: number; offset?: number }
+export const SORTS = ["relevance", "price_desc", "price_asc", "change_desc", "change_asc", "name", "newest"] as const;
+export type Sort = (typeof SORTS)[number];
 
-// Precio "principal" para listar: la variante con precio de mercado, prefiriendo Normal.
-const MAIN_PRICE = `
-  left join lateral (
-    select c.sub_type, c.market, c.low, c.updated_at from prices_current c
-    where c.product_id = p.id and c.source = 'tcgplayer'
-    order by (c.market is null), (c.sub_type = 'Normal') desc, c.market desc
-    limit 1
-  ) mp on true`;
+export interface SearchParams {
+  q?: string;
+  game?: number;
+  set?: number;
+  rarity?: string;
+  variant?: string;
+  cardsOnly?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: Sort;
+  limit?: number;
+  offset?: number;
+}
 
 /** Separa la búsqueda en términos; cada término debe aparecer en el nombre o número. */
 export function searchTerms(q: string): string[] {
@@ -21,36 +27,89 @@ export function searchTerms(q: string): string[] {
     .slice(0, 8);
 }
 
-export async function searchProducts({ q, game, cardsOnly = false, limit = 30, offset = 0 }: SearchParams) {
-  const terms = searchTerms(q);
-  if (!terms.length) return [];
+/** Para ordenar por cambio se ignoran cartas baratas (un +300% en una carta de 50¢ no dice nada). */
+export const CHANGE_MIN_PRICE = 5;
 
-  const params: unknown[] = [terms.join(" ")];
+export async function searchProducts(p: SearchParams) {
+  const terms = searchTerms(p.q ?? "");
+  const sort: Sort = p.sort ?? (terms.length ? "relevance" : "price_desc");
+  const params: unknown[] = [];
+  const add = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
   const where: string[] = [];
-  for (const t of terms) {
-    params.push(`%${t}%`);
-    where.push(`p.search_text like lower(f_unaccent($${params.length}))`);
-  }
-  if (game) { params.push(game); where.push(`p.game_id = $${params.length}`); }
-  if (cardsOnly) where.push("p.is_card");
-  params.push(Math.min(Math.max(limit, 1), 100), Math.max(offset, 0));
 
+  for (const t of terms) where.push(`p.search_text like lower(f_unaccent(${add(`%${t}%`)}))`);
+  if (p.game) where.push(`p.game_id = ${add(p.game)}`);
+  if (p.set) where.push(`p.set_id = ${add(p.set)}`);
+  if (p.rarity) where.push(`p.rarity = ${add(p.rarity)}`);
+  if (p.variant) {
+    where.push(`exists (select 1 from prices_current c where c.product_id = p.id and c.sub_type = ${add(p.variant)})`);
+  }
+  if (p.cardsOnly) where.push("p.is_card");
+  if (p.minPrice !== undefined) where.push(`p.main_market >= ${add(p.minPrice)}`);
+  if (p.maxPrice !== undefined) where.push(`p.main_market <= ${add(p.maxPrice)}`);
+  if (sort === "change_desc" || sort === "change_asc") {
+    where.push("p.main_change_pct is not null");
+    if (p.minPrice === undefined) where.push(`p.main_market >= ${CHANGE_MIN_PRICE}`);
+  }
+
+  // El texto completo solo se usa para ordenar por relevancia (Postgres no acepta parámetros sin usar).
+  const qParam = sort === "relevance" && terms.length ? add(terms.join(" ")) : null;
+  const order: Record<Sort, string> = {
+    relevance: qParam
+      ? `(p.search_text like lower(f_unaccent(${qParam})) || '%') desc,
+         word_similarity(lower(f_unaccent(${qParam})), p.search_text) desc,
+         p.is_card desc, p.main_market desc nulls last`
+      : "p.main_market desc nulls last",
+    price_desc: "p.main_market desc nulls last",
+    price_asc: "p.main_market asc nulls last",
+    change_desc: "p.main_change_pct desc",
+    change_asc: "p.main_change_pct asc",
+    name: "p.name asc",
+    newest: "s.published_on desc nulls last, p.number asc nulls last",
+  };
+
+  const limit = add(Math.min(Math.max(p.limit ?? 30, 1), 100));
+  const offset = add(Math.max(p.offset ?? 0, 0));
   const { rows } = await pool.query(
     `select p.id, p.name, p.number, p.rarity, p.is_card, p.image_url,
             s.id as set_id, s.name as set_name, g.id as game_id, g.display_name as game_name,
-            mp.sub_type, mp.market, mp.low
+            p.main_sub_type as sub_type, p.main_market as market, p.main_change_pct as change_pct
      from products p
      join sets s on s.id = p.set_id
      join games g on g.id = p.game_id
-     ${MAIN_PRICE}
-     where ${where.join(" and ")}
-     order by (p.search_text like lower(f_unaccent($1)) || '%') desc,
-              word_similarity(lower(f_unaccent($1)), p.search_text) desc,
-              p.is_card desc, mp.market desc nulls last, p.id
-     limit $${params.length - 1} offset $${params.length}`,
+     ${where.length ? `where ${where.join(" and ")}` : ""}
+     order by ${order[sort]}, p.id
+     limit ${limit} offset ${offset}`,
     params,
   );
   return rows;
+}
+
+/** Opciones de filtro de un juego: rarezas, sets y variantes, con cuántas cartas tiene cada una. */
+export async function getFilters(game: number) {
+  const [rarities, sets, variants] = await Promise.all([
+    pool.query(
+      `select rarity as value, count(*)::int as count from products
+       where game_id = $1 and rarity is not null group by rarity order by count(*) desc limit 60`,
+      [game],
+    ),
+    pool.query(
+      `select s.id, s.name, s.published_on from sets s
+       where s.game_id = $1 and exists (select 1 from products p where p.set_id = s.id)
+       order by s.published_on desc nulls last, s.name`,
+      [game],
+    ),
+    pool.query(
+      `select c.sub_type as value, count(*)::int as count from prices_current c
+       join products p on p.id = c.product_id
+       where p.game_id = $1 group by c.sub_type order by count(*) desc limit 20`,
+      [game],
+    ),
+  ]);
+  return { rarities: rarities.rows, sets: sets.rows, variants: variants.rows };
 }
 
 export async function getCard(id: number) {
@@ -65,7 +124,7 @@ export async function getCard(id: number) {
   if (!rows[0]) return null;
   const [prices, history] = await Promise.all([
     pool.query(
-      `select sub_type, source, low, mid, high, market, direct_low, currency, updated_at
+      `select sub_type, source, low, mid, high, market, market_prev, change_pct, direct_low, currency, updated_at
        from prices_current where product_id = $1 order by (market is null), market desc`,
       [id],
     ),

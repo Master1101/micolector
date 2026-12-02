@@ -1,6 +1,14 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { getCard, lastSync, listGames, searchProducts } from "./queries.js";
+import { SORTS, getCard, getFilters, lastSync, listGames, searchProducts, type Sort } from "./queries.js";
+
+type SearchQuery = {
+  q?: string; game?: string; set?: string; rarity?: string; variant?: string; cards?: string;
+  min?: string; max?: string; sort?: string; limit?: string; offset?: string;
+};
+
+const num = (v?: string) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
+const text = (v?: string) => (v && v.trim() ? v.trim().slice(0, 100) : undefined);
 
 // Todas las consultas de usuarios leen solo nuestra BD; nunca se llama a fuentes externas aquí.
 export async function buildApp() {
@@ -11,22 +19,33 @@ export async function buildApp() {
 
   app.get("/games", async () => ({ games: await listGames() }));
 
-  app.get<{ Querystring: { q?: string; game?: string; cards?: string; limit?: string; offset?: string } }>(
-    "/search",
-    async (req) => {
-      const q = (req.query.q ?? "").trim();
-      if (q.length < 2) return { results: [] };
-      const num = (v?: string) => (v && Number.isFinite(Number(v)) ? Number(v) : undefined);
-      const results = await searchProducts({
-        q,
-        game: num(req.query.game),
-        cardsOnly: req.query.cards === "1",
-        limit: num(req.query.limit),
-        offset: num(req.query.offset),
-      });
-      return { results };
-    },
-  );
+  app.get<{ Querystring: { game?: string } }>("/filters", async (req, reply) => {
+    const game = num(req.query.game);
+    if (!game) return reply.code(400).send({ error: "falta game" });
+    return getFilters(game);
+  });
+
+  // Sin texto se puede explorar con filtros y orden (p. ej. las cartas que más subieron en Pokémon).
+  app.get<{ Querystring: SearchQuery }>("/search", async (req, reply) => {
+    const qs = req.query;
+    const q = (qs.q ?? "").trim();
+    const sort = qs.sort as Sort | undefined;
+    if (sort && !SORTS.includes(sort)) return reply.code(400).send({ error: "orden inválido", sorts: SORTS });
+    const results = await searchProducts({
+      q: q.length >= 2 ? q : undefined,
+      game: num(qs.game),
+      set: num(qs.set),
+      rarity: text(qs.rarity),
+      variant: text(qs.variant),
+      cardsOnly: qs.cards === "1",
+      minPrice: num(qs.min),
+      maxPrice: num(qs.max),
+      sort,
+      limit: num(qs.limit),
+      offset: num(qs.offset),
+    });
+    return { results };
+  });
 
   app.get<{ Params: { id: string } }>("/cards/:id", async (req, reply) => {
     const id = Number(req.params.id);

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { pool } from "../src/db.js";
 import { migrate } from "../src/migrate.js";
 import { buildApp } from "../src/app.js";
+import { refreshMainPrices } from "../src/sync/derived.js";
 
 process.env.NODE_ENV = "test";
 const GAME = 990001, SET = 990001;
@@ -23,13 +24,18 @@ before(async () => {
   await pool.query(
     `insert into products (id, game_id, set_id, name, clean_name, number, rarity, is_card) values
        (990001, $1, $2, 'Zorrulón Ñandú', 'Zorrulon Nandu', '001/010', 'Rare', true),
-       (990002, $1, $2, 'Zorrulón Booster', 'Zorrulon Booster', null, null, false)`,
+       (990002, $1, $2, 'Zorrulón Booster', 'Zorrulon Booster', null, null, false),
+       (990003, $1, $2, 'Pato Raro', 'Pato Raro', '002/010', 'Common', true)`,
     [GAME, SET],
   );
   await pool.query(
     `insert into prices_current (product_id, sub_type, low, market) values
-       (990001, 'Normal', 1.50, 2.00), (990001, 'Holofoil', 9.00, 12.50)`,
+       (990001, 'Normal', 1.50, 2.00), (990001, 'Holofoil', 9.00, 12.50), (990002, 'Normal', 90, 100)`,
   );
+  // Pato Raro subió de 5 a 8 (+60%); Zorrulón Normal bajó de 4 a 2 (-50%).
+  await pool.query(`insert into prices_current (product_id, sub_type, low, market, market_prev) values (990003, 'Normal', 7, 8, 5)`);
+  await pool.query(`update prices_current set market_prev = 4 where product_id = 990001 and sub_type = 'Normal'`);
+  await refreshMainPrices();
   await pool.query(
     `insert into price_history (product_id, sub_type, week, market) values
        (990001, 'Holofoil', current_date - 7, 11.00), (990001, 'Holofoil', current_date, 12.50)`,
@@ -62,8 +68,40 @@ test("búsqueda solo cartas filtra sellado", async () => {
   assert.equal(cards.length, 1);
 });
 
-test("búsqueda corta regresa vacío", async () => {
-  assert.deepEqual((await app.inject("/search?q=z")).json(), { results: [] });
+test("sin texto explora el juego, ordenado por precio", async () => {
+  const ids = (r: { id: number }[]) => r.map((x) => x.id);
+  const desc = (await app.inject(`/search?q=z&game=${GAME}`)).json().results;
+  assert.deepEqual(ids(desc), [990002, 990003, 990001]);
+  const asc = (await app.inject(`/search?game=${GAME}&sort=price_asc`)).json().results;
+  assert.deepEqual(ids(asc), [990001, 990003, 990002]);
+});
+
+test("ordenar por cambio de precio", async () => {
+  // Por defecto ignora cartas de menos de US$5 (Zorrulón vale 2).
+  const def = (await app.inject(`/search?game=${GAME}&sort=change_desc`)).json().results;
+  assert.deepEqual(def.map((r: { id: number }) => r.id), [990003]);
+  const up = (await app.inject(`/search?game=${GAME}&sort=change_desc&min=0`)).json().results;
+  assert.deepEqual(up.map((r: { id: number }) => r.id), [990003, 990001]);
+  assert.equal(up[0].change_pct, 60);
+  const down = (await app.inject(`/search?game=${GAME}&sort=change_asc&min=0`)).json().results;
+  assert.equal(down[0].id, 990001);
+  assert.equal(down[0].change_pct, -50);
+});
+
+test("filtros de rareza, variante y precio", async () => {
+  const get = async (qs: string) => (await app.inject(`/search?game=${GAME}&${qs}`)).json().results.map((r: { id: number }) => r.id);
+  assert.deepEqual(await get("rarity=Common"), [990003]);
+  assert.deepEqual(await get("variant=Holofoil"), [990001]);
+  assert.deepEqual(await get("min=5&max=50"), [990003]);
+  assert.deepEqual(await get("q=zorrulon&sort=price_desc"), [990002, 990001]);
+  assert.equal((await app.inject("/search?sort=nope")).statusCode, 400);
+});
+
+test("opciones de filtro del juego", async () => {
+  const f = (await app.inject(`/filters?game=${GAME}`)).json();
+  assert.deepEqual(f.rarities.map((r: { value: string }) => r.value).sort(), ["Common", "Rare"]);
+  assert.equal(f.sets[0].name, "Set Prueba");
+  assert.ok(f.variants.some((v: { value: string }) => v.value === "Holofoil"));
 });
 
 test("ficha de carta trae precios e historial", async () => {

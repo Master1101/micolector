@@ -1,0 +1,27 @@
+name: Rellenar historial de precios
+
+# Llena semanas pasadas en price_history con el archivo diario de TCGCSV. Se corre a mano.
+on:
+  workflow_dispatch:
+    inputs:
+      weeks:
+        description: "Semanas hacia atrás"
+        required: true
+        default: "8"
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace api --include-workspace-root
+      - name: Rellenar historial
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          WEEKS: ${{ inputs.weeks }}
+        run: npm run backfill -w api -- --weeks "$WEEKS"

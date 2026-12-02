@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CardImage } from "@/components/card-image";
+import { ChangeBadge } from "@/components/chip";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { api, money, type Card, type HistoryPoint } from "@/lib/api";
 import { useTheme, type Theme } from "@/theme";
@@ -39,6 +40,12 @@ export default function CardScreen() {
             <Text style={s.label}>Precio actual: TCGplayer</Text>
             <Text style={s.bigPrice}>{money(main?.market)}</Text>
             {main && main.sub_type !== "Normal" && <Text style={s.muted}>{main.sub_type}</Text>}
+            {main?.change_pct != null && main.market_prev != null && (
+              <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
+                <ChangeBadge t={t} value={main.change_pct} />
+                <Text style={s.small}>vs. semana pasada ({money(main.market_prev)})</Text>
+              </View>
+            )}
           </View>
           <View style={s.priceBox}>
             <Text style={s.label}>Promedio última venta: eBay</Text>
