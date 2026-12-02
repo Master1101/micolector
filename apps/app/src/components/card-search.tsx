@@ -61,6 +61,8 @@ export function CardSearch({
   const [filters, setFilters] = useState<SearchFilters>(initialGame ? { ...base, game: initialGame } : base);
   const [askAccount, setAskAccount] = useState(false);
   const [setHits, setSetHits] = useState<SetHit[]>([]);
+  // Solo 3 sets a la vista para que las cartas aparezcan sin bajar tanto.
+  const [allSets, setAllSets] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -246,7 +248,7 @@ export function CardSearch({
       {setHits.length > 0 && (
         <View style={s.setBox}>
           <Text style={s.setBoxTitle}>Sets</Text>
-          {setHits.map((x) => (
+          {(allSets ? setHits : setHits.slice(0, 3)).map((x) => (
             <Link key={x.id} href={`/set/${x.id}`} asChild>
               <Pressable style={s.setRow}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -259,6 +261,11 @@ export function CardSearch({
               </Pressable>
             </Link>
           ))}
+          {setHits.length > 3 && (
+            <Pressable onPress={() => setAllSets((v) => !v)} style={{ paddingTop: 6 }}>
+              <Text style={s.link}>{allSets ? "Ver menos sets" : `Ver los ${setHits.length} sets`}</Text>
+            </Pressable>
+          )}
         </View>
       )}
       {term && setHits.length > 0 && <Text style={s.h2}>{kind === "cards" ? "Cartas" : "Cartas y productos"}</Text>}

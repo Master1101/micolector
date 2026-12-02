@@ -33,7 +33,9 @@ export function toProductRow(p: TcgcsvProduct): ProductRow {
   // Solo datos cortos (tipo, HP, color...). El texto largo de la carta ocupa ~1/3 de la BD y no lo usamos.
   for (const e of p.extendedData ?? []) if (e.value.length <= MAX_EXTENDED_LEN) extended[e.name] = e.value;
   const number = extended["Number"] ?? null;
-  const rarity = extended["Rarity"] ?? null;
+  const rawRarity = extended["Rarity"] ?? null;
+  // Algunos juegos ponen "None" como rareza: se guarda vacía (pero sigue contando como carta).
+  const rarity = rawRarity && !/^(none|n\/a|-)$/i.test(rawRarity.trim()) ? rawRarity : null;
   return {
     id: p.productId,
     game_id: p.categoryId,
@@ -43,7 +45,7 @@ export function toProductRow(p: TcgcsvProduct): ProductRow {
     number,
     rarity,
     // Las cartas sueltas traen número o rareza; el sellado (sobres, cajas) no.
-    is_card: number !== null || rarity !== null,
+    is_card: number !== null || rawRarity !== null,
     image_url: p.imageUrl,
     tcgplayer_url: p.url,
     extended,
