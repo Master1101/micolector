@@ -131,3 +131,29 @@ test("historial del portafolio usa el último precio conocido en semanas sin dat
   assert.equal(h.weeks, 8);
   assert.deepEqual(h.points.map((p: { value: number }) => p.value), [42, 52]);
 });
+
+test("alertas: límite del plan gratis, se cumplen con el precio actual y se borran", async () => {
+  const { token } = (await app.inject({ method: "POST", url: "/auth/login", payload: { email: EMAIL, password: "secreto123" } })).json();
+  assert.equal((await app.inject({ url: "/alerts" })).statusCode, 401);
+  const bad = await app.inject({ method: "POST", url: "/alerts", headers: auth(token), payload: { product_id: 990101, direction: "x", target: 5 } });
+  assert.equal(bad.statusCode, 400);
+  // Holofoil vale 10: "avísame si baja de 12" ya se cumple.
+  const ok = await app.inject({ method: "POST", url: "/alerts", headers: auth(token), payload: { product_id: 990101, direction: "below", target: 12 } });
+  assert.equal(ok.statusCode, 201);
+  const second = await app.inject({ method: "POST", url: "/alerts", headers: auth(token), payload: { product_id: 990101, direction: "above", target: 50 } });
+  assert.equal(second.statusCode, 403);
+  let list = (await app.inject({ url: "/alerts", headers: auth(token) })).json();
+  assert.equal(list.limit, 1);
+  assert.equal(list.alerts.length, 1);
+  assert.equal(list.alerts[0].sub_type, "Holofoil");
+  assert.equal(list.alerts[0].triggered_price, 10);
+  assert.equal(list.unseen, 1);
+  await app.inject({ method: "POST", url: "/alerts/seen", headers: auth(token) });
+  list = (await app.inject({ url: "/alerts", headers: auth(token) })).json();
+  assert.equal(list.unseen, 0);
+  assert.equal((await app.inject({ method: "DELETE", url: `/alerts/${list.alerts[0].id}`, headers: auth(token) })).statusCode, 200);
+  // Ahora sí cabe otra, y "si sube de 50" no se cumple con precio 10.
+  await app.inject({ method: "POST", url: "/alerts", headers: auth(token), payload: { product_id: 990101, direction: "above", target: 50 } });
+  list = (await app.inject({ url: "/alerts", headers: auth(token) })).json();
+  assert.equal(list.alerts[0].triggered_at, null);
+});

@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AreaChart, weekLabel } from "@/components/charts";
+import { AlertsList } from "@/components/price-alerts";
 import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode } from "@/components/product-views";
 import { api, pct, type Portfolio, type PortfolioHistory, type PortfolioItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -81,9 +82,11 @@ function PortfolioView({ t }: { t: Theme }) {
   const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<ViewMode>(readViewMode);
   const [editing, setEditing] = useState(false);
+  const [loads, setLoads] = useState(0);
 
   const load = useCallback(() => {
     setRefreshing(true);
+    setLoads((n) => n + 1);
     api.portfolio()
       .then((d) => { setData(d); setError(null); })
       .catch((e) => setError((e as Error).message))
@@ -142,6 +145,7 @@ function PortfolioView({ t }: { t: Theme }) {
         <Pressable onPress={logout} style={s.button}><Text style={s.buttonText}>Salir</Text></Pressable>
       </View>
       {error && <Text style={{ color: t.down }}>{error}</Text>}
+      <AlertsList t={t} refreshKey={loads} />
     </View>
   );
 
