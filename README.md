@@ -1,0 +1,74 @@
+# MiColector
+
+App de precios de cartas TCG (web, Android e iOS).
+
+Todas las búsquedas de los usuarios consultan **solo nuestra base de datos**. Esa base se llena una vez por semana desde [TCGCSV](https://tcgcsv.com), que publica los precios de TCGplayer para todos los juegos (Pokémon, Magic, One Piece, Yu-Gi-Oh!, Lorcana y más).
+
+## Estructura
+
+```
+apps/
+  api/   Backend en Node + Fastify + Postgres
+         ├─ db/migrations/   Esquema SQL (se aplica solo al arrancar o sincronizar)
+         ├─ src/sync/        Sincronización semanal desde TCGCSV
+         └─ src/app.ts       Endpoints: /search, /cards/:id, /games, /sync/status
+  app/   App Expo (expo-router): web + Android + iOS
+         ├─ src/app/index.tsx       Búsqueda
+         └─ src/app/card/[id].tsx   Ficha de carta
+.github/workflows/
+  sync-semanal.yml   Corre la sincronización cada lunes
+  ci.yml             Pruebas en cada PR
+```
+
+## Correr en local
+
+Requisitos: Node 22 y Postgres 16.
+
+```bash
+npm install
+createdb micolector                          # o usa el DATABASE_URL que quieras (ver apps/api/.env.example)
+npm run sync -- --games 3,68 --max-sets 10   # carga rápida de prueba (Pokémon y One Piece)
+npm run api                                  # API en http://localhost:3001
+npm run web                                  # app web (pulsa "w"); usa EXPO_PUBLIC_API_URL
+```
+
+Sincronización completa (20 juegos, ~360 mil productos): `npm run sync`. Tarda alrededor de 1 a 2 minutos y ocupa ~500 MB en Postgres.
+
+Opciones de `npm run sync --`:
+
+| Opción | Qué hace |
+| --- | --- |
+| `--games 3,68` | Solo esos juegos (categoryId de TCGplayer) |
+| `--max-sets 5` | Máximo de sets por juego, para pruebas |
+| `--full` | Vuelve a bajar los productos aunque el set no haya cambiado |
+
+Los juegos que se sincronizan por defecto están en `games.enabled` (ver `db/migrations/002_default_games.sql`).
+
+## Cómo funciona la sincronización
+
+1. Baja la lista de sets de cada juego habilitado.
+2. Si el set cambió desde la última vez (`modifiedOn`), baja sus productos (cartas y sellado).
+3. Siempre baja los precios del set y actualiza `prices_current`.
+4. Guarda un punto por semana (lunes) en `price_history` para las gráficas y el portafolio.
+5. Registra la corrida en `sync_runs` (consulta `GET /sync/status`).
+
+Si un set falla, la corrida sigue y queda como `partial`; la próxima vuelve a intentarlo.
+
+## Base de datos
+
+| Tabla | Contenido |
+| --- | --- |
+| `games` | Juegos (id = categoryId de TCGplayer) y si se sincronizan |
+| `sets` | Expansiones (id = groupId) |
+| `products` | Cartas y producto sellado (id = productId), con número, rareza e imagen |
+| `prices_current` | Último precio por variante (Normal, Holofoil, Foil…) y fuente |
+| `price_history` | Un precio por semana por variante |
+| `sync_runs` | Bitácora de sincronizaciones |
+
+La columna `source` en los precios deja lugar para eBay (promedio de las últimas 3 ventas) más adelante.
+
+## Producción (pendiente)
+
+- Postgres administrado (necesita ~1 GB: el plan gratis de 500 MB no alcanza con todos los juegos).
+- Poner `DATABASE_URL` como secreto del repo en GitHub para que corra `sync-semanal.yml`.
+- Hospedar la API y publicar la web (`npm run build:web -w app` genera `apps/app/dist`).

@@ -1,0 +1,33 @@
+name: Sincronización semanal de precios
+
+on:
+  schedule:
+    # Lunes 10:00 UTC (4:00 a.m. en CDMX). TCGCSV se actualiza diario ~20:00 UTC.
+    - cron: "0 10 * * 1"
+  workflow_dispatch:
+    inputs:
+      games:
+        description: "categoryIds separados por coma (vacío = todos los habilitados)"
+        required: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace api --include-workspace-root
+      - name: Sincronizar TCGCSV
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "Falta el secreto DATABASE_URL"; exit 1; fi
+          if [ -n "${{ inputs.games }}" ]; then
+            npm run sync -w api -- --games "${{ inputs.games }}"
+          else
+            npm run sync -w api
+          fi

@@ -1,0 +1,96 @@
+// Cliente y transformaciones para TCGCSV (https://tcgcsv.com), espejo diario de los precios de TCGplayer.
+// Funciones puras separadas del acceso a red/BD para poder probarlas.
+
+const BASE = process.env.TCGCSV_BASE ?? "https://tcgcsv.com/tcgplayer";
+const USER_AGENT = "micolector-weekly-sync/0.1";
+
+export interface TcgcsvCategory { categoryId: number; name: string; displayName: string; modifiedOn: string }
+export interface TcgcsvGroup { groupId: number; name: string; abbreviation: string | null; publishedOn: string | null; modifiedOn: string; categoryId: number }
+export interface TcgcsvProduct {
+  productId: number; name: string; cleanName: string | null; imageUrl: string | null;
+  categoryId: number; groupId: number; url: string | null; modifiedOn: string;
+  extendedData?: { name: string; displayName: string; value: string }[];
+}
+export interface TcgcsvPrice {
+  productId: number; lowPrice: number | null; midPrice: number | null; highPrice: number | null;
+  marketPrice: number | null; directLowPrice: number | null; subTypeName: string;
+}
+
+export interface ProductRow {
+  id: number; game_id: number; set_id: number; name: string; clean_name: string | null;
+  number: string | null; rarity: string | null; is_card: boolean; image_url: string | null;
+  tcgplayer_url: string | null; extended: Record<string, string>;
+}
+export interface PriceRow {
+  product_id: number; sub_type: string; low: number | null; mid: number | null;
+  high: number | null; market: number | null; direct_low: number | null;
+}
+
+/** Convierte un producto de TCGCSV a fila de la tabla products. */
+export function toProductRow(p: TcgcsvProduct): ProductRow {
+  const extended: Record<string, string> = {};
+  for (const e of p.extendedData ?? []) extended[e.name] = e.value;
+  const number = extended["Number"] ?? null;
+  const rarity = extended["Rarity"] ?? null;
+  return {
+    id: p.productId,
+    game_id: p.categoryId,
+    set_id: p.groupId,
+    name: p.name,
+    clean_name: p.cleanName,
+    number,
+    rarity,
+    // Las cartas sueltas traen número o rareza; el sellado (sobres, cajas) no.
+    is_card: number !== null || rarity !== null,
+    image_url: p.imageUrl,
+    tcgplayer_url: p.url,
+    extended,
+  };
+}
+
+export function toPriceRow(p: TcgcsvPrice): PriceRow {
+  return {
+    product_id: p.productId,
+    sub_type: p.subTypeName || "Normal",
+    low: p.lowPrice,
+    mid: p.midPrice,
+    high: p.highPrice,
+    market: p.marketPrice,
+    direct_low: p.directLowPrice,
+  };
+}
+
+/** Lunes (UTC) de la semana de la fecha dada, como YYYY-MM-DD. Es la llave del historial semanal. */
+export function weekStart(d: Date): string {
+  const day = d.getUTCDay(); // 0 = domingo
+  const diff = (day + 6) % 7;
+  const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - diff));
+  return monday.toISOString().slice(0, 10);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function getJson<T>(path: string): Promise<T[]> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const res = await fetch(`${BASE}${path}`, { headers: { "user-agent": USER_AGENT, accept: "application/json" } });
+      if (res.status === 404) return [];
+      if (!res.ok) throw new Error(`HTTP ${res.status} en ${path}`);
+      const body = (await res.json()) as { success: boolean; errors: string[]; results: T[] };
+      if (!body.success) throw new Error(`TCGCSV error en ${path}: ${body.errors?.join(", ")}`);
+      return body.results;
+    } catch (e) {
+      lastErr = e;
+      await sleep(1000 * 2 ** attempt);
+    }
+  }
+  throw lastErr;
+}
+
+export const tcgcsv = {
+  categories: () => getJson<TcgcsvCategory>("/categories"),
+  groups: (categoryId: number) => getJson<TcgcsvGroup>(`/${categoryId}/groups`),
+  products: (categoryId: number, groupId: number) => getJson<TcgcsvProduct>(`/${categoryId}/${groupId}/products`),
+  prices: (categoryId: number, groupId: number) => getJson<TcgcsvPrice>(`/${categoryId}/${groupId}/prices`),
+};

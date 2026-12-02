@@ -1,0 +1,12 @@
+{
+  "name": "micolector",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "api": "npm run dev -w api",
+    "web": "npm run web -w app",
+    "migrate": "npm run migrate -w api",
+    "sync": "npm run sync -w api",
+    "test": "npm test -w api"
+  }
+}
