@@ -6,7 +6,7 @@ import { CardImage } from "@/components/card-image";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { ChangeBadge } from "@/components/chip";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
-import { api, pct, type Card, type HistoryPoint } from "@/lib/api";
+import { api, type EbaySales, pct, type Card, type HistoryPoint } from "@/lib/api";
 import { useCurrency, useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
 
@@ -18,10 +18,14 @@ export default function CardScreen() {
   const { currency, rate } = useCurrency();
   const [card, setCard] = useState<Card | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [ebay, setEbay] = useState<EbaySales | null>(null);
 
   useEffect(() => {
     setCard(null);
+    setEbay(null);
     api.card(Number(id)).then(setCard).catch(() => setError("No se pudo cargar la carta."));
+    // Las ventas de eBay son extra: si fallan, la ficha sigue igual.
+    api.ebay(Number(id)).then(setEbay).catch(() => setEbay(null));
   }, [id]);
 
   if (error) return <Text style={[s.muted, { padding: 24 }]}>{error}</Text>;
@@ -61,8 +65,24 @@ export default function CardScreen() {
             )}
           </View>
           <View style={s.priceBox}>
-            <Text style={s.label}>eBay</Text>
-            <Text style={s.small}>El promedio de las últimas 3 ventas llega pronto. Mientras, revisa la búsqueda en eBay:</Text>
+            <Text style={s.label}>eBay: últimas {ebay?.sales.length || 3} ventas</Text>
+            {ebay?.status === "ok" && ebay.avg != null ? (
+              <>
+                <Text style={s.bigPrice}>{money(ebay.avg)}</Text>
+                <Text style={s.small}>Promedio de lo vendido{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
+                {ebay.sales.map((sale, i) => (
+                  <Text key={i} style={s.small} numberOfLines={1}>
+                    {money(sale.price)}{sale.date ? ` · ${sale.date}` : ""} · {sale.title}
+                  </Text>
+                ))}
+              </>
+            ) : (
+              <Text style={s.small}>
+                {ebay?.status === "none"
+                  ? "No encontramos ventas recientes de esta carta en eBay."
+                  : "Estamos juntando las ventas recientes de eBay de esta carta. Mientras, revisa la búsqueda:"}
+              </Text>
+            )}
             <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
               <Pressable onPress={() => Linking.openURL(ebayUrl(card, true))} style={s.outButton}>
                 <Text style={s.outText}>Vendidas en eBay ↗</Text>
