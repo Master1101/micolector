@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pool } from "./db.ts";
+import { pool } from "./db.js";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
 

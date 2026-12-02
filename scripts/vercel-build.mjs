@@ -1,0 +1,53 @@
+// Arma el despliegue de Vercel con su Build Output API (https://vercel.com/docs/build-output-api):
+//   - la web de Expo como archivos estáticos
+//   - la API como una sola función de Node empaquetada con esbuild
+import { execSync } from "node:child_process";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { build } from "esbuild";
+
+const out = ".vercel/output";
+rmSync(out, { recursive: true, force: true });
+
+// 1. Web (EXPO_PUBLIC_API_URL=/api para usar la API del mismo dominio).
+execSync("npm run build:web -w app", {
+  stdio: "inherit",
+  env: { ...process.env, EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL ?? "/api" },
+});
+cpSync("apps/app/dist", `${out}/static`, { recursive: true });
+
+// 2. API
+const fn = `${out}/functions/api.func`;
+mkdirSync(fn, { recursive: true });
+await build({
+  entryPoints: ["apps/api/src/vercel.ts"],
+  outfile: `${fn}/index.mjs`,
+  bundle: true,
+  platform: "node",
+  target: "node22",
+  format: "esm",
+  external: ["pg-native"],
+  // Algunas dependencias usan require(); esto lo habilita dentro del ESM.
+  banner: { js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);" },
+});
+writeFileSync(
+  `${fn}/.vc-config.json`,
+  JSON.stringify({ runtime: "nodejs22.x", handler: "index.mjs", launcherType: "Nodejs", maxDuration: 10 }, null, 2),
+);
+
+// 3. Rutas: primero archivos estáticos, luego la API, y todo lo demás a la app (SPA).
+writeFileSync(
+  `${out}/config.json`,
+  JSON.stringify(
+    {
+      version: 3,
+      routes: [
+        { handle: "filesystem" },
+        { src: "^/api(?:/(.*))?$", dest: "/api?__path=$1" },
+        { src: "^/(.*)$", dest: "/index.html" },
+      ],
+    },
+    null,
+    2,
+  ),
+);
+console.log("Salida de Vercel lista en", out);

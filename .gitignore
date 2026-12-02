@@ -8,3 +8,4 @@ apps/app/ios/
 apps/app/android/
 apps/app/web-build/
 .DS_Store
+.vercel/
