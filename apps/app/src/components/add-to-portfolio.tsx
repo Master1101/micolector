@@ -16,10 +16,12 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
   const variants = [...new Set(prices.map((p) => p.sub_type))];
   const [sub, setSub] = useState(defaultSubType ?? variants[0]);
   const [qty, setQty] = useState(1);
+  // Certificada PSA: se guarda como variante "PSA 10" y su precio sale de las ventas de eBay de ese grado.
+  const [psa, setPsa] = useState<number | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { list, target, setTarget } = usePortfolios();
-  useEffect(() => { setSub(defaultSubType ?? variants[0]); setMsg(null); setQty(1); }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSub(defaultSubType ?? variants[0]); setMsg(null); setQty(1); setPsa(null); }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 } as const;
   const button = { ...holoFill(), borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center" } as const;
@@ -40,7 +42,7 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
     setBusy(true);
     setMsg(null);
     try {
-      await api.addToPortfolio([{ product_id: productId, sub_type: sub, quantity: qty }], target?.id);
+      await api.addToPortfolio([{ product_id: productId, sub_type: psa ? `PSA ${psa}` : sub, quantity: qty }], target?.id);
       refreshPortfolios();
       setMsg(`Agregada${qty > 1 ? `s ${qty}` : ""} a ${target && (list?.length ?? 0) > 1 ? target.name : "tu portafolio"}.`);
     } catch (e) {
@@ -62,9 +64,18 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
           </View>
         </View>
       )}
-      {variants.length > 1 && (
-        <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
-          {variants.map((v) => <Chip key={v} t={t} label={v} active={sub === v} onPress={() => setSub(v)} />)}
+      <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+        {variants.length > 1
+          ? variants.map((v) => <Chip key={v} t={t} label={v} active={!psa && sub === v} onPress={() => { setSub(v); setPsa(null); }} />)
+          : <Chip t={t} label="Sin gradear" active={!psa} onPress={() => setPsa(null)} />}
+        <Chip t={t} label="Gradeada PSA" active={!!psa} onPress={() => setPsa((g) => g ?? 10)} />
+      </View>
+      {psa && (
+        <View style={{ gap: 4 }}>
+          <Text style={{ color: t.muted, fontSize: 12 }}>Grado PSA (precio de sus ventas en eBay)</Text>
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((g) => <Chip key={g} t={t} label={String(g)} active={psa === g} onPress={() => setPsa(g)} />)}
+          </View>
         </View>
       )}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

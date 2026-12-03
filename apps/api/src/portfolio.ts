@@ -1,6 +1,7 @@
 // Portafolio de cada usuario: cartas o producto sellado con variante y cantidad; el valor sale de nuestros precios.
 import { pool } from "./db.js";
 import { AuthError } from "./auth.js";
+import { gradeLabel, gradeOf } from "./ebay.js";
 
 export const MAX_BATCH = 200;
 export const MAX_PORTFOLIOS = 20;
@@ -27,7 +28,7 @@ export async function listPortfolios(userId: number) {
             round(coalesce(sum(pi.quantity * pc.market), 0)::numeric, 2)::float8 as value
      from portfolios p
      left join portfolio_items pi on pi.portfolio_id = p.id
-     left join prices_current pc on pc.product_id = pi.product_id and pc.sub_type = pi.sub_type and pc.source = 'tcgplayer'
+     left join prices_current pc on pc.product_id = pi.product_id and pc.sub_type = pi.sub_type and pc.source in ('tcgplayer', 'ebay')
      where p.user_id = $1
      group by p.id
      order by p.created_at, p.id`,
@@ -181,7 +182,7 @@ export async function getPortfolio(userId: number, portfolioId: number | null = 
      join products p on p.id = pi.product_id
      join sets s on s.id = p.set_id
      join games g on g.id = p.game_id
-     left join prices_current pc on pc.product_id = pi.product_id and pc.sub_type = pi.sub_type and pc.source = 'tcgplayer'
+     left join prices_current pc on pc.product_id = pi.product_id and pc.sub_type = pi.sub_type and pc.source in ('tcgplayer', 'ebay')
      where pi.user_id = $1 and ($2::bigint is null or pi.portfolio_id = $2)
      order by pc.market * pi.quantity desc nulls last, pi.added_at desc, pi.id`,
     [userId, portfolioId],
@@ -217,7 +218,13 @@ export async function addItems(userId: number, items: unknown, rawPortfolio?: un
     const qty = it.quantity === undefined ? 1 : Number(it.quantity);
     if (!Number.isInteger(id) || id <= 0) throw new AuthError(400, "Producto inválido.");
     if (!Number.isInteger(qty) || qty < 1 || qty > 9999) throw new AuthError(400, "Cantidad inválida.");
-    const sub = typeof it.sub_type === "string" && it.sub_type.trim() ? it.sub_type.trim().slice(0, 60) : null;
+    let sub = typeof it.sub_type === "string" && it.sub_type.trim() ? it.sub_type.trim().slice(0, 60) : null;
+    // Certificadas: solo PSA del 1 al 10, guardadas como "PSA 10".
+    if (sub && /^psa/i.test(sub)) {
+      const g = gradeOf(sub);
+      if (!g) throw new AuthError(400, "Grado PSA inválido (1 a 10).");
+      sub = gradeLabel(g);
+    }
     return { id, qty, sub };
   });
   const portfolioId = await resolvePortfolio(userId, rawPortfolio, true);
@@ -265,7 +272,7 @@ export async function getPortfolioHistory(userId: number, weeks: number, portfol
        select ph.product_id, ph.sub_type, ph.week, ph.market
        from price_history ph
        join items i on i.product_id = ph.product_id and i.sub_type = ph.sub_type
-       where ph.source = 'tcgplayer' and ph.market is not null and ph.week >= current_date - ($2::int * 7)
+       where ph.source in ('tcgplayer', 'ebay') and ph.market is not null and ph.week >= current_date - ($2::int * 7)
      ),
      weeks as (select distinct week from h)
      select to_char(w.week, 'YYYY-MM-DD') as week,
