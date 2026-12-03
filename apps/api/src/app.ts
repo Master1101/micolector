@@ -161,11 +161,13 @@ export async function buildApp() {
   });
 
   // Últimas ventas en eBay (de nuestra BD). Si aún no las tenemos, la carta queda pedida para el trabajo programado.
-  app.get<{ Params: { id: string } }>("/cards/:id/ebay", async (req, reply) => {
+  // ?lang=jp = ventas de la versión japonesa (se busca con "japanese"). Pokémon (Japón) siempre es jp.
+  app.get<{ Params: { id: string }; Querystring: { lang?: string } }>("/cards/:id/ebay", async (req, reply) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: "id inválido" });
-    const data = await getEbay(id);
+    const data = await getEbay(id, req.query.lang === "jp" ? "jp" : "en");
     if (!data) return reply.code(404).send({ error: "No encontrada" });
+    if (data === "no_jp") return reply.code(404).send({ error: "Este juego no tiene versión japonesa" });
     reply.header("cache-control", "public, max-age=300");
     return data;
   });

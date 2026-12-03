@@ -7,9 +7,53 @@ export const SALES = 3;
 
 export interface Sale { price: number; date: string | null; title: string }
 
-/** Texto de búsqueda: nombre sin paréntesis + número (o el set si no tiene número). Igual que el botón de la ficha. */
-export function ebayQuery(name: string, number: string | null, setName: string) {
-  return [name.replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+/g, " ").trim(), number || setName].join(" ");
+export type Lang = "en" | "jp";
+
+/** Pokémon (Japón): sus cartas siempre son la versión japonesa. */
+export const JP_ONLY_GAMES = new Set([85]);
+/** Juegos con versión japonesa propia: la ficha también muestra las ventas en eBay de la versión japonesa. */
+export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86]);
+
+/** Qué idioma de eBay toca a la carta de un juego, o null si ese juego no tiene versión japonesa. */
+export function langFor(gameId: number, wanted: Lang): Lang | null {
+  if (JP_ONLY_GAMES.has(gameId)) return "jp";
+  if (wanted === "jp" && !JP_GAMES.has(gameId)) return null;
+  return wanted;
+}
+
+// Fuera de la búsqueda: certificadas, lotes y falsas. En inglés también se quitan las japonesas.
+const EXCLUDE = ["psa", "bgs", "cgc", "sgc", "pcg", "graded", "lot", "proxy", "custom"];
+const JP_WORDS = /\b(japan|japanese|jpn|jp|japon[eé]s)\b|japon[eé]s|日本/i;
+
+// Versiones de una misma carta que comparten número (One Piece, Fusion World...): la normal y la alterna valen muy distinto.
+const VARIANTS: [RegExp, RegExp][] = [
+  [/alternate art|parallel|alt art/i, /\balt(ernate)?\.?\s?art\b|\bparallel\b|\bAA\b/i],
+  [/manga/i, /\bmanga\b/i],
+  [/wanted/i, /\bwanted\b/i],
+];
+
+/** ¿El título es de la misma versión que la carta? (alterna con alterna, normal sin ninguna marca de alterna). */
+export function sameVariant(cardName: string, title: string) {
+  const need = VARIANTS.filter(([inName]) => inName.test(cardName));
+  if (need.length) return need.every(([, inTitle]) => inTitle.test(title));
+  return !VARIANTS.some(([, inTitle]) => inTitle.test(title));
+}
+
+/** Texto de búsqueda: nombre sin paréntesis ni " - número" + número (o el set), "japanese" si es la versión japonesa. */
+export function ebayQuery(name: string, number: string | null, setName: string, lang: Lang = "en") {
+  const clean = name.replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+-\s+[\w/-]+$/, "").replace(/\s+/g, " ").trim();
+  const words = [clean, number || setName];
+  if (lang === "jp") words.push("japanese");
+  words.push(...EXCLUDE.map((w) => `-${w}`));
+  if (lang === "en") words.push("-japanese", "-japan");
+  return words.join(" ");
+}
+
+/** ¿La venta sí es de la carta que buscamos? eBay a veces ignora las palabras excluidas, así que revisamos el título. */
+export function keepSale(title: string, lang: Lang, cardName?: string) {
+  if (cardName && !sameVariant(cardName, title)) return false;
+  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|ace\\s?\\d+|\\d+\\s?cards)\\b`, "i").test(title)) return false;
+  return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
 }
 
 export function soldUrl(query: string) {
@@ -39,7 +83,9 @@ export function parseUsd(text: string): number | null {
 }
 
 /** ¿La página es una verificación o un bloqueo en vez de resultados? */
-export function isChallenge(html: string) {
+export function isChallenge(html: string, finalUrl = "") {
+  // eBay manda a iniciar sesión para ver vendidas: lo tratamos como bloqueo y nos detenemos.
+  if (/signin\.ebay\./i.test(finalUrl)) return true;
   return /splashui\/challenge|Pardon Our Interruption|captcha/i.test(html) && !/srp-results/.test(html);
 }
 
@@ -66,14 +112,18 @@ export function average(sales: Sale[]) {
 }
 
 /** Para la ficha: lo guardado, y si no hay o ya es viejo, pide la carta para la próxima vuelta del trabajo. */
-export async function getEbay(productId: number) {
+/** null = la carta no existe; "no_jp" = el juego no tiene versión japonesa. */
+export async function getEbay(productId: number, wanted: Lang = "en") {
+  const game = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [productId]);
+  if (!game.rows[0]) return null;
+  const lang = langFor(game.rows[0].game_id, wanted);
+  if (!lang) return "no_jp" as const;
   const { rows } = await pool.query(
-    `insert into ebay_sales (product_id) select id from products where id = $1
-     on conflict (product_id) do update set requested_at = now()
+    `insert into ebay_sales (product_id, lang) values ($1, $2)
+     on conflict (product_id, lang) do update set requested_at = now()
      returning status, avg_price::float8 as avg, sales, fetched_at, query`,
-    [productId],
+    [productId, lang],
   );
   const r = rows[0];
-  if (!r) return null;
-  return { status: r.status as string, avg: r.avg as number | null, sales: (r.sales as Sale[]).slice(0, SALES), fetched_at: r.fetched_at, query: r.query };
+  return { lang, status: r.status as string, avg: r.avg as number | null, sales: (r.sales as Sale[]).slice(0, SALES), fetched_at: r.fetched_at, query: r.query };
 }

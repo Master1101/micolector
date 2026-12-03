@@ -1,7 +1,7 @@
 // Lector de la página de vendidas de eBay con HTML de muestra (mismo acomodo que la página real, diseño s-card y s-item).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { average, ebayQuery, isChallenge, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
+import { average, ebayQuery, isChallenge, keepSale, langFor, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
 
 const card = (title: string, price: string, sold: string) => `
 <li class="s-card s-card--horizontal s-card--pagination-below" id="item1"><div><div class="s-card__caption"><span class="su-styled-text positive default">${sold}</span></div>
@@ -37,7 +37,40 @@ test("precios: solo dólares, sin rangos ni otras monedas", () => {
 test("detecta verificación y arma la búsqueda", () => {
   assert.equal(isChallenge("<title>Pardon Our Interruption...</title>"), true);
   assert.equal(isChallenge(page), false);
-  assert.equal(ebayQuery("Charizard (Holo)", "4/102", "Base Set"), "Charizard 4/102");
-  assert.equal(ebayQuery("Booster Box", null, "Team Up"), "Booster Box Team Up");
+  const minus = "-psa -bgs -cgc -sgc -pcg -graded -lot -proxy -custom";
+  assert.equal(ebayQuery("Charizard (Holo)", "4/102", "Base Set"), `Charizard 4/102 ${minus} -japanese -japan`);
+  assert.equal(ebayQuery("Booster Box", null, "Team Up"), `Booster Box Team Up ${minus} -japanese -japan`);
+  // Pokémon (Japón) trae el número en el nombre: no se repite.
+  assert.equal(ebayQuery("Alolan Exeggutor - 002/103", "002/103", "M6a", "jp"), `Alolan Exeggutor 002/103 japanese ${minus}`);
+  assert.equal(ebayQuery("Monkey.D.Luffy (Alternate Art)", "OP01-024", "Romance Dawn", "jp"), `Monkey.D.Luffy OP01-024 japanese ${minus}`);
   assert.match(soldUrl("a b"), /LH_Sold=1&LH_Complete=1/);
+});
+
+test("solo cuenta ventas de la carta suelta y del idioma correcto", () => {
+  assert.equal(keepSale("Monkey D Luffy OP01-024 Japanese Romance Dawn", "jp"), true);
+  assert.equal(keepSale("Luffy OP01-024 JPN NM", "jp"), true);
+  assert.equal(keepSale("Luffy OP01-024 English NM", "jp"), false);
+  assert.equal(keepSale("Luffy OP01-024 Japanese PSA 10", "jp"), false);
+  assert.equal(keepSale("Japanese One Piece lot 50 cards", "jp"), false);
+  assert.equal(keepSale("Charizard 4/102 Base Set Holo", "en"), true);
+  assert.equal(keepSale("Charizard 4/102 Japanese Base", "en"), false);
+  assert.equal(keepSale("Lotad 70/160 Japanese", "jp"), true);
+});
+
+test("idioma por juego", () => {
+  assert.equal(langFor(85, "en"), "jp");
+  assert.equal(langFor(68, "jp"), "jp");
+  assert.equal(langFor(68, "en"), "en");
+  assert.equal(langFor(71, "jp"), null);
+});
+
+test("no mezcla la versión normal con la alterna, y el inicio de sesión cuenta como bloqueo", () => {
+  assert.equal(sameVariant("Monkey.D.Luffy (Alternate Art)", "Monkey D. Luffy Alt Art OP05-119 SEC Japanese"), true);
+  assert.equal(sameVariant("Monkey.D.Luffy (Alternate Art)", "Monkey D Luffy OP05-119 Parallel SEC Gear 5"), true);
+  assert.equal(sameVariant("Monkey.D.Luffy (Alternate Art)", "Monkey D Luffy OP05-119 SEC Awakening of New Era"), false);
+  assert.equal(sameVariant("Monkey.D.Luffy", "Monkey D Luffy OP05-119 SEC Awakening of New Era"), true);
+  assert.equal(sameVariant("Monkey.D.Luffy", "Monkey D. Luffy SEC Special Alt Art Wanted Poster OP05-119"), false);
+  assert.equal(keepSale("Luffy OP05-119 Gear 5 Alt Art SEC Holo PCG 10 japonés", "jp"), false);
+  assert.equal(keepSale("Luffy OP05-119 Gear 5 Alt Art SEC japonés", "jp", "Monkey.D.Luffy (Alternate Art)"), true);
+  assert.equal(isChallenge("<html></html>", "https://signin.ebay.com/ws/eBayISAPI.dll?SignIn"), true);
 });
