@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "expo-router";
 import { CurrencyToggle } from "@/components/currency-toggle";
 import { CameraIcon, ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
-import { useTheme, type Theme, holoFill, holoText } from "@/theme";
+import { PAGE_MAX, useTheme, type Theme, holoFill, holoText } from "@/theme";
 
 // react-native-web agrega "hovered" al estado de Pressable (no viene en los tipos de React Native).
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
@@ -43,7 +43,7 @@ export function TopNav() {
 
   return (
     <View style={[{ backgroundColor: "rgba(20, 17, 31, 0.78)", borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: tight ? 10 : 18, paddingHorizontal: tight ? 14 : 20, height: 60, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: tight ? 10 : 18, paddingHorizontal: tight ? 14 : 20, height: 60, maxWidth: PAGE_MAX, width: "100%", alignSelf: "center" }}>
         <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel="MiColector, inicio">
           <Logo t={t} />
         </Pressable>

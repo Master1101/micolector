@@ -44,3 +44,6 @@ export function holoText(): TextStyle {
     ? { color: "transparent", backgroundImage: HOLO_GRADIENT, backgroundClip: "text" }
     : { color: holo.accent }) as TextStyle;
 }
+
+/** Ancho máximo de las páginas en pantallas grandes (menú, Explorar, Buscar, sets y Portafolio). */
+export const PAGE_MAX = 1400;

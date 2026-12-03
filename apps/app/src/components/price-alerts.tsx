@@ -104,7 +104,7 @@ export function PriceAlertBox({ t, productId, subType, market }: { t: Theme; pro
 }
 
 /** Lista de alertas para el Portafolio. Al verlas, las cumplidas quedan como vistas. */
-export function AlertsList({ t, refreshKey }: { t: Theme; refreshKey?: number }) {
+export function AlertsList({ t, refreshKey, hideEmpty }: { t: Theme; refreshKey?: number; hideEmpty?: boolean }) {
   const money = useMoney();
   const router = useRouter();
   const [data, setData] = useState<Alerts | null>(null);
@@ -112,7 +112,7 @@ export function AlertsList({ t, refreshKey }: { t: Theme; refreshKey?: number })
     api.alerts().then((d) => { setData(d); if (d.unseen) api.alertsSeen().catch(() => null); }).catch(() => setData(null));
   }, []);
   useEffect(load, [load, refreshKey]);
-  if (!data) return null;
+  if (!data || (hideEmpty && !data.alerts.length)) return null;
 
   return (
     <View style={box(t)}>

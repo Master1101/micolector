@@ -1,6 +1,6 @@
 // Avance de colección por set: "Tienes X de Y" con barra, en la página del set y en el portafolio.
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
 import { api, type SetProgress } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -49,9 +49,29 @@ export function SetProgressBox({ t, setId }: { t: Theme; setId: number }) {
   );
 }
 
-/** Lista "Tus sets" en el portafolio, del más avanzado al menos. */
-export function SetProgressList({ t, refreshKey }: { t: Theme; refreshKey: number }) {
+function SetRow({ t, r }: { t: Theme; r: Row }) {
   const money = useMoney();
+  return (
+    <Link href={`/set/${r.set_id}`} style={{ textDecorationLine: "none" }}>
+      <View style={{ backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 10, gap: 5, width: "100%" }}>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Text style={{ color: t.text, fontWeight: "600", flex: 1 }} numberOfLines={1}>{r.set_name}</Text>
+          <Text style={{ color: t.text, fontWeight: "700" }}>{r.owned}/{r.total}</Text>
+        </View>
+        <Bar t={t} owned={r.owned} total={r.total} />
+        <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>
+          {r.game_name} · {r.owned === r.total ? "completo" : `faltan ${r.total - r.owned} (${money(r.missing_value, { compact: true })})`}
+        </Text>
+      </View>
+    </Link>
+  );
+}
+
+/**
+ * Lista "Tus sets" en el portafolio, del más avanzado al menos.
+ * `panel`: recuadro que llena su columna (junto al valor del portafolio) y se recorre por dentro con todos los sets.
+ */
+export function SetProgressList({ t, refreshKey, panel }: { t: Theme; refreshKey: number; panel?: boolean }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [all, setAll] = useState(false);
 
@@ -59,26 +79,36 @@ export function SetProgressList({ t, refreshKey }: { t: Theme; refreshKey: numbe
     api.portfolioSets().then((r) => setRows(r.sets)).catch(() => setRows([]));
   }, [refreshKey]);
 
-  if (!rows.length) return null;
+  const title = { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 } as const;
   const sorted = [...rows].sort((a, b) => b.owned / b.total - a.owned / a.total);
+
+  if (panel) {
+    return (
+      <View style={{ flex: 1, minHeight: 280, backgroundColor: t.card, borderColor: "#3A3160", borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "baseline" }}>
+          <Text style={[title, { color: t.accent, flex: 1 }]}>Tus sets</Text>
+          {rows.length > 0 && <Text style={{ color: t.muted, fontSize: 12 }}>{rows.length} {rows.length === 1 ? "set" : "sets"}</Text>}
+        </View>
+        {rows.length === 0 ? (
+          <Text style={{ color: t.muted, fontSize: 13 }}>Cuando agregues cartas verás aquí cuánto llevas de cada set y cuánto te falta.</Text>
+        ) : (
+          // La lista no estira la fila: ocupa el alto del recuadro de al lado y se recorre por dentro.
+          <View style={{ flex: 1 }}>
+            <ScrollView style={StyleSheet.absoluteFill} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
+              {sorted.map((r) => <SetRow key={r.set_id} t={t} r={r} />)}
+            </ScrollView>
+          </View>
+        )}
+      </View>
+    );
+  }
+
+  if (!rows.length) return null;
   const shown = all ? sorted : sorted.slice(0, 4);
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 }}>Tus sets</Text>
-      {shown.map((r) => (
-        <Link key={r.set_id} href={`/set/${r.set_id}`} style={{ textDecorationLine: "none" }}>
-          <View style={{ backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 10, gap: 5, width: "100%" }}>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Text style={{ color: t.text, fontWeight: "600", flex: 1 }} numberOfLines={1}>{r.set_name}</Text>
-              <Text style={{ color: t.text, fontWeight: "700" }}>{r.owned}/{r.total}</Text>
-            </View>
-            <Bar t={t} owned={r.owned} total={r.total} />
-            <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>
-              {r.game_name} · {r.owned === r.total ? "completo" : `faltan ${r.total - r.owned} (${money(r.missing_value, { compact: true })})`}
-            </Text>
-          </View>
-        </Link>
-      ))}
+      <Text style={title}>Tus sets</Text>
+      {shown.map((r) => <SetRow key={r.set_id} t={t} r={r} />)}
       {rows.length > 4 && (
         <Text onPress={() => setAll((v) => !v)} style={{ color: t.accent, fontSize: 14 }}>
           {all ? "Ver menos" : `Ver los ${rows.length} sets`}
