@@ -58,4 +58,11 @@ jobs:
           jq -e '.markets | length > 0' /tmp/r > /dev/null || { echo "::error::Explorar vino vacío"; exit 1; }
           check /api/portfolio 401
           check /api/alerts 401
+          # SEO: la ficha de una carta real trae su propio título y la app; el mapa del sitio responde.
+          id=$(curl -fsS "$base/api/search?q=pikachu&limit=1" | jq -r '.results[0].id')
+          check "/card/$id" 200
+          grep -q '· precio | MiColector</title>' /tmp/r || { echo "::error::/card/$id no trae su título"; exit 1; }
+          grep -q '_expo/static' /tmp/r || { echo "::error::/card/$id no carga la app"; exit 1; }
+          check /sitemap.xml 200
+          grep -q '<urlset' /tmp/r || { echo "::error::sitemap.xml vino vacío"; exit 1; }
           echo "Sitio en vivo OK ✅"
