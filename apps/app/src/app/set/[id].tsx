@@ -5,6 +5,7 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CardSearch } from "@/components/card-search";
+import { LoadError } from "@/components/load-error";
 import { SetProgressBox } from "@/components/set-progress";
 import { api, pct, type SetInfo } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
@@ -14,15 +15,16 @@ export default function SetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const [set, setSet] = useState<SetInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setSet(null);
     setError(null);
-    api.set(Number(id)).then(setSet).catch(() => setError("No se pudo cargar el set."));
-  }, [id]);
+    api.set(Number(id)).then(setSet).catch(setError);
+  }, [id, attempt]);
 
-  if (error) return <Text style={{ color: t.muted, padding: 24 }}>{error}</Text>;
+  if (error) return <LoadError t={t} error={error} what="set" onRetry={() => setAttempt((n) => n + 1)} />;
   if (!set) return <ActivityIndicator style={{ marginTop: 32 }} color={t.accent} />;
 
   return (

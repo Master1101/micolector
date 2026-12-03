@@ -40,7 +40,7 @@ export default function Olvide() {
         <Button t={t} label="Mandar link" onPress={send} busy={busy} />
       </Section>
       <Text style={{ color: t.muted, fontSize: 13, textAlign: "center" }}>
-        ¿No llega? Escríbenos desde <Link href="/ayuda" style={{ color: t.accent }}>Ayuda</Link>.
+        ¿No llega? Escríbenos desde <Link href="/ayuda" style={{ color: t.accent, textDecorationLine: "underline" }}>Ayuda</Link>.
       </Text>
     </ScrollView>
   );

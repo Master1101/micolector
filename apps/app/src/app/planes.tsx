@@ -51,7 +51,7 @@ export default function Planes() {
         {PLANS.map((p) => <PlanCard key={p.id} t={t} plan={p} current={plan === p.id} />)}
       </View>
       <Text style={{ color: t.muted, fontSize: 13 }}>
-        {user ? "" : <><Link href="/portafolio" style={{ color: t.accent }}>Crea tu cuenta gratis</Link> para guardar tu colección.</>}
+        {user ? "" : <><Link href="/portafolio" style={{ color: t.accent, textDecorationLine: "underline" }}>Crea tu cuenta gratis</Link> para guardar tu colección.</>}
       </Text>
       <LegalLinks />
     </ScrollView>

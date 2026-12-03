@@ -23,6 +23,7 @@ export function Field({ t, label, password, ...props }: { t: Theme; label: strin
           placeholderTextColor={t.muted}
           secureTextEntry={password && !show}
           autoCapitalize={password ? "none" : props.autoCapitalize}
+          accessibilityLabel={label}
           {...props}
           style={[{
             color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10,

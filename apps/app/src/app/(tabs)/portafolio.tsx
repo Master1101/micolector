@@ -80,8 +80,8 @@ function AuthForm({ t }: { t: Theme }) {
         )}
         {mode === "register" && (
           <Text style={[s.muted, { fontSize: 12 }]}>
-            Al crear tu cuenta aceptas los <Link href="/terminos" style={{ color: t.accent }}>Términos de uso</Link> y el{" "}
-            <Link href="/privacidad" style={{ color: t.accent }}>Aviso de privacidad</Link>.
+            Al crear tu cuenta aceptas los <Link href="/terminos" style={{ color: t.accent, textDecorationLine: "underline" }}>Términos de uso</Link> y el{" "}
+            <Link href="/privacidad" style={{ color: t.accent, textDecorationLine: "underline" }}>Aviso de privacidad</Link>.
           </Text>
         )}
         <Pressable onPress={submit} disabled={busy} style={[s.primary, busy && { opacity: 0.6 }]}>
@@ -584,7 +584,7 @@ function PortfolioChip({ t, label, sub, active, onPress }: { t: Theme; label: st
     <Pressable
       onPress={onPress}
       accessibilityRole="tab"
-      accessibilityState={{ selected: active }}
+      aria-selected={active}
       style={{
         paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, borderWidth: 1, maxWidth: 220,
         borderColor: active ? t.accent : t.border, backgroundColor: active ? t.accent : t.card,
@@ -602,7 +602,7 @@ function BarButton({ t, label, onPress, danger, disabled }: { t: Theme; label: s
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      aria-disabled={disabled}
       style={[
         { flexGrow: 1, flexBasis: 90, alignItems: "center", borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, borderWidth: 1 },
         danger ? { backgroundColor: t.down, borderColor: t.down } : { backgroundColor: t.raised, borderColor: t.accent },

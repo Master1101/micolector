@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { Platform, Pressable, Text, View } from "react-native";
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
+import { HeaderBack } from "@/components/header-back";
 import { InstallBanner } from "@/components/install-banner";
 import { TopNav, useIsWide } from "@/components/top-nav";
 import { reportError, trackView, watchErrors } from "@/lib/api";
@@ -91,6 +92,8 @@ function RootStack() {
           // En web las pantallas son transparentes (dejan ver el brillo del fondo): sin animación de cambio,
           // así nunca quedan dos pantallas encimadas al dar clic rápido entre secciones.
           ...(Platform.OS === "web" ? { animation: "none" as const } : {}),
+          // Web en celular: siempre hay cómo salir, aunque la página se abra desde un link (ver header-back.tsx).
+          ...(Platform.OS === "web" ? { headerLeft: (p: { canGoBack?: boolean; tintColor?: unknown }) => <HeaderBack {...p} /> } : {}),
           ...nav,
         }}
       >

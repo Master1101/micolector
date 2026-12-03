@@ -19,7 +19,8 @@ export function CurrencyToggle({ t }: { t: Theme }) {
             key={c}
             disabled={disabled}
             accessibilityRole="radio"
-            accessibilityState={{ checked: active, disabled }}
+            aria-checked={active}
+            aria-disabled={disabled}
             onPress={() => setCurrency(c)}
             style={{ paddingHorizontal: 10, paddingVertical: 4, backgroundColor: active ? t.accent : "transparent" }}
           >

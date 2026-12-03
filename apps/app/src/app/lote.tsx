@@ -99,7 +99,7 @@ export default function BatchScreen() {
               onPress={() => update(i, { on: !l.on })}
               disabled={!l.candidates.length}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: l.on }}
+              aria-checked={l.on}
               style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, borderColor: l.on ? t.accent : t.border, backgroundColor: l.on ? t.accent : "transparent", alignItems: "center", justifyContent: "center" }}
             >
               {l.on && <Text style={{ color: t.accentText, fontSize: 13, fontWeight: "800" }}>✓</Text>}
