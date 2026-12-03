@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "MiColector · Ventas de eBay",
+  "version": "1.0.0",
+  "description": "Lee despacio las últimas ventas de eBay de las cartas que pide MiColector, con tu sesión de eBay, y las sube a la base.",
+  "permissions": [
+    "alarms",
+    "storage",
+    "scripting",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://www.ebay.com/*",
+    "https://micolector.vercel.app/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "MiColector · eBay",
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "128": "icon.png"
+  }
+}
