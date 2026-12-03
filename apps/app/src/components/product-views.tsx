@@ -29,9 +29,10 @@ export function saveViewMode(v: ViewMode) {
 }
 
 /** Columnas y ancho de cada tarjeta de la cuadrícula (el contenido mide hasta 900 px, con 16 px a cada lado y 8 entre tarjetas). */
-export function useGridColumns() {
+/** `reserved`: ancho ocupado por otra columna (p. ej. la barra de filtros a la derecha). */
+export function useGridColumns(reserved = 0) {
   const { width } = useWindowDimensions();
-  const inner = Math.min(width, 900) - 32;
+  const inner = Math.min(width - reserved, 900) - 32;
   const cols = Math.max(2, Math.min(5, Math.floor(inner / 165)));
   return { cols, tileWidth: Math.floor((inner - 8 * (cols - 1)) / cols) };
 }
@@ -154,7 +155,7 @@ const styles = (t: Theme) =>
     muted: { color: t.muted, fontSize: 13 },
     small: { color: t.muted, fontSize: 11 },
     priceCol: { alignItems: "flex-end", minWidth: 84, gap: 2 },
-    price: { color: t.text, fontSize: 16, fontWeight: "700" },
+    price: { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" },
     tile: { backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 8, gap: 3 },
     tileImage: { width: "100%", aspectRatio: 0.72, borderRadius: 6 },
     tileName: { color: t.text, fontSize: 13, fontWeight: "600", minHeight: 34 },

@@ -13,6 +13,7 @@
     "backfill": "tsx src/sync/backfill.ts",
     "stats": "tsx src/sync/stats-run.ts",
     "ebay": "tsx src/sync/ebay-run.ts",
+    "ebay:pc": "node --env-file-if-exists=.env --import tsx src/sync/ebay-pc.ts",
     "resumen": "tsx src/sync/resumen-run.ts"
   },
   "dependencies": {
@@ -27,5 +28,8 @@
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "optionalDependencies": {
+    "playwright-core": "^1.64.0"
   }
 }

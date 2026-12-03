@@ -8,7 +8,7 @@ const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number,
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 const SESSION_DAYS = 90;
 
-export interface User { id: number; email: string; name: string | null }
+export interface User { id: number; email: string; name: string | null; plan: string }
 
 export class AuthError extends Error {
   constructor(public status: number, message: string) {
@@ -61,7 +61,7 @@ export async function register(body: { email?: unknown; password?: unknown; name
   const hash = await hashPassword(password);
   const { rows } = await pool.query<User>(
     `insert into users (email, name, password_hash) values ($1, $2, $3)
-     on conflict do nothing returning id::int, email, name`,
+     on conflict do nothing returning id::int, email, name, plan`,
     [email, name, hash],
   );
   if (!rows[0]) throw new AuthError(409, "Ya existe una cuenta con ese correo. Inicia sesión.");
@@ -72,13 +72,13 @@ export async function login(body: { email?: unknown; password?: unknown }) {
   const email = normalizeEmail(body.email);
   const password = typeof body.password === "string" ? body.password : "";
   const { rows } = await pool.query<User & { password_hash: string }>(
-    `select id::int, email, name, password_hash from users where lower(email) = $1`,
+    `select id::int, email, name, plan, password_hash from users where lower(email) = $1`,
     [email ?? ""],
   );
   const u = rows[0];
   // Mismo mensaje si no existe el correo o la contraseña no coincide.
   if (!u || !(await verifyPassword(password, u.password_hash))) throw new AuthError(401, "Correo o contraseña incorrectos.");
-  return { token: await newSession(u.id), user: { id: u.id, email: u.email, name: u.name } };
+  return { token: await newSession(u.id), user: { id: u.id, email: u.email, name: u.name, plan: u.plan } };
 }
 
 /** Usuario del encabezado Authorization: Bearer <token>, o null si no hay sesión válida. */
@@ -86,7 +86,7 @@ export async function userFromHeader(header: string | undefined): Promise<User |
   const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!token) return null;
   const { rows } = await pool.query<User>(
-    `select u.id::int, u.email, u.name from sessions s join users u on u.id = s.user_id
+    `select u.id::int, u.email, u.name, u.plan from sessions s join users u on u.id = s.user_id
      where s.token_hash = $1 and s.expires_at > now()`,
     [sha256(token)],
   );

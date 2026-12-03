@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { View } from "react-native";
 import { CurrencyToggle } from "@/components/currency-toggle";
-import { AccountMenu, useIsWide } from "@/components/top-nav";
+import { AccountMenu, Logo, useIsWide } from "@/components/top-nav";
 import { ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useTheme } from "@/theme";
 
@@ -15,6 +15,8 @@ export default function TabsLayout() {
         headerShown: !wide,
         tabBarStyle: wide ? { display: "none" } : { backgroundColor: t.card, borderTopColor: t.border },
         headerStyle: { backgroundColor: t.card },
+        headerShadowVisible: false,
+        headerTitleStyle: { fontFamily: t.display },
         headerTintColor: t.text,
         headerRight: () => (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -24,12 +26,12 @@ export default function TabsLayout() {
         ),
         tabBarActiveTintColor: t.accent,
         tabBarInactiveTintColor: t.muted,
-        sceneStyle: { backgroundColor: t.bg },
+        sceneStyle: { backgroundColor: t.screen },
       }}
     >
       <Tabs.Screen
         name="index"
-        options={{ title: "Explorar", tabBarIcon: ({ color }) => <ExploreIcon color={String(color)} /> }}
+        options={{ title: "Explorar", headerTitle: () => <Logo t={t} size={19} />, tabBarIcon: ({ color }) => <ExploreIcon color={String(color)} /> }}
       />
       <Tabs.Screen
         name="buscar"

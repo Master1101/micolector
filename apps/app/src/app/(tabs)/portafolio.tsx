@@ -9,7 +9,7 @@ import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, Vi
 import { api, pct, type Portfolio, type PortfolioHistory, type PortfolioItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
-import { useTheme, type Theme } from "@/theme";
+import { useTheme, type Theme, holoFill } from "@/theme";
 
 export default function PortfolioScreen() {
   const t = useTheme();
@@ -81,7 +81,7 @@ function PortfolioView({ t }: { t: Theme }) {
   const s = useMemo(() => styles(t), [t]);
   const money = useMoney();
   const router = useRouter();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { cols, tileWidth } = useGridColumns();
   const [data, setData] = useState<Portfolio | null>(null);
   const [history, setHistory] = useState<PortfolioHistory | null>(null);
@@ -119,6 +119,7 @@ function PortfolioView({ t }: { t: Theme }) {
   const header = (
     <View style={{ gap: 12, paddingVertical: 16 }}>
       <View style={s.summary}>
+        <View style={[s.shine, holoFill()]} />
         <Text style={s.kicker}>Valor de tu portafolio</Text>
         <Text style={s.big}>{sum ? money(sum.value) : "—"}</Text>
         <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
@@ -141,7 +142,7 @@ function PortfolioView({ t }: { t: Theme }) {
         )}
       </View>
       <View style={s.toolbar}>
-        <Text style={s.muted} numberOfLines={1}>{user?.name || user?.email}</Text>
+        {/* El nombre y "Cerrar sesión" ya están en el menú de cuenta (avatar arriba a la derecha). */}
         <View style={{ flex: 1 }} />
         {!!data?.items.length && (
           <Pressable onPress={() => setEditing((v) => !v)} style={[s.button, editing && s.buttonOn]}>
@@ -155,7 +156,6 @@ function PortfolioView({ t }: { t: Theme }) {
         )}
         <Pressable onPress={() => router.push("/lote")} style={s.button}><Text style={s.buttonText}>＋ En lote</Text></Pressable>
         <ViewToggle t={t} view={view} onChange={(v) => { setView(v); saveViewMode(v); }} />
-        <Pressable onPress={logout} style={s.button}><Text style={s.buttonText}>Salir</Text></Pressable>
       </View>
       {error && <Text style={{ color: t.down }}>{error}</Text>}
       <AlertsList t={t} refreshKey={loads} />
@@ -240,29 +240,30 @@ function downloadCsv(items: PortfolioItem[]) {
 
 const styles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg },
+    screen: { flex: 1, backgroundColor: t.screen },
     list: { paddingHorizontal: 16, paddingBottom: 32, gap: 8, maxWidth: 900, width: "100%", alignSelf: "center" },
     authCard: {
       margin: 16, padding: 20, gap: 12, maxWidth: 420, width: "100%", alignSelf: "center",
       backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border,
     },
-    title: { color: t.text, fontSize: 22, fontWeight: "800" },
+    title: { color: t.text, fontFamily: t.display, fontSize: 22, fontWeight: "700" },
     muted: { color: t.muted, fontSize: 13, textAlign: "left" },
     input: {
       color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10,
       paddingHorizontal: 12, paddingVertical: 11, fontSize: 16,
     },
-    primary: { backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
+    primary: { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
     primaryText: { color: t.accentText, fontWeight: "700", fontSize: 15 },
     link: { color: t.accent, fontSize: 14, textAlign: "center" },
-    summary: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16, gap: 4 },
-    kicker: { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
-    big: { color: t.text, fontSize: 32, fontWeight: "800" },
-    toolbar: { flexDirection: "row", alignItems: "center", gap: 8 },
+    summary: { backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: "#3A3160", padding: 16, paddingTop: 18, gap: 4, overflow: "hidden" },
+    shine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
+    kicker: { color: t.accent, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
+    big: { color: t.text, fontFamily: t.display, fontSize: 32, fontWeight: "700" },
+    toolbar: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     button: { borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: t.card },
     buttonOn: { backgroundColor: t.accent, borderColor: t.accent },
     buttonText: { color: t.text, fontSize: 13, fontWeight: "600" },
     stepper: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
     step: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: t.border, alignItems: "center", justifyContent: "center" },
-    stepText: { color: t.text, fontSize: 16, fontWeight: "700" },
+    stepText: { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" },
   });

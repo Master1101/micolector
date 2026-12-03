@@ -1,7 +1,7 @@
 // Lector de la página de vendidas de eBay con HTML de muestra (mismo acomodo que la página real, diseño s-card y s-item).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { average, ebayQuery, isChallenge, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
+import { average, cleanName, ebayQuery, hasNumber, isChallenge, keepSale, langFor, parseMxn, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
 
 const card = (title: string, price: string, sold: string) => `
 <li class="s-card s-card--horizontal s-card--pagination-below" id="item1"><div><div class="s-card__caption"><span class="su-styled-text positive default">${sold}</span></div>
@@ -23,7 +23,8 @@ test("lee ventas en orden, ignora el anuncio falso y los rangos", () => {
   assert.equal(s[0].title, "Charizard 4/102 Base Set Holo");
   assert.equal(s[0].date, "Dec 2, 2026");
   assert.equal(s[3].title, "Charizard 4/102 old layout");
-  assert.equal(average(s), 683.33);
+  assert.equal(average(s), 410);
+  assert.equal(average(s.slice(0, 2)), 830.25);
   assert.equal(average([]), null);
 });
 
@@ -37,7 +38,75 @@ test("precios: solo dólares, sin rangos ni otras monedas", () => {
 test("detecta verificación y arma la búsqueda", () => {
   assert.equal(isChallenge("<title>Pardon Our Interruption...</title>"), true);
   assert.equal(isChallenge(page), false);
-  assert.equal(ebayQuery("Charizard (Holo)", "4/102", "Base Set"), "Charizard 4/102");
-  assert.equal(ebayQuery("Booster Box", null, "Team Up"), "Booster Box Team Up");
+  const minus = "-psa -bgs -cgc -sgc -pcg -graded -lot -proxy -custom";
+  assert.equal(ebayQuery("Charizard (Holo)", "4/102", "Base Set"), `Charizard 4/102 ${minus} -japanese -japan`);
+  assert.equal(ebayQuery("Booster Box", null, "Team Up"), `Booster Box Team Up ${minus} -japanese -japan`);
+  // Pokémon (Japón) trae el número en el nombre: no se repite.
+  assert.equal(ebayQuery("Alolan Exeggutor - 002/103", "002/103", "M6a", "jp"), `Alolan Exeggutor 002/103 japanese ${minus}`);
+  assert.equal(ebayQuery("Monkey.D.Luffy (Alternate Art)", "OP01-024", "Romance Dawn", "jp"), `Monkey.D.Luffy OP01-024 japanese ${minus}`);
   assert.match(soldUrl("a b"), /LH_Sold=1&LH_Complete=1/);
+});
+
+test("solo cuenta ventas de la carta suelta y del idioma correcto", () => {
+  assert.equal(keepSale("Monkey D Luffy OP01-024 Japanese Romance Dawn", "jp"), true);
+  assert.equal(keepSale("Luffy OP01-024 JPN NM", "jp"), true);
+  assert.equal(keepSale("Luffy OP01-024 English NM", "jp"), false);
+  assert.equal(keepSale("Luffy OP01-024 Japanese PSA 10", "jp"), false);
+  assert.equal(keepSale("Japanese One Piece lot 50 cards", "jp"), false);
+  assert.equal(keepSale("Charizard 4/102 Base Set Holo", "en"), true);
+  assert.equal(keepSale("Charizard 4/102 Japanese Base", "en"), false);
+  assert.equal(keepSale("Lotad 70/160 Japanese", "jp"), true);
+});
+
+test("idioma por juego", () => {
+  assert.equal(langFor(85, "en"), "jp");
+  assert.equal(langFor(68, "jp"), "jp");
+  assert.equal(langFor(68, "en"), "en");
+  assert.equal(langFor(71, "jp"), null);
+});
+
+test("no mezcla la versión normal con la alterna, y el inicio de sesión cuenta como bloqueo", () => {
+  assert.equal(sameVariant("Monkey.D.Luffy (Alternate Art)", "Monkey D. Luffy Alt Art OP05-119 SEC Japanese"), true);
+  assert.equal(sameVariant("Monkey.D.Luffy (Alternate Art)", "Monkey D Luffy OP05-119 Parallel SEC Gear 5"), true);
+  assert.equal(sameVariant("Monkey.D.Luffy (Alternate Art)", "Monkey D Luffy OP05-119 SEC Awakening of New Era"), false);
+  assert.equal(sameVariant("Monkey.D.Luffy", "Monkey D Luffy OP05-119 SEC Awakening of New Era"), true);
+  assert.equal(sameVariant("Monkey.D.Luffy", "Monkey D. Luffy SEC Special Alt Art Wanted Poster OP05-119"), false);
+  assert.equal(keepSale("Luffy OP05-119 Gear 5 Alt Art SEC Holo PCG 10 japonés", "jp"), false);
+  assert.equal(keepSale("Luffy OP05-119 Gear 5 Alt Art SEC japonés", "jp", "Monkey.D.Luffy (Alternate Art)"), true);
+  assert.equal(isChallenge("<html></html>", "https://signin.ebay.com/ws/eBayISAPI.dll?SignIn"), true);
+});
+
+test("pesos de una cuenta en México, \"Vendido\" y reimpresiones", () => {
+  const mx = `<ul class="srp-results">${card("Monkey D Luffy OP05-119 SEC Japanese", "MXN $2 059.34", "Vendido  30 nov 2026")}</ul>`;
+  assert.deepEqual(parseSold(mx), []);
+  assert.deepEqual(parseSold(mx, 20), [{ price: 102.97, date: "30 nov 2026", title: "Monkey D Luffy OP05-119 SEC Japanese" }]);
+  assert.equal(parseMxn("MXN $113.85"), 113.85);
+  const t = "Monkey D Luffy OP05-119 SEC PRB01 The Best Japanese";
+  assert.equal(keepSale(t, "jp", "Monkey.D.Luffy", "Awakening of the New Era"), false);
+  assert.equal(keepSale(t, "jp", "Monkey.D.Luffy", "Premium Booster -The Best-"), true);
+  assert.equal(keepSale("Luffy Gear 5 Gold SP OP05-119 Japanese", "jp", "Monkey.D.Luffy", "Awakening of the New Era"), false);
+  assert.equal(keepSale("Luffy Wanted Poster Alternate Art SP OP05-119 Japanese", "jp", "Monkey.D.Luffy (SP)", "x"), false);
+  assert.equal(keepSale("Luffy OP05-119 TAG 9 Japanese", "jp"), false);
+  assert.equal(keepSale("NM 10 Card Luffy OP05-119 Japanese", "jp"), false);
+});
+
+test("limpia nombres raros de TCGplayer para buscar", () => {
+  assert.equal(cleanName("Goku Black - FB01-037 (Alternate Art (Parallel 01))", "FB01-037"), "Goku Black");
+  assert.equal(cleanName("Alolan Exeggutor - 002/103", "002/103"), "Alolan Exeggutor");
+  assert.equal(cleanName("Monkey.D.Luffy (Alternate Art)", "OP05-119"), "Monkey.D.Luffy");
+  assert.equal(cleanName("Spider-Man", "1"), "Spider-Man");
+  assert.equal(cleanName("Booster Box", null), "Booster Box");
+});
+
+test("la venta debe traer el número de la carta y no ser reimpresión ni varias copias", () => {
+  assert.equal(hasNumber("FB01-037 Goku Black (R) Awakened Pulse", "FB01-037"), true);
+  assert.equal(hasNumber("GOKU BLACK FB01 037 R", "FB01-037"), true);
+  assert.equal(hasNumber("2024 Fusion World-Awakened Pulse-[FB01]-Blue", "FB01-037"), false);
+  assert.equal(hasNumber("Alolan Exeggutor 2/103 Japanese", "002/103"), true);
+  assert.equal(hasNumber("Charizard 4/102 Holo", "4/102"), true);
+  assert.equal(hasNumber("Charizard 14/102 Holo", "4/102"), false);
+  const base = (t: string) => keepSale(t, "en", "Charizard", "Base Set", "4/102");
+  assert.equal(base("Pokémon TCG Charizard Base Set 4/102 Holo Unlimited"), true);
+  assert.equal(base("Charizard Classic Collection 4/102 30th Celebration Holo"), false);
+  assert.equal(keepSale("FB01-037 Goku Black Awakened Pulse X3", "en", "Goku Black", "Awakened Pulse", "FB01-037"), false);
 });

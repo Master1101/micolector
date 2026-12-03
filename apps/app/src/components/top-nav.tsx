@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "expo-router";
 import { CurrencyToggle } from "@/components/currency-toggle";
 import { CameraIcon, ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
-import { useTheme, type Theme } from "@/theme";
+import { useTheme, type Theme, holoFill, holoText } from "@/theme";
 
 // react-native-web agrega "hovered" al estado de Pressable (no viene en los tipos de React Native).
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
@@ -29,6 +29,11 @@ export function TopNav() {
   const router = useRouter();
   const path = usePathname();
   const [q, setQ] = useState("");
+  const { width } = useWindowDimensions();
+  // La búsqueda rápida solo aparece cuando cabe bien y la página no trae ya su propia barra de búsqueda.
+  // Pantallas medianas (laptop chica, media ventana): menú más compacto para que todo quepa.
+  const tight = width < 1000;
+  const showSearch = width >= 1100 && path !== "/" && !path.startsWith("/buscar");
 
   const search = () => {
     const term = q.trim();
@@ -37,12 +42,10 @@ export function TopNav() {
   };
 
   return (
-    <View style={{ backgroundColor: t.card, borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 20, height: 60, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
+    <View style={[{ backgroundColor: "rgba(20, 17, 31, 0.78)", borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: tight ? 10 : 18, paddingHorizontal: tight ? 14 : 20, height: 60, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
         <Pressable onPress={() => router.push("/")} accessibilityRole="link" accessibilityLabel="MiColector, inicio">
-          <Text style={{ color: t.text, fontSize: 20, fontWeight: "900", letterSpacing: -0.5 }}>
-            Mi<Text style={{ color: t.accent }}>Colector</Text>
-          </Text>
+          <Logo t={t} />
         </Pressable>
         <View style={{ flexDirection: "row", gap: 4 }}>
           {LINKS.map((l) => {
@@ -55,38 +58,38 @@ export function TopNav() {
                 onPress={() => router.push(l.href)}
                 style={(st) => ({ 
                   flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8,
-                  backgroundColor: active || isHovered(st) ? t.bg : "transparent",
+                  backgroundColor: active ? t.accentSoft : isHovered(st) ? t.raised : "transparent",
                 })}
               >
-                <Icon color={active ? t.accent : t.muted} size={18} />
+                {!tight && <Icon color={active ? t.accent : t.muted} size={18} />}
                 <Text style={{ color: active ? t.text : t.muted, fontWeight: active ? "700" : "500", fontSize: 14 }}>{l.label}</Text>
               </Pressable>
             );
           })}
         </View>
-        <View style={{ flex: 1, maxWidth: 420, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: t.bg, borderRadius: 10, borderWidth: 1, borderColor: t.border, paddingHorizontal: 10 }}>
+        {showSearch && <View style={{ flexGrow: 4, flexShrink: 1, flexBasis: 160, minWidth: 0, maxWidth: 380, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: t.bg, borderRadius: 999, borderWidth: 1, borderColor: t.border, paddingHorizontal: 14 }}>
           <SearchIcon color={t.muted} size={16} />
           <TextInput
             value={q}
             onChangeText={setQ}
             onSubmitEditing={search}
-            placeholder="Busca cartas, sets o sellado y presiona Enter"
+            placeholder="Buscar cartas o sets…"
             placeholderTextColor={t.muted}
             returnKeyType="search"
-            style={{ flex: 1, color: t.text, paddingVertical: 8, fontSize: 14 }}
+            style={{ flex: 1, minWidth: 0, color: t.text, paddingVertical: 9, fontSize: 14 }}
             accessibilityLabel="Búsqueda rápida"
           />
-        </View>
-        <View style={{ flex: 1 }} />
+        </View>}
+        <View style={{ flexGrow: 1 }} />
         <CurrencyToggle t={t} />
-        <AccountMenu t={t} />
+        <AccountMenu t={t} hideLogin={tight} />
       </View>
     </View>
   );
 }
 
 /** Botón de cuenta: entrar / crear cuenta, o el nombre con un menú (portafolio, salir). */
-export function AccountMenu({ t, compact }: { t: Theme; compact?: boolean }) {
+export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boolean; hideLogin?: boolean }) {
   const { user, logout } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -94,14 +97,14 @@ export function AccountMenu({ t, compact }: { t: Theme; compact?: boolean }) {
   if (!user) {
     return (
       <View style={{ flexDirection: "row", gap: 8, marginRight: compact ? 12 : 0 }}>
-        {!compact && (
+        {!compact && !hideLogin && (
           <Pressable onPress={() => router.push("/portafolio?modo=entrar")} style={{ paddingHorizontal: 10, paddingVertical: 7 }}>
             <Text style={{ color: t.text, fontWeight: "600", fontSize: 14 }}>Entrar</Text>
           </Pressable>
         )}
         <Pressable
           onPress={() => router.push("/portafolio?modo=registro")}
-          style={{ backgroundColor: t.accent, borderRadius: 8, paddingHorizontal: compact ? 10 : 14, paddingVertical: 7 }}
+          style={{ ...holoFill(), borderRadius: 999, paddingHorizontal: compact ? 12 : 16, paddingVertical: 7 }}
         >
           <Text style={{ color: t.accentText, fontWeight: "700", fontSize: compact ? 12 : 14 }}>{compact ? "Entrar" : "Crear cuenta"}</Text>
         </Pressable>
@@ -121,7 +124,7 @@ export function AccountMenu({ t, compact }: { t: Theme; compact?: boolean }) {
   return (
     <View style={{ marginRight: compact ? 12 : 0 }}>
       <Pressable onPress={() => setOpen((v) => !v)} accessibilityLabel="Menú de cuenta" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.accent, alignItems: "center", justifyContent: "center" }}>
+        <View style={{ width: 32, height: 32, borderRadius: 16, ...holoFill(), alignItems: "center", justifyContent: "center" }}>
           <Text style={{ color: t.accentText, fontWeight: "800" }}>{initial}</Text>
         </View>
         {!compact && <Text style={{ color: t.text, fontWeight: "600", maxWidth: 140 }} numberOfLines={1}>{user.name || user.email} ▾</Text>}
@@ -139,6 +142,21 @@ export function AccountMenu({ t, compact }: { t: Theme; compact?: boolean }) {
           {item("Cerrar sesión", () => { logout(); })}
         </View>
       )}
+    </View>
+  );
+}
+
+// Barra translúcida con desenfoque en la web (efecto vidrio).
+const glass = (Platform.OS === "web" ? { backdropFilter: "blur(14px)" } : {}) as object;
+
+/** Logo: una mini carta foil inclinada (igual que el ícono de la app) y "MiColector" con brillo holográfico en "Colector". */
+export function Logo({ t, size = 20 }: { t: Theme; size?: number }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
+      <View style={{ width: size * 0.62, height: size * 0.86, borderRadius: size * 0.14, transform: [{ rotate: "-10deg" }], ...holoFill() }} />
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: size, letterSpacing: -0.6 }}>
+        Mi<Text style={holoText()}>Colector</Text>
+      </Text>
     </View>
   );
 }

@@ -60,3 +60,11 @@ export function CameraIcon({ color, size = 22 }: { color: string; size?: number 
     </Svg>
   );
 }
+
+export function LockIcon({ color, size = 12 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" stroke={color} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />
+    </Svg>
+  );
+}

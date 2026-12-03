@@ -4,8 +4,12 @@ import { AuthError, login, logout, register, userFromHeader, type User } from ".
 import { recordView } from "./analytics.js";
 import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, listAlerts, markAlertsSeen } from "./alerts.js";
-import { getEbay } from "./ebay.js";
-import { getExplore } from "./explore.js";
+import { pool } from "./db.js";
+import { ebayQuery, getEbay, type Lang, saleFromParts } from "./ebay.js";
+import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.js";
+import { timingSafeEqual } from "node:crypto";
+import { getExplore, getIndexHistory } from "./explore.js";
+import { canUsePeriod, periodOf } from "./plans.js";
 import { addItems, getPortfolio, getPortfolioHistory, getSetProgress, removeItem, setQuantity } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
@@ -16,6 +20,16 @@ type SearchQuery = {
 
 const num = (v?: string) => (v !== undefined && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined);
 const text = (v?: string) => (v && v.trim() ? v.trim().slice(0, 100) : undefined);
+
+/** La carta de la fila de eBay con su nombre, set y búsqueda (para guardar lo que llega del navegador). */
+async function pickOne(productId: number, lang: Lang) {
+  const { rows } = await pool.query(
+    `select p.name, p.number, s.name as set_name from ebay_sales e join products p on p.id = e.product_id join sets s on s.id = p.set_id
+     where e.product_id = $1 and e.lang = $2`,
+    [productId, lang],
+  );
+  return rows.map((r) => ({ product_id: productId, lang, name: r.name as string, number: r.number as string | null, set_name: r.set_name as string, query: ebayQuery(r.name, r.number, r.set_name, lang) }));
+}
 
 // Todas las consultas de usuarios leen solo nuestra BD; nunca se llama a fuentes externas aquí.
 export async function buildApp() {
@@ -168,13 +182,57 @@ export async function buildApp() {
   });
 
   // Últimas ventas en eBay (de nuestra BD). Si aún no las tenemos, la carta queda pedida para el trabajo programado.
-  app.get<{ Params: { id: string } }>("/cards/:id/ebay", async (req, reply) => {
+  // ?lang=jp = ventas de la versión japonesa (se busca con "japanese"). Pokémon (Japón) siempre es jp.
+  app.get<{ Params: { id: string }; Querystring: { lang?: string } }>("/cards/:id/ebay", async (req, reply) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: "id inválido" });
-    const data = await getEbay(id);
+    const data = await getEbay(id, req.query.lang === "jp" ? "jp" : "en");
     if (!data) return reply.code(404).send({ error: "No encontrada" });
+    if (data === "no_jp") return reply.code(404).send({ error: "Este juego no tiene versión japonesa" });
     reply.header("cache-control", "public, max-age=300");
     return data;
+  });
+
+  // Ventas de eBay leídas desde el navegador de Claude con la sesión de eBay del proyecto (eBay pide sesión para ver
+  // vendidas). La fila es pública (solo dice qué cartas buscar); los resultados piden EBAY_INGEST_TOKEN.
+  app.get<{ Querystring: { limit?: string } }>("/ebay/queue", async (req, reply) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 200);
+    const items = await pickQueue(limit);
+    reply.header("cache-control", "no-store");
+    return { items: items.map(({ product_id, lang, url }) => ({ product_id, lang, url })) };
+  });
+
+  // Cuerpo (JSON, también como text/plain para poder mandarlo sin CORS desde ebay.com):
+  // { token, results: [{ product_id, lang, blocked?: true, cards?: [[título, precio, leyenda], ...] }] }
+  app.post("/ebay/results", async (req, reply) => {
+    const expected = process.env.EBAY_INGEST_TOKEN ?? "";
+    let body: { token?: string; results?: { product_id: number; lang: Lang; blocked?: boolean; cards?: string[][] }[] };
+    try {
+      body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body as typeof body);
+    } catch {
+      return reply.code(400).send({ error: "JSON inválido" });
+    }
+    const given = Buffer.from(String(body?.token ?? ""));
+    if (!expected || given.length !== expected.length || !timingSafeEqual(given, Buffer.from(expected)))
+      return reply.code(401).send({ error: "token inválido" });
+    const results = Array.isArray(body.results) ? body.results.slice(0, 200) : [];
+    const mxnPerUsd = await mxnRate();
+    const saved: Record<string, number> = {};
+    for (const r of results) {
+      if (!Number.isInteger(r.product_id) || (r.lang !== "en" && r.lang !== "jp")) continue;
+      const [item] = (await pickOne(r.product_id, r.lang)) ?? [];
+      if (!item) continue;
+      let status: string;
+      if (r.blocked) status = await saveResult(item, { blocked: true });
+      else {
+        const sales = (Array.isArray(r.cards) ? r.cards : []).slice(0, 80)
+          .map((c) => saleFromParts(String(c?.[0] ?? ""), String(c?.[1] ?? ""), String(c?.[2] ?? ""), mxnPerUsd))
+          .filter((x) => x !== null);
+        status = await saveResult(item, { sales: filterSales(item, sales) });
+      }
+      saved[status] = (saved[status] ?? 0) + 1;
+    }
+    return { saved };
   });
 
   app.get<{ Params: { id: string } }>("/cards/:id", async (req, reply) => {
@@ -189,6 +247,20 @@ export async function buildApp() {
   app.get<{ Querystring: { game?: string } }>("/explore", async (req, reply) => {
     reply.header("cache-control", "public, s-maxage=3600, stale-while-revalidate=86400");
     return getExplore(num(req.query.game));
+  });
+
+  // Gráfica del índice por periodo. 6 y 12 meses son del plan Coleccionista: se revisa el plan aquí, no en la app.
+  app.get<{ Querystring: { game?: string; period?: string } }>("/explore/history", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    const period = periodOf(req.query.period);
+    if (!period) return reply.code(400).send({ error: "Periodo inválido." });
+    if (period.pro) {
+      const user = await userFromHeader(req.headers.authorization);
+      if (!canUsePeriod(period, user?.plan)) {
+        return reply.code(403).send({ error: `La gráfica de ${period.label} es del plan Coleccionista.`, locked: true });
+      }
+    }
+    return getIndexHistory(num(req.query.game) ?? 0, period.weeks);
   });
 
   app.get("/fx", async (_req, reply) => {

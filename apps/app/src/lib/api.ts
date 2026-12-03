@@ -114,7 +114,7 @@ export const api = {
     return get<{ results: SearchResult[] }>(`/search?${params}`, signal).then((r) => r.results);
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
-  ebay: (id: number) => get<EbaySales>(`/cards/${id}/ebay`),
+  ebay: (id: number, lang: "en" | "jp" = "en") => get<EbaySales>(`/cards/${id}/ebay${lang === "jp" ? "?lang=jp" : ""}`),
   alerts: () => get<Alerts>("/alerts"),
   createAlert: (a: { product_id: number; sub_type?: string; direction: "below" | "above"; target: number }) =>
     request<{ id: number }>("POST", "/alerts", a),
@@ -135,10 +135,13 @@ export const api = {
   setQuantity: (id: number, quantity: number) => request<{ ok: true }>("PATCH", `/portfolio/items/${id}`, { quantity }),
   removeFromPortfolio: (id: number) => request<{ ok: true }>("DELETE", `/portfolio/items/${id}`),
   explore: (game?: number) => get<Explore>(`/explore${game ? `?game=${game}` : ""}`),
+  /** Índice por periodo. 6 y 12 meses piden sesión con plan Coleccionista (403 si no). */
+  exploreHistory: (period: string, game?: number) =>
+    get<ExploreHistory>(`/explore/history?period=${period}${game ? `&game=${game}` : ""}`),
   fx: () => get<{ rates: Record<string, number> }>("/fx").then((r) => r.rates),
 };
 
-export interface User { id: number; email: string; name: string | null }
+export interface User { id: number; email: string; name: string | null; plan?: string }
 
 export interface PortfolioItem {
   id: number; product_id: number; sub_type: string; quantity: number; added_at: string;
@@ -173,8 +176,22 @@ export interface ExploreSet {
   change_pct: number | null; cards: number; top_image: string | null; top_name: string | null;
 }
 
+export interface ExplorePeriod { key: string; label: string; weeks: number; pro: boolean }
+
+export interface ExploreHistory {
+  game: number; weeks: number; history_weeks: number;
+  index: { series: { week: string; value: number }[]; change: number | null };
+  markets: { id: number; series: number[]; change: number | null }[];
+}
+
 export interface Explore {
   game: number;
+  /** Periodos de la gráfica; los `pro` son del plan Coleccionista. */
+  periods?: ExplorePeriod[];
+  /** true = lo de paga está abierto para todos (interruptor PRO_ABIERTO). */
+  pro_open?: boolean;
+  /** Semanas de historial guardadas en total. */
+  history_weeks?: number;
   index: { series: { week: string; value: number }[]; change_1w: number | null; change_4w: number | null; change_8w: number | null };
   markets: { id: number; name: string; series: number[]; change_1w: number | null; change_8w: number | null }[];
   gainers: ExploreCard[]; losers: ExploreCard[]; momentum: ExploreCard[]; dips: ExploreCard[];
@@ -206,11 +223,16 @@ export interface PortfolioHistory {
 
 /** Últimas ventas en eBay (precios en USD). pending = aún no se consultan; none = sin ventas; blocked/error = no se pudo. */
 export interface EbaySales {
+  lang: "en" | "jp";
   status: "pending" | "ok" | "none" | "blocked" | "error";
   avg: number | null;
   sales: { price: number; date: string | null; title: string }[];
   fetched_at: string | null;
 }
+
+/** Juegos con versión japonesa propia (igual que en la API). 85 = Pokémon (Japón), que solo es japonés. */
+export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86]);
+export const JP_ONLY_GAME = 85;
 
 /** Alerta de precio (precios en USD). triggered_at queda la primera vez que el precio cruza el objetivo. */
 export interface PriceAlert {

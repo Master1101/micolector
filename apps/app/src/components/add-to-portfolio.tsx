@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import { Chip } from "@/components/chip";
 import { api, type Price } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import type { Theme } from "@/theme";
+import { type Theme, holoFill } from "@/theme";
 
 export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
   t: Theme; productId: number; prices: Price[]; defaultSubType?: string;
@@ -20,7 +20,7 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
   useEffect(() => { setSub(defaultSubType ?? variants[0]); setMsg(null); setQty(1); }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 } as const;
-  const button = { backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center" } as const;
+  const button = { ...holoFill(), borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, alignItems: "center" } as const;
 
   if (!user) {
     return (

@@ -88,6 +88,29 @@ test("ordenar por cambio de precio", async () => {
   assert.equal(down[0].change_pct, -50);
 });
 
+test("subidas ignoran saltos de una sola venta (market arriba del precio alto)", async () => {
+  // Como un Cubone 1st Edition: pasó de 7 a 39, pero los listados van de 26 a 35.
+  await pool.query(
+    `insert into products (id, game_id, set_id, name, clean_name, number, rarity, is_card)
+     values (990004, $1, $2, 'Hueso Solitario', 'Hueso Solitario', '003/010', 'Common', true)`,
+    [GAME, SET],
+  );
+  await pool.query(
+    `insert into prices_current (product_id, sub_type, low, mid, high, market, market_prev)
+     values (990004, '1st Edition', 26, 29, 35, 39, 7)`,
+  );
+  await refreshMainPrices();
+  try {
+    const up = (await app.inject(`/search?game=${GAME}&sort=change_desc&min=0`)).json().results;
+    assert.ok(!up.some((r: { id: number }) => r.id === 990004));
+    // Sigue apareciendo al buscarla por nombre.
+    const byName = (await app.inject(`/search?q=hueso&game=${GAME}`)).json().results;
+    assert.equal(byName[0].id, 990004);
+  } finally {
+    await pool.query("delete from products where id = 990004");
+  }
+});
+
 test("filtros de rareza, variante y precio", async () => {
   const get = async (qs: string) => (await app.inject(`/search?game=${GAME}&${qs}`)).json().results.map((r: { id: number }) => r.id);
   assert.deepEqual(await get("rarity=Common"), [990003]);
@@ -139,4 +162,13 @@ test("dentro de un set: ordenar por número y opciones de filtro del set", async
   assert.deepEqual(byNumber.map((x: { id: number }) => x.id), [990003]);
   const f = (await app.inject(`/filters?game=${GAME}&set=${SET}`)).json();
   assert.deepEqual(f.rarities.map((x: { value: string }) => x.value).sort(), ["Common", "Rare"]);
+});
+
+test("eBay: pide la carta por idioma y rechaza japonés en juegos sin versión japonesa", async () => {
+  const en = await app.inject("/cards/990001/ebay");
+  assert.equal(en.statusCode, 200);
+  assert.equal(en.json().lang, "en");
+  assert.equal(en.json().status, "pending");
+  assert.equal((await app.inject("/cards/990001/ebay?lang=jp")).statusCode, 404);
+  assert.equal((await app.inject("/cards/999999999/ebay")).statusCode, 404);
 });

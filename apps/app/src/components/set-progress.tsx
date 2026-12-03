@@ -5,7 +5,7 @@ import { Link } from "expo-router";
 import { api, type SetProgress } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
-import type { Theme } from "@/theme";
+import { type Theme, holoFill } from "@/theme";
 
 type Row = SetProgress["sets"][number];
 
@@ -17,7 +17,7 @@ function Bar({ t, owned, total }: { t: Theme; owned: number; total: number }) {
       accessibilityValue={{ min: 0, max: total, now: owned }}
       style={{ height: 8, borderRadius: 4, backgroundColor: t.border, overflow: "hidden" }}
     >
-      <View style={{ width: `${ratio * 100}%`, height: "100%", backgroundColor: t.accent }} />
+      <View style={{ width: `${ratio * 100}%`, height: "100%", ...holoFill() }} />
     </View>
   );
 }
