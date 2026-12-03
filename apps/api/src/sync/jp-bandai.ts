@@ -71,11 +71,12 @@ async function englishSetByNumber(game: number) {
   return out;
 }
 
-/** El valor que más se repite (null si no hay). */
-function mostCommon(values: (string | undefined)[]) {
+/** El valor que más se repite, si aparece más de `min` veces (null si no). */
+function mostCommon(values: (string | undefined)[], min = 0) {
   const n = new Map<string, number>();
   for (const v of values) if (v) n.set(v, (n.get(v) ?? 0) + 1);
-  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const [top, count] = [...n].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+  return count > min ? top : null;
 }
 
 /** Series del buscador: <option value="503042"> o <li data-val="584012"> con 6 dígitos. */
@@ -134,7 +135,7 @@ export async function syncBandaiJapan(src: BandaiSource, opts: { load?: Loader; 
   await sleep(delay);
   const enByNumber = await englishNames(src.enGame);
   const enSets = src.setsByCards ? new Map<string, string>() : await englishSets(src.enGame);
-  const enSetByNumber = src.setsByCards ? await englishSetByNumber(src.enGame) : new Map<string, string>();
+  const enSetByNumber = await englishSetByNumber(src.enGame);
   const seen = new Set<string>();
   const stats = { game: src.key, series: 0, cards: 0, new: 0, blocked: false };
   for (const s of series) {
@@ -146,8 +147,11 @@ export async function syncBandaiJapan(src: BandaiSource, opts: { load?: Loader; 
       if (!cards.length) continue;
       const { name: raw, code } = setName(s.name);
       // "ブースターパック IGNITION OF X" -> "IGNITION OF X": sin el tipo de producto en japonés si el nombre es en inglés.
-      const byCards = src.setsByCards ? mostCommon(cards.map((c) => enSetByNumber.get(numberKey(c.number)))) : null;
-      const name = (code && enSets.get(setKey(code))) || byCards || raw.replace(/^[^\x00-\x7F]+[\s\u3000]+(?=[A-Za-z0-9])/, "").trim() || raw;
+      // Si el código no coincide (o el juego no los tiene comparables): el set en inglés de la mayoría de sus cartas.
+      // Solo para sets con código: las promos juntan cartas de muchos sets.
+      const byCards = code ? mostCommon(cards.map((c) => enSetByNumber.get(numberKey(c.number))), cards.length / 2) : null;
+      const name = (code && enSets.get(setKey(code))) || byCards || raw.replace(/^[^\x00-\x7F]+[\s\u3000]+(?=[A-Za-z0-9])/, "")
+        .replace(/^(ブースターパック|エクストラブースター|スタートデッキ|スターターデッキ|テーマブースター|アドバンスドデッキ|プレミアムブースター)[\s\u3000]+/, "").trim() || raw;
       const setId = SET_OFFSET + s.id;
       await pool.query(
         `insert into sets (id, game_id, name, abbreviation) values ($1, $2, $3, $4)
