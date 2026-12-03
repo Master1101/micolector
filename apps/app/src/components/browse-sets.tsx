@@ -6,7 +6,7 @@ import { Link } from "expo-router";
 import { Image } from "expo-image";
 import { ChangeBadge } from "@/components/chip";
 import { SetBanner } from "@/components/set-banner";
-import { api, type Game, type GameSet } from "@/lib/api";
+import { api, imageSrc, type Game, type GameSet } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { type Theme } from "@/theme";
 
@@ -17,6 +17,35 @@ const hovered = (st: object) => !!(st as { hovered?: boolean }).hovered;
 function grid(inner: number, min: number, max: number) {
   const cols = Math.max(2, Math.min(max, Math.floor(inner / min)));
   return { cols, width: Math.floor((inner - 10 * (cols - 1)) / cols) };
+}
+
+/**
+ * Abanico de 3 cartas del juego. La API manda hasta 8 candidatas: si una no carga (TCGplayer aún sin foto)
+ * o sale cuadrada (caja o sellado), se cambia por la siguiente.
+ */
+function GameFan({ t, urls }: { t: Theme; urls: string[] }) {
+  const s = styles(t);
+  const [bad, setBad] = useState<Set<string>>(() => new Set());
+  const drop = (url: string) => setBad((b) => (b.has(url) ? b : new Set(b).add(url)));
+  const shown = urls.filter((u) => !bad.has(u)).slice(0, 3);
+  const mid = (shown.length - 1) / 2;
+  return (
+    <View style={s.fan}>
+      {shown.map((url, i) => (
+        <Image
+          key={url}
+          source={imageSrc(url)}
+          contentFit="cover"
+          onError={() => drop(url)}
+          onLoad={(e) => { const { width, height } = e.source; if (width && height && width / height > 0.85) drop(url); }}
+          style={[
+            s.fanCard,
+            { zIndex: i === Math.round(mid) ? 3 : 1, transform: [{ translateX: (i - mid) * 34 }, { rotate: `${(i - mid) * 9}deg` }] },
+          ]}
+        />
+      ))}
+    </View>
+  );
 }
 
 export function GamesGrid({ t, games, inner, onPick }: { t: Theme; games: Game[]; inner: number; onPick: (id: number) => void }) {
@@ -33,22 +62,7 @@ export function GamesGrid({ t, games, inner, onPick }: { t: Theme; games: Game[]
           accessibilityRole="button"
           accessibilityLabel={`${g.name}, ${g.sets ?? 0} sets`}
         >
-          <View style={s.fan}>
-            {(g.images ?? []).slice(0, 3).map((url, i, all) => {
-              const mid = (all.length - 1) / 2;
-              return (
-                <Image
-                  key={url}
-                  source={url}
-                  contentFit="cover"
-                  style={[
-                    s.fanCard,
-                    { zIndex: i === Math.round(mid) ? 3 : 1, transform: [{ translateX: (i - mid) * 34 }, { rotate: `${(i - mid) * 9}deg` }] },
-                  ]}
-                />
-              );
-            })}
-          </View>
+          <GameFan t={t} urls={g.images ?? []} />
           <Text style={s.gameName} numberOfLines={2}>{g.name}</Text>
           <Text style={s.muted}>{g.sets ?? 0} sets · {g.products.toLocaleString("es-MX")} productos</Text>
         </Pressable>

@@ -7,6 +7,12 @@ const API_URL = (
   process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "web" ? "http://localhost:3001" : "https://micolector.vercel.app/api")
 ).replace(/\/$/, "");
 
+/** Fotos de sitios que no se dejan mostrar desde otro dominio: pasan por nuestra API (/img). */
+const PROXIED = /^https:\/\/www\.unionarena-tcg\.com\//;
+export function imageSrc(url: string | null): string | null {
+  return url && PROXIED.test(url) ? `${API_URL}/img?u=${encodeURIComponent(url)}` : url;
+}
+
 /** Analítica anónima: cuenta una visita a este tipo de página. Nunca falla ni espera. */
 export function trackView(path: string) {
   try {

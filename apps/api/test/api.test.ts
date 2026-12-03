@@ -185,4 +185,7 @@ test("sets de un juego con su imagen: prefiere el sobre o caja sellada", async (
   assert.equal(game.sets, 1);
   assert.deepEqual(game.images, ["https://img/990001.jpg"]);
   assert.equal((await app.inject("/games/x/sets")).statusCode, 400);
+  // El proxy de fotos solo acepta los hosts de la lista.
+  assert.equal((await app.inject("/img?u=" + encodeURIComponent("https://evil.test/x.png"))).statusCode, 400);
+  assert.equal((await app.inject("/img?u=nada")).statusCode, 400);
 });

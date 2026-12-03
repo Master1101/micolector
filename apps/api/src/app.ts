@@ -20,6 +20,9 @@ import {
 } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGameSets, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
+/** Hosts de fotos que pasan por /img. */
+const PROXY_HOSTS = new Set(["www.unionarena-tcg.com"]);
+
 type SearchQuery = {
   q?: string; game?: string; set?: string; rarity?: string; variant?: string; cards?: string;
   min?: string; max?: string; sort?: string; limit?: string; offset?: string; sealed?: string;
@@ -208,6 +211,21 @@ export async function buildApp() {
   });
 
   app.get("/games", async () => ({ games: await listGames() }));
+
+  // Fotos de sitios oficiales que no dejan mostrarse desde otro dominio (Union Arena Japón manda
+  // Cross-Origin-Resource-Policy: same-site). Solo hosts de la lista; el CDN de Vercel la guarda una semana.
+  app.get<{ Querystring: { u?: string } }>("/img", async (req, reply) => {
+    let url: URL;
+    try { url = new URL(req.query.u ?? ""); } catch { return reply.code(400).send({ error: "url inválida" }); }
+    if (url.protocol !== "https:" || !PROXY_HOSTS.has(url.hostname)) return reply.code(400).send({ error: "host no permitido" });
+    const r = await fetch(url, { headers: { referer: `${url.origin}/` } }).catch(() => null);
+    const type = r?.headers.get("content-type") ?? "";
+    if (!r?.ok || !type.startsWith("image/")) return reply.code(404).send({ error: "sin imagen" });
+    return reply
+      .header("content-type", type)
+      .header("cache-control", "public, max-age=604800, s-maxage=604800, immutable")
+      .send(Buffer.from(await r.arrayBuffer()));
+  });
 
   // Todos los sets de un juego con su imagen (vista de sets en Buscar).
   app.get<{ Params: { id: string } }>("/games/:id/sets", async (req, reply) => {

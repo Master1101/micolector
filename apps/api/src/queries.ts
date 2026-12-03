@@ -230,28 +230,28 @@ async function otherVersions(gameId: number, number: string | null) {
   return { lang: pair.lang, game_id: pair.game, cards: rows };
 }
 
+/** Nombres de producto sellado que a veces llegan con rareza o número (cajas, cases, displays). */
+const SEALED_NAME = "(booster|box case|\\mcase\\M|display|bundle|starter deck|\\mtin\\M|gift box|collection box)";
+
 /**
- * Juegos con productos. Para la vista de juegos en Buscar trae cuántos sets tiene y las imágenes
- * de sus 3 cartas más caras de sets recientes (del último año; si no hay, de cualquier set).
+ * Juegos con productos. Para la vista de juegos en Buscar trae cuántos sets tiene y hasta 8 imágenes
+ * de cartas sueltas (nunca sellado): primero las más caras de sets del último año, luego las más caras
+ * de cualquier set y, en juegos sin precio (One Piece Japón), las alternas más nuevas. La app enseña
+ * las 3 primeras que sí cargan, porque TCGplayer a veces aún no tiene foto de cartas nuevas.
  */
 export async function listGames() {
   const { rows } = await pool.query(
     `select g.id, g.display_name as name, c.products, c.sets,
             coalesce(
               (select array_agg(x.image_url) from (
-                 select p.image_url from products p join sets s on s.id = p.set_id
-                 where p.game_id = g.id and p.is_card and p.image_url is not null and p.main_market is not null
-                   and s.published_on between current_date - 365 and current_date
-                 order by p.main_market desc limit 3) x),
-              (select array_agg(x.image_url) from (
-                 select p.image_url from products p
-                 where p.game_id = g.id and p.is_card and p.image_url is not null and p.main_market is not null
-                 order by p.main_market desc limit 3) x),
-              -- Juegos sin precio de TCGplayer (One Piece Japón): sus cartas alternas más nuevas.
-              (select array_agg(x.image_url) from (
-                 select p.image_url from products p
+                 select p.image_url from products p left join sets s on s.id = p.set_id
                  where p.game_id = g.id and p.is_card and p.image_url is not null
-                 order by p.name like '%(Alternate Art%' desc, p.id desc limit 3) x),
+                   and (p.number is not null or p.rarity is not null)
+                   and p.name !~* $1
+                 order by (s.published_on between current_date - 365 and current_date) is true desc,
+                          p.main_market desc nulls last,
+                          p.name like '%(Alternate Art%' desc, p.id desc
+                 limit 8) x),
               '{}') as images
      from games g
      join lateral (
@@ -259,6 +259,7 @@ export async function listGames() {
      ) c on c.products > 0
      where g.enabled
      order by c.products desc, g.display_name`,
+    [SEALED_NAME],
   );
   return rows;
 }
