@@ -1,5 +1,5 @@
 // Portafolio: sin sesión muestra entrar / crear cuenta; con sesión, el valor total y las cartas guardadas.
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AreaChart, weekLabel } from "@/components/charts";
@@ -121,6 +121,11 @@ function PortfolioView({ t }: { t: Theme }) {
   const request = useRef(0);
 
   const several = (portfolios?.length ?? 0) > 1;
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const active = current === "all" ? null : portfolios?.find((p) => p.id === current) ?? null;
 
   const load = useCallback(() => {
@@ -294,12 +299,6 @@ function PortfolioView({ t }: { t: Theme }) {
   const messages = (
     <>
       {error && <Text style={{ color: t.down }}>{error}</Text>}
-      {notice && (
-        <View style={s.notice}>
-          <Text style={{ color: t.text, flex: 1 }}>{notice}</Text>
-          <Pressable onPress={() => setNotice(null)} accessibilityLabel="Cerrar aviso"><Text style={{ color: t.muted }}>✕</Text></Pressable>
-        </View>
-      )}
       {selecting && (
         <Text style={s.hint}>
           Toca las cartas para elegirlas (se pintan de lavanda). Con − y + cambias cuántas tienes. Abajo: mover, copiar o quitar.
@@ -414,8 +413,9 @@ function PortfolioView({ t }: { t: Theme }) {
   );
 
   // Barra fija abajo mientras eliges: cuántas, todas/ninguna y qué hacer con ellas.
+  // Al terminar algo (mover, copiar, quitar, crear) el aviso sale en el mismo lugar unos segundos.
   const bar = selecting ? (
-    <View style={[s.bar, wide && { maxWidth: 900 }]}>
+    <View style={s.barWrap} pointerEvents="box-none"><View style={s.bar}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }}>
           {selected.size === 0 ? "Elige cartas" : `${selected.size} ${selected.size === 1 ? "seleccionada" : "seleccionadas"}`}
@@ -428,6 +428,13 @@ function PortfolioView({ t }: { t: Theme }) {
         <BarButton t={t} label="Mover a…" disabled={!selected.size} onPress={() => setDialog("move")} />
         <BarButton t={t} label="Copiar a…" disabled={!selected.size} onPress={() => setDialog("copy")} />
         <BarButton t={t} label={selected.size ? `Quitar ${selected.size}` : "Quitar"} danger disabled={!selected.size} onPress={() => setDialog("remove")} />
+      </View>
+    </View></View>
+  ) : notice ? (
+    <View style={s.barWrap} pointerEvents="box-none">
+      <View style={[s.bar, { flexDirection: "row", alignItems: "center", gap: 12 }]} accessibilityLiveRegion="polite">
+        <Text style={{ color: t.text, flex: 1, fontWeight: "600" }}>{notice}</Text>
+        <Pressable onPress={() => setNotice(null)} accessibilityLabel="Cerrar aviso" hitSlop={8}><Text style={{ color: t.muted }}>✕</Text></Pressable>
       </View>
     </View>
   ) : null;
@@ -640,10 +647,10 @@ const styles = (t: Theme) =>
     stepText: { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" },
     smallLink: { color: t.accent, fontSize: 13, fontWeight: "600" },
     hint: { color: t.text, fontSize: 13, backgroundColor: t.accentSoft, borderRadius: 10, padding: 10 },
-    notice: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: t.accent, backgroundColor: t.card },
     newChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: t.accent, justifyContent: "center" },
+    barWrap: { position: "absolute", left: 12, right: 12, bottom: 12, alignItems: "center" },
     bar: {
-      position: "absolute", left: 12, right: 12, bottom: 12, maxWidth: 876, alignSelf: "center", gap: 10,
+      width: "100%", maxWidth: 760, gap: 10,
       padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.accent, backgroundColor: t.card,
       shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8,
     },
