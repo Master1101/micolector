@@ -27,6 +27,18 @@ export interface PriceRow {
   high: number | null; market: number | null; direct_low: number | null;
 }
 
+/** Quita ceros a la izquierda de cada parte: "007/012" → "7/12". */
+const looseNumber = (n: string) => n.trim().toUpperCase().replace(/(^|\/)0+(?=\d)/g, "$1");
+
+/**
+ * Nombre tal como viene impreso en la carta. TCGplayer a veces le pega el número al final
+ * ("Blanche - 090/071"); como el número ya se muestra aparte, se quita. Las japonesas ya vienen en inglés.
+ */
+export function cardName(name: string, number: string | null): string {
+  const m = number ? /^(.+) - (\S+)$/.exec(name) : null;
+  return m && looseNumber(m[2]) === looseNumber(number!) ? m[1] : name;
+}
+
 /** Convierte un producto de TCGCSV a fila de la tabla products. */
 export function toProductRow(p: TcgcsvProduct): ProductRow {
   const extended: Record<string, string> = {};
@@ -40,7 +52,7 @@ export function toProductRow(p: TcgcsvProduct): ProductRow {
     id: p.productId,
     game_id: p.categoryId,
     set_id: p.groupId,
-    name: p.name,
+    name: cardName(p.name, number),
     clean_name: p.cleanName,
     number,
     rarity,

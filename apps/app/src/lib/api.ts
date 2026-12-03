@@ -118,6 +118,7 @@ export const api = {
   me: () => get<{ user: User }>("/me").then((r) => r.user),
   portfolio: () => get<Portfolio>("/portfolio"),
   portfolioHistory: (weeks = 26) => get<PortfolioHistory>(`/portfolio/history?weeks=${weeks}`),
+  portfolioSets: (set?: number) => get<SetProgress>(`/portfolio/sets${set ? `?set=${set}` : ""}`),
   matchLines: (lines: string[]) =>
     request<{ lines: { query: string; quantity: number; candidates: SearchResult[] }[] }>("POST", "/portfolio/match", { lines }),
   addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[]) =>
@@ -181,6 +182,11 @@ export function money(v: number | null | undefined, currency = "USD") {
 export function pct(v: number | null | undefined) {
   if (v === null || v === undefined) return null;
   return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(1)}%`;
+}
+
+/** Cuántas cartas distintas de cada set tienes, y cuánto valen las que faltan (USD). */
+export interface SetProgress {
+  sets: { set_id: number; set_name: string; game_name: string; owned: number; total: number; missing_value: number }[];
 }
 
 /** Valor semanal de lo que tienes hoy (cada carta con su último precio conocido en esa semana). */

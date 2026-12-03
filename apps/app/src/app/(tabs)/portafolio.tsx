@@ -1,9 +1,10 @@
 // Portafolio: sin sesión muestra entrar / crear cuenta; con sesión, el valor total y las cartas guardadas.
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { AlertsList } from "@/components/price-alerts";
+import { SetProgressList } from "@/components/set-progress";
 import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode } from "@/components/product-views";
 import { api, pct, type Portfolio, type PortfolioHistory, type PortfolioItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -147,12 +148,18 @@ function PortfolioView({ t }: { t: Theme }) {
             <Text style={[s.buttonText, editing && { color: t.accentText }]}>{editing ? "Listo" : "Editar"}</Text>
           </Pressable>
         )}
+        {Platform.OS === "web" && !!data?.items.length && (
+          <Pressable onPress={() => downloadCsv(data.items)} style={s.button} accessibilityLabel="Descargar portafolio en CSV">
+            <Text style={s.buttonText}>CSV</Text>
+          </Pressable>
+        )}
         <Pressable onPress={() => router.push("/lote")} style={s.button}><Text style={s.buttonText}>＋ En lote</Text></Pressable>
         <ViewToggle t={t} view={view} onChange={(v) => { setView(v); saveViewMode(v); }} />
         <Pressable onPress={logout} style={s.button}><Text style={s.buttonText}>Salir</Text></Pressable>
       </View>
       {error && <Text style={{ color: t.down }}>{error}</Text>}
       <AlertsList t={t} refreshKey={loads} />
+      <SetProgressList t={t} refreshKey={loads} />
     </View>
   );
 
@@ -205,6 +212,30 @@ function PortfolioView({ t }: { t: Theme }) {
       renderItem={({ item }) => (view === "grid" ? <ProductTile {...props(item)} width={tileWidth} /> : <ProductRow {...props(item)} />)}
     />
   );
+}
+
+/** Descarga el portafolio como CSV (solo web). Precios en USD, como vienen de la API. */
+function portfolioCsv(items: PortfolioItem[]) {
+  const cell = (v: unknown) => {
+    const x = v == null ? "" : String(v);
+    return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
+  };
+  const head = ["Nombre", "Juego", "Set", "Número", "Rareza", "Variante", "Cantidad", "Precio USD", "Total USD", "Cambio semanal %"];
+  const rows = items.map((i) => [
+    i.name, i.game_name, i.set_name, i.number, i.rarity, i.sub_type, i.quantity,
+    i.market?.toFixed(2), i.market == null ? null : (i.market * i.quantity).toFixed(2), i.change_pct?.toFixed(1),
+  ]);
+  return [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
+}
+
+function downloadCsv(items: PortfolioItem[]) {
+  const blob = new Blob(["\ufeff" + portfolioCsv(items)], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `micolector-portafolio-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const styles = (t: Theme) =>

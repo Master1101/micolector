@@ -187,3 +187,15 @@ test("caché: lo público se guarda en el CDN, lo de la sesión nunca", async ()
   const miss = await app.inject("/cards/999999991");
   assert.equal(miss.headers["cache-control"], undefined);
 });
+
+test("avance por set: cartas que tienes, total y valor de las que faltan", async () => {
+  const { token } = (await app.inject({ method: "POST", url: "/auth/login", payload: { email: EMAIL, password: "secreto123" } })).json();
+  await pool.query("insert into products (id, game_id, set_id, name, is_card, main_sub_type, main_market) values (990103, $1, $2, 'Carta Dos', true, 'Normal', 7.5) on conflict do nothing", [GAME, SET]);
+  const r = (await app.inject({ url: `/portfolio/sets?set=${SET}`, headers: auth(token) })).json();
+  assert.equal(r.sets.length, 1);
+  // Tiene "Carta Uno" (en dos variantes, cuenta una vez); el set tiene 2 cartas (la caja no cuenta).
+  assert.equal(r.sets[0].owned, 1);
+  assert.equal(r.sets[0].total, 2);
+  assert.equal(r.sets[0].missing_value, 7.5);
+  assert.equal((await app.inject({ url: "/portfolio/sets" })).statusCode, 401);
+});

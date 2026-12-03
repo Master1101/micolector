@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { toPriceRow, toProductRow, weekStart } from "../src/sync/tcgcsv.js";
+import { cardName, toPriceRow, toProductRow, weekStart } from "../src/sync/tcgcsv.js";
 import { searchTerms } from "../src/queries.js";
 
 test("toProductRow saca número, rareza y marca cartas sueltas", () => {
@@ -71,4 +71,13 @@ test("rareza \"None\" se guarda vacía pero sigue siendo carta", () => {
   });
   assert.equal(row.rarity, null);
   assert.equal(row.is_card, true);
+});
+
+test("cardName quita el número pegado al nombre solo si coincide con el de la carta", () => {
+  assert.equal(cardName("Blanche - 090/071", "090/071"), "Blanche");
+  assert.equal(cardName("Scizor - 7/12", "007/012"), "Scizor");
+  assert.equal(cardName("Carbink - 212/SM-P", "212/SM-P"), "Carbink");
+  assert.equal(cardName("Here Comes Team Rocket!", "15/82"), "Here Comes Team Rocket!");
+  assert.equal(cardName("Pikachu - Full Art", "025/165"), "Pikachu - Full Art");
+  assert.equal(cardName("Pikachu - 25", null), "Pikachu - 25");
 });
