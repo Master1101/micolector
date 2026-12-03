@@ -3,8 +3,10 @@
 
 /** "Son Goku - FB03-036 (Judge Pack 02)" → "Son Goku": sin código ni variante entre paréntesis. */
 export function baseName(name: string) {
-  return name
-    .replace(/\s*\([^)]*\)\s*/g, " ")
+  // Paréntesis anidados ("(Judge Pack (Store Judge) 02)"): se quitan de adentro hacia afuera.
+  let s = name, prev = "";
+  while (s !== prev) { prev = s; s = s.replace(/\s*\([^()]*\)\s*/g, " "); }
+  return s
     .replace(/\s+-\s+[A-Z0-9]{1,6}-?[A-Z]{0,3}\d{1,4}[a-z]?\s*$/i, "")
     .replace(/\s+/g, " ")
     .trim();

@@ -2,7 +2,8 @@
 // nombre más se parece (y, por código impreso, las que tienen ese número). El dispositivo decide qué
 // líneas son títulos y arma las cartas; aquí solo se busca en nuestra base, nunca en APIs de fuera.
 import { pool } from "./db.js";
-import { nameScore } from "../../app/src/lib/scan-match.js";
+import { nameKey, nameScore } from "../../app/src/lib/scan-match.js";
+import { getIndex, searchIndex } from "./scan-index.js";
 
 export { baseName, nameKey, nameScore } from "../../app/src/lib/scan-match.js";
 
@@ -15,49 +16,60 @@ const COLS = `p.id, p.name, p.number, p.rarity, p.image_url, s.id as set_id, s.n
   g.id as game_id, g.display_name as game_name, p.main_market as market, p.main_change_pct as change_pct`;
 
 /**
- * Candidatos por línea leída. Usa el índice de trigramas de search_text para traer los parecidos y luego
- * los ordena con nameScore. `codes` se buscan exacto en products.number.
+ * Candidatos por línea leída: busca en el índice en memoria de nombres (tolerante a letras mal leídas) y
+ * trae de la base los productos de esos nombres. `codes` se buscan exacto en products.number. Las
+ * cartas del juego que más aparece en la foto van primero (en un lote casi siempre es un solo juego).
  */
 export async function scanMatch(input: { lines: string[]; codes: string[]; game?: number }) {
   const lines = input.lines.map((l) => l.slice(0, 60)).slice(0, 60);
   const codes = [...new Set(input.codes.map((c) => c.toUpperCase().slice(0, 20)))].slice(0, 30);
-  const game = input.game ? "and p.game_id = $2" : "";
-  const client = await pool.connect();
-  try {
-    await client.query("begin");
-    // Más permisivo que el buscador normal: el OCR deja letras mal leídas.
-    await client.query("set local pg_trgm.word_similarity_threshold = 0.45");
-    const byLine = lines.length
-      ? await client.query(
-          `select l.i::int as i, c.*
-           from unnest($1::text[]) with ordinality as l(txt, i)
-           cross join lateral (
-             select ${COLS}
-             from products p join sets s on s.id = p.set_id join games g on g.id = p.game_id
-             where p.is_card and lower(f_unaccent(l.txt)) <% p.search_text ${game}
-             order by word_similarity(lower(f_unaccent(l.txt)), p.search_text) desc, p.main_market desc nulls last
-             limit 40
-           ) c`,
-          input.game ? [lines, input.game] : [lines],
-        )
-      : { rows: [] };
-    const byCode = codes.length
-      ? await client.query(
+  const idx = await getIndex();
+  const perLine = lines.map((l) => {
+    const hits = searchIndex(idx, l, { game: input.game, limit: 4 });
+    const best = hits[0]?.score ?? 0;
+    return hits.filter((h) => h.score >= best - 0.12).slice(0, 3);
+  });
+  // Hasta 60 productos por nombre (los más nuevos primero: ids más altos).
+  const scoreOf = new Map<number, number>();
+  const lineOf: Map<number, number>[] = perLine.map(() => new Map());
+  perLine.forEach((hits, i) => {
+    for (const h of hits) {
+      const ids = h.entry.ids.slice(-60);
+      for (const id of ids) { lineOf[i].set(id, h.score); scoreOf.set(id, Math.max(scoreOf.get(id) ?? 0, h.score)); }
+    }
+  });
+  const ids = [...scoreOf.keys()];
+  const game = input.game ? `and p.game_id = ${Number(input.game)}` : "";
+  const [byId, byCode] = await Promise.all([
+    ids.length
+      ? pool.query(`select ${COLS} from products p join sets s on s.id = p.set_id join games g on g.id = p.game_id where p.id = any($1::int[]) ${game}`, [ids])
+      : { rows: [] },
+    codes.length
+      ? pool.query(
           `select upper(p.number) as code, ${COLS}
            from products p join sets s on s.id = p.set_id join games g on g.id = p.game_id
            where p.is_card and upper(p.number) = any($1::text[]) ${game}
            order by p.main_market desc nulls last limit 300`,
-          input.game ? [codes, input.game] : [codes],
+          [codes],
         )
-      : { rows: [] };
-    await client.query("commit");
-    return rankMatches(lines, byLine.rows, codes, byCode.rows);
-  } catch (e) {
-    await client.query("rollback").catch(() => {});
-    throw e;
-  } finally {
-    client.release();
+      : { rows: [] },
+  ]);
+  const rows = new Map<number, Omit<ScanMatch, "score">>(byId.rows.map((r) => [r.id, r]));
+  const byLine: (Omit<ScanMatch, "score"> & { i: number })[] = [];
+  lineOf.forEach((m, i) => { for (const id of m.keys()) { const r = rows.get(id); if (r) byLine.push({ ...r, i: i + 1 }); } });
+  return rankMatches(lines, byLine, codes, byCode.rows);
+}
+
+/** El juego que más se repite entre los mejores candidatos (en un lote casi siempre es uno solo). */
+function mainGame(lists: ScanMatch[][]) {
+  const count = new Map<number, number>();
+  for (const ms of lists) {
+    const top = ms[0];
+    if (top && top.score >= 0.85) count.set(top.game_id, (count.get(top.game_id) ?? 0) + 1);
   }
+  let best: number | null = null, n = 0;
+  for (const [g, c] of count) if (c > n) { best = g; n = c; }
+  return best;
 }
 
 /** Ordena los candidatos de cada línea con nameScore (puro, para probarlo sin base de datos). */
@@ -73,15 +85,28 @@ export function rankMatches(
     const { i: _i, ...m } = r;
     out[i]?.push({ ...m, market: num(m.market), change_pct: num(m.change_pct), score: round(nameScore(lines[i], m.name)) });
   }
-  const lineMatches = out.map((ms) => ms.filter((m) => m.score >= 0.5).sort((a, b) => b.score - a.score || (b.market ?? 0) - (a.market ?? 0)).slice(0, 15));
   const codeMatches: Record<string, ScanMatch[]> = {};
   for (const c of codes) codeMatches[c] = [];
   for (const r of byCode) {
     const { code, ...m } = r;
     codeMatches[code]?.push({ ...m, market: num(m.market), change_pct: num(m.change_pct), score: 0 });
   }
-  return { lines: lineMatches, codes: codeMatches };
+  const sorted = out.map((ms) => ms.filter((m) => m.score >= 0.5).sort((a, b) => b.score - a.score));
+  const g = mainGame([...sorted, ...Object.values(codeMatches).map((ms) => ms.map((m) => ({ ...m, score: 1 })))]);
+  // Fuera del juego principal de la foto, un parecido tiene que ser muy claro (y nada de palabras cortas:
+  // "Loto", "Eto" o "Thor" existen en otros juegos y salen de pedazos de texto de reglas).
+  if (g != null) sorted.forEach((ms, i) => {
+    const short = nameKey(lines[i]).length < 5;
+    for (const m of ms) if (m.game_id !== g) m.score = round(m.score - (short ? 0.5 : 0.25));
+  });
+  const lineMatches = sorted.map((ms) =>
+    // Empates de nombre: primero el juego de la foto y la versión normal (sin "(Alternate Art)" ni promo) y
+    // la más barata: en un lote casi todo son cartas comunes. El desempate por imagen en el celular reordena.
+    ms.sort((a, b) => b.score - a.score || Number(b.game_id === g) - Number(a.game_id === g) || Number(plain(b.name)) - Number(plain(a.name)) || (a.market ?? 1e9) - (b.market ?? 1e9)).slice(0, 15),
+  );
+  return { lines: lineMatches, codes: codeMatches, game: g };
 }
 
+const plain = (name: string) => !name.includes("(");
 const num = (v: unknown) => (v == null ? null : Number(v));
 const round = (v: number) => Math.round(v * 1000) / 1000;

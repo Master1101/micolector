@@ -61,7 +61,9 @@ export function nameLines(lines: ScanLine[]): { i: number; text: string }[] {
     if (l.score < 0.6 || /[<>《》〈〉]/.test(l.text) || !looksLikeName(l.text)) return;
     out.push({ i, text: splitCamel(l.text.normalize("NFKC").replace(/\s+(\d+\s*(HP|PV|LP)|\d{3,})\s*$/i, "")) });
   });
-  return out;
+  // Máximo 60 (las más grandes: los títulos van con letra más grande que las reglas), en orden de la foto.
+  if (out.length <= 60) return out;
+  return [...out].sort((a, b) => lines[b.i].h - lines[a.i].h).slice(0, 60).sort((a, b) => a.i - b.i);
 }
 
 /** Códigos impresos encontrados, con la línea de donde salieron. */
@@ -118,7 +120,7 @@ export function groupCards(lines: ScanLine[], matches: Map<number, Match[]>, cod
   type T = { i: number; score: number; code: { i: number; code: string } | null; candidates: Match[] };
   const titles: T[] = [];
   for (const [i, ms] of matches) {
-    if (!ms.length) continue;
+    if (!ms?.length) continue;
     const l = lines[i];
     const code = nearestCode(l);
     const byCode = code ? codeMatches.get(code.code) ?? [] : [];
@@ -146,9 +148,23 @@ export function groupCards(lines: ScanLine[], matches: Map<number, Match[]>, cod
     if (!clash) kept.push(t);
   }
 
-  const cards: ScannedCard[] = kept.map((t) => ({ title: lines[t.i], code: t.code?.code ?? null, box: cardBox(lines[t.i]), candidates: t.candidates }));
+  // Un título mucho más chico dentro de la carta de otro título es una etiqueta de habilidad
+  // ("Double Strike") o una mención, no otra carta.
+  const byH = [...kept].sort((a, b) => lines[b.i].h - lines[a.i].h);
+  const inside: Set<number> = new Set();
+  for (const a of byH) {
+    if (inside.has(a.i)) continue;
+    const box = cardBox(lines[a.i]);
+    for (const b of byH) {
+      const l = lines[b.i];
+      if (b === a || inside.has(b.i) || l.h >= lines[a.i].h * 0.75) continue;
+      const cx = l.x + l.w / 2, cy = l.y + l.h / 2;
+      if (cx > box.x && cx < box.x + box.w && cy > box.y && cy < box.y + box.h) inside.add(b.i);
+    }
+  }
+  const cards: ScannedCard[] = kept.filter((t) => !inside.has(t.i)).map((t) => ({ title: lines[t.i], code: t.code?.code ?? null, box: cardBox(lines[t.i]), candidates: t.candidates }));
   // Códigos sueltos: si su carta no salió por nombre, la agregamos solo con el código.
-  const usedCodes = new Set(kept.map((t) => t.code?.i));
+  const usedCodes = new Set(kept.filter((t) => !inside.has(t.i)).map((t) => t.code?.i));
   for (const c of codes) {
     if (usedCodes.has(c.i)) continue;
     const ms = codeMatches.get(c.code) ?? [];
@@ -179,7 +195,8 @@ export function mergeCandidates(byName: Match[], byCode: Match[], read = ""): Ma
       all.set(m.id, { ...m, score: 0.5 + (ns >= 0.6 ? ns : 0.1) });
     }
   }
-  return [...all.values()].sort((a, b) => b.score - a.score || Number(b.market ?? 0) - Number(a.market ?? 0));
+  // Sort estable: en empates se respeta el orden que mandó el servidor.
+  return [...all.values()].sort((a, b) => b.score - a.score);
 }
 
 /** Búsqueda de texto de respaldo (cuando el usuario quiere escribir): nombre + número. */
