@@ -12,6 +12,7 @@ import { Link, Stack, useLocalSearchParams } from "expo-router";
 import { api, type EbaySales, type Graded, isGraded, JP_GAMES, JP_ONLY_GAMES, pct, type Card, type HistoryPoint } from "@/lib/api";
 import { useCurrency, useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
+import { variantWords } from "@/lib/ebay-variant";
 import { usePageTitle } from "@/lib/page-title";
 
 export default function CardScreen() {
@@ -210,10 +211,10 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
   );
 }
 
-/** Búsqueda de la carta en eBay: nombre + número (y el set si no tiene número), "japanese" para la versión japonesa. Vendidas = ventas terminadas. */
+/** Búsqueda de la carta en eBay: nombre + versión especial (alterna, judge, energy marker dorado...) + número (y el set si no tiene número), "japanese" para la versión japonesa. Vendidas = ventas terminadas. */
 function ebayUrl(card: Card, sold: boolean, lang: "en" | "jp", grade?: string) {
   const name = card.name.replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+-\s+[\w/-]+$/, "").trim();
-  const q = [name, card.number ?? card.set_name, ...(grade ? [`"${grade}"`] : []), ...(lang === "jp" ? ["japanese"] : [])].join(" ");
+  const q = [name, ...variantWords(card.name), card.number ?? card.set_name, ...(grade ? [grade] : []), ...(lang === "jp" ? ["japanese"] : [])].join(" ");
   const params = new URLSearchParams({ _nkw: q });
   if (sold) { params.set("LH_Sold", "1"); params.set("LH_Complete", "1"); }
   return `https://www.ebay.com/sch/i.html?${params}`;

@@ -35,7 +35,8 @@ test("búsqueda y filtro de certificadas: solo PSA del grado pedido", () => {
   assert.equal(gradeOf("Holofoil"), "");
   assert.equal(gradeOf("PSA 11"), null);
   const q = ebayQuery("Charizard", "4/102", "Base Set", "en", "psa10");
-  assert.match(q, /"PSA 10"/);
+  assert.match(q, / PSA 10 /);
+  assert.doesNotMatch(q, /"/);
   assert.doesNotMatch(q, /-psa/);
   assert.match(q, /-bgs/);
   const keep = (t: string, g: "psa10" | "psa9" = "psa10") => keepSale(t, "en", "Charizard", "Base Set", "4/102", g);
