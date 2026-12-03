@@ -56,6 +56,8 @@ await build({
   // Algunas dependencias usan require(); esto lo habilita dentro del ESM.
   banner: { js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);" },
 });
+// La plantilla HTML va junto a la función: con ella arma el HTML de cada carta y set (SEO).
+cpSync(indexFile, `${fn}/index.html`);
 writeFileSync(
   `${fn}/.vc-config.json`,
   JSON.stringify({ runtime: "nodejs22.x", handler: "index.mjs", launcherType: "Nodejs", maxDuration: 10 }, null, 2),
@@ -75,6 +77,9 @@ writeFileSync(
         { src: "^/manifest\\.webmanifest$", headers: { "content-type": "application/manifest+json" }, continue: true },
         { handle: "filesystem" },
         { src: "^/api(?:/(.*))?$", dest: "/api?__path=$1" },
+        // Cartas y sets con su propio título e imagen para buscadores y links compartidos; y el mapa del sitio.
+        { src: "^/(card|set)/(\\d+)/?$", dest: "/api?__path=seo/$1/$2" },
+        { src: "^/sitemap\\.xml$", dest: "/api?__path=sitemap.xml" },
         { src: "^/(.*)$", dest: "/index.html" },
       ],
     },

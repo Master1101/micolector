@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { AuthError, login, logout, register, userFromHeader, type User } from "./auth.js";
 import { recordView } from "./analytics.js";
+import { cardMeta, pageTemplate, renderPage, setMeta, sitemap } from "./seo.js";
 import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, listAlerts, markAlertsSeen } from "./alerts.js";
 import { pool } from "./db.js";
@@ -37,6 +38,20 @@ export async function buildApp() {
   await app.register(cors, { origin: process.env.CORS_ORIGIN?.split(",") ?? true });
 
   app.get("/health", async () => ({ ok: true }));
+
+  // SEO: HTML inicial de cada carta y set con su título e imagen (Vercel manda /card/N y /set/N aquí).
+  // Si no existe, se entrega la app tal cual y ella muestra su propio "no encontrado".
+  const SEO_CACHE = "public, s-maxage=86400, stale-while-revalidate=604800";
+  for (const kind of ["card", "set"] as const) {
+    app.get<{ Params: { id: string } }>(`/seo/${kind}/:id`, async (req, reply) => {
+      const id = Number(req.params.id);
+      const meta = Number.isInteger(id) && id > 0 ? await (kind === "card" ? cardMeta(id) : setMeta(id)) : null;
+      const html = meta ? renderPage(pageTemplate(), meta) : pageTemplate();
+      return reply.header("cache-control", SEO_CACHE).type("text/html; charset=utf-8").send(html);
+    });
+  }
+  app.get("/sitemap.xml", async (_req, reply) =>
+    reply.header("cache-control", SEO_CACHE).type("application/xml; charset=utf-8").send(await sitemap()));
 
   // Analítica anónima: la app avisa qué tipo de página se abrió. Si falla, no afecta nada.
   app.post<{ Body: { path?: unknown } }>("/events/view", async (req, reply) => {
