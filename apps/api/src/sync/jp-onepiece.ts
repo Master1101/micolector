@@ -67,6 +67,17 @@ export function variantName(name: string, key: string) {
   return Number(p[1]) === 1 ? `${name} (Alternate Art)` : `${name} (Alternate Art ${p[1]})`;
 }
 
+/** Liga a la página del producto de la serie ("/products/op18.html"), si la lista la trae. */
+export function productLink(html: string) {
+  return html.match(/href="(\/products\/[a-z0-9_-]+\.html)"/i)?.[1] ?? null;
+}
+
+/** Fecha de venta de la página del producto: "2026年11月21日[土]発売" -> "2026-11-21". */
+export function releaseDate(html: string) {
+  const m = html.match(/(20\d\d)年(\d{1,2})月(\d{1,2})日[^<]{0,6}発売/);
+  return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
+}
+
 /** Página -> HTML. Lanza Blocked si el sitio bloquea o pide verificación. */
 export class Blocked extends Error {}
 export type Loader = (url: string) => Promise<string>;
@@ -127,10 +138,23 @@ export async function syncOnePieceJapan(opts: { load?: Loader; delayMs?: number;
       cards.forEach((c) => seen.add(c.key));
       const { name, code } = setName(asiaSeries?.name ?? s.name);
       const setId = SET_OFFSET + s.id;
+      // Fecha de venta en Japón (una vez por set): de la página del producto que liga la lista.
+      let published: string | null = null;
+      const prev = await pool.query<{ published_on: string | null }>("select published_on from sets where id = $1", [setId]);
+      const link = productLink(jpHtml);
+      if (!prev.rows[0]?.published_on && link) {
+        try {
+          published = releaseDate(await load(`${JP}${link}`));
+        } catch (e) {
+          if (e instanceof Blocked) throw e;
+        }
+        await sleep(delay);
+      }
       await pool.query(
-        `insert into sets (id, game_id, name, abbreviation) values ($1, $2, $3, $4)
-         on conflict (id) do update set name = excluded.name, abbreviation = excluded.abbreviation, updated_at = now()`,
-        [setId, OP_JP_GAME, name, code],
+        `insert into sets (id, game_id, name, abbreviation, published_on) values ($1, $2, $3, $4, $5)
+         on conflict (id) do update set name = excluded.name, abbreviation = excluded.abbreviation,
+           published_on = coalesce(sets.published_on, excluded.published_on), updated_at = now()`,
+        [setId, OP_JP_GAME, name, code, published],
       );
       if (cards.length) stats.new += await upsertCards(cards, setId, asiaByKey, asiaByNumber, enByNumber, `${JP}/cardlist/?series=${s.id}`);
       stats.series++;

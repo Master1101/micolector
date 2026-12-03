@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { pool } from "../src/db.js";
 import { migrate } from "../src/migrate.js";
-import { Blocked, parseCards, parseSeries, setName, syncOnePieceJapan, variantName } from "../src/sync/jp-onepiece.js";
+import { Blocked, parseCards, parseSeries, productLink, releaseDate, setName, syncOnePieceJapan, variantName } from "../src/sync/jp-onepiece.js";
 
 const card = (id: string, num: string, rarity: string, name: string, v = "261124") => `
   <dl class="modalCol" id="${id}"><dt><button class="scrollBtn">ボタン</button>
@@ -28,6 +28,8 @@ test("lee series y cartas de la página oficial", () => {
   assert.equal(variantName("Loki", "OP17-119_p1"), "Loki (Alternate Art)");
   assert.equal(variantName("Loki", "OP17-119_p2"), "Loki (Alternate Art 2)");
   assert.equal(variantName("Loki", "OP17-119_r1"), "Loki");
+  assert.equal(productLink('<a href="./?search=true&series=550118" class="getInfoBtn">x</a><a href="/products/op18.html" class="getInfoBtn">'), "/products/op18.html");
+  assert.equal(releaseDate("<p>2026年11月21日[土]発売</p><p>2026年11月6日(金) ～</p>"), "2026-11-21");
 });
 
 const EN_SET = 990168, EN_GAME = 68;
@@ -48,7 +50,8 @@ after(async () => { await cleanup(); await pool.end(); });
 test("guarda sets y cartas japonesas, con nombre de Asia o de nuestra BD, y liga las versiones", async () => {
   const pages: Record<string, string> = {
     "https://www.onepiece-cardgame.com/cardlist/": page(JP_SERIES, "550118", ""),
-    "https://www.onepiece-cardgame.com/cardlist/?series=550118": page(JP_SERIES, "550118", card("OP18-001", "OP18-001", "L", "ルフィ") + card("OP18-001_p1", "OP18-001", "L", "ルフィ") + card("ST01-001_p9", "ST01-001", "L", "ルフィ")),
+    "https://www.onepiece-cardgame.com/cardlist/?series=550118": page(JP_SERIES, "550118", card("OP18-001", "OP18-001", "L", "ルフィ") + card("OP18-001_p1", "OP18-001", "L", "ルフィ") + card("ST01-001_p9", "ST01-001", "L", "ルフィ") + '<a href="/products/op18.html">'),
+    "https://www.onepiece-cardgame.com/products/op18.html": "<p>2026年11月21日[土]発売</p>",
     "https://asia-en.onepiece-cardgame.com/cardlist/?series=556118": page(ASIA_SERIES, "556118", card("OP18-001", "OP18-001", "L", "Monkey.D.Luffy") + card("OP18-001_p1", "OP18-001", "L", "Monkey.D.Luffy")),
     "https://www.onepiece-cardgame.com/cardlist/?series=550001": page(JP_SERIES, "550001", card("ST01-001", "ST01-001", "L", "モンキー・D・ルフィ") + card("ST01-001_p9", "ST01-001", "L", "x")),
   };
@@ -57,13 +60,13 @@ test("guarda sets y cartas japonesas, con nombre de Asia o de nuestra BD, y liga
     throw new Error("404");
   } });
   assert.deepEqual(stats, { series: 2, cards: 4, new: 4, blocked: false });
-  const { rows } = await pool.query("select p.name, p.number, s.name as set_name, s.abbreviation, p.extended->>'jp_name' as jp from products p join sets s on s.id = p.set_id where p.game_id = 1068 order by p.extended->>'card_key'");
+  const { rows } = await pool.query("select p.name, p.number, s.name as set_name, s.abbreviation, s.published_on, p.extended->>'jp_name' as jp from products p join sets s on s.id = p.set_id where p.game_id = 1068 order by p.extended->>'card_key'");
   assert.deepEqual(rows, [
-    { name: "Monkey.D.Luffy", number: "OP18-001", set_name: "The Dominance Of God", abbreviation: "OP-18", jp: "ルフィ" },
-    { name: "Monkey.D.Luffy (Alternate Art)", number: "OP18-001", set_name: "The Dominance Of God", abbreviation: "OP-18", jp: "ルフィ" },
+    { name: "Monkey.D.Luffy", number: "OP18-001", set_name: "The Dominance Of God", abbreviation: "OP-18", published_on: "2026-11-21", jp: "ルフィ" },
+    { name: "Monkey.D.Luffy (Alternate Art)", number: "OP18-001", set_name: "The Dominance Of God", abbreviation: "OP-18", published_on: "2026-11-21", jp: "ルフィ" },
     // Sin Asia: el nombre en inglés sale de nuestra BD por número. La versión _p9 se queda en ST-01 (serie más vieja).
-    { name: "Monkey.D.Luffy", number: "ST01-001", set_name: "スタートデッキ 麦わらの一味", abbreviation: "ST-01", jp: "モンキー・D・ルフィ" },
-    { name: "Monkey.D.Luffy (Alternate Art 9)", number: "ST01-001", set_name: "スタートデッキ 麦わらの一味", abbreviation: "ST-01", jp: "x" },
+    { name: "Monkey.D.Luffy", number: "ST01-001", set_name: "スタートデッキ 麦わらの一味", abbreviation: "ST-01", published_on: null, jp: "モンキー・D・ルフィ" },
+    { name: "Monkey.D.Luffy (Alternate Art 9)", number: "ST01-001", set_name: "スタートデッキ 麦わらの一味", abbreviation: "ST-01", published_on: null, jp: "x" },
   ]);
 
   const { buildApp } = await import("../src/app.js");

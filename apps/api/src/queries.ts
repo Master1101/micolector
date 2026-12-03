@@ -243,6 +243,11 @@ export async function listGames() {
                  select p.image_url from products p
                  where p.game_id = g.id and p.is_card and p.image_url is not null and p.main_market is not null
                  order by p.main_market desc limit 3) x),
+              -- Juegos sin precio de TCGplayer (One Piece Japón): sus cartas alternas más nuevas.
+              (select array_agg(x.image_url) from (
+                 select p.image_url from products p
+                 where p.game_id = g.id and p.is_card and p.image_url is not null
+                 order by p.name like '%(Alternate Art%' desc, p.id desc limit 3) x),
               '{}') as images
      from games g
      join lateral (
