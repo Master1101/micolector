@@ -11,7 +11,10 @@ import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.j
 import { timingSafeEqual } from "node:crypto";
 import { getExplore, getIndexHistory } from "./explore.js";
 import { canUsePeriod, periodOf } from "./plans.js";
-import { addItems, getPortfolio, getPortfolioHistory, getSetProgress, removeItem, setQuantity } from "./portfolio.js";
+import {
+  addItems, createPortfolio, deletePortfolio, getPortfolio, getPortfolioHistory, getSetProgress, listPortfolios, moveItems,
+  removeItem, removeItems, renamePortfolio, resolvePortfolio, setQuantity,
+} from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGameSets, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
 type SearchQuery = {
@@ -105,7 +108,26 @@ export async function buildApp() {
 
   app.get("/me", async (req, reply) => ({ user: await requireUser(req, reply) }));
 
-  app.get("/portfolio", async (req, reply) => getPortfolio((await requireUser(req, reply)).id));
+  // ?p=<id> un portafolio, ?p=all o nada = todos juntos.
+  app.get<{ Querystring: { p?: string } }>("/portfolio", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    return getPortfolio(user.id, await resolvePortfolio(user.id, req.query.p));
+  });
+  app.get("/portfolios", async (req, reply) => listPortfolios((await requireUser(req, reply)).id));
+  app.post<{ Body: { name?: unknown } }>("/portfolios", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    return reply.code(201).send(await createPortfolio(user.id, req.body?.name));
+  });
+  app.patch<{ Params: { id: string }; Body: { name?: unknown } }>("/portfolios/:id", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await renamePortfolio(user.id, Number(req.params.id), req.body?.name);
+    return { ok: true };
+  });
+  app.delete<{ Params: { id: string }; Querystring: { move_to?: string } }>("/portfolios/:id", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await deletePortfolio(user.id, Number(req.params.id), req.query.move_to);
+    return { ok: true };
+  });
   app.post<{ Body: { lines?: unknown; game?: unknown } }>("/portfolio/match", async (req, reply) => {
     await requireUser(req, reply);
     const game = Number(req.body?.game);
@@ -125,18 +147,29 @@ export async function buildApp() {
     await markAlertsSeen((await requireUser(req, reply)).id);
     return { ok: true };
   });
-  app.get<{ Querystring: { set?: string } }>("/portfolio/sets", async (req, reply) => {
+  app.get<{ Querystring: { set?: string; p?: string } }>("/portfolio/sets", async (req, reply) => {
     const user = await requireUser(req, reply);
     const set = Number(req.query.set);
-    return getSetProgress(user.id, Number.isInteger(set) && set > 0 ? set : undefined);
+    return getSetProgress(user.id, Number.isInteger(set) && set > 0 ? set : undefined, await resolvePortfolio(user.id, req.query.p));
   });
-  app.get<{ Querystring: { weeks?: string } }>("/portfolio/history", async (req, reply) =>
-    getPortfolioHistory((await requireUser(req, reply)).id, Number(req.query.weeks ?? 26)),
-  );
-
-  app.post<{ Body: { items?: unknown } }>("/portfolio/items", async (req, reply) => {
+  app.get<{ Querystring: { weeks?: string; p?: string } }>("/portfolio/history", async (req, reply) => {
     const user = await requireUser(req, reply);
-    return addItems(user.id, req.body?.items);
+    return getPortfolioHistory(user.id, Number(req.query.weeks ?? 26), await resolvePortfolio(user.id, req.query.p));
+  });
+
+  app.post<{ Body: { items?: unknown; portfolio_id?: unknown } }>("/portfolio/items", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    return addItems(user.id, req.body?.items, req.body?.portfolio_id);
+  });
+
+  // Mover o copiar varias entradas a otro portafolio, o borrarlas de una vez.
+  app.post<{ Body: { ids?: unknown; portfolio_id?: unknown; copy?: unknown } }>("/portfolio/items/move", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    return moveItems(user.id, req.body?.ids, req.body?.portfolio_id, req.body?.copy === true);
+  });
+  app.post<{ Body: { ids?: unknown } }>("/portfolio/items/delete", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    return removeItems(user.id, req.body?.ids);
   });
 
   app.patch<{ Params: { id: string }; Body: { quantity?: unknown } }>("/portfolio/items/:id", async (req, reply) => {

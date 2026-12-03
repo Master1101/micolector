@@ -4,6 +4,8 @@ import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 
 import { Stack, useRouter } from "expo-router";
 import { api, type SearchResult } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
+import { TargetButton } from "@/components/portfolio-picker";
 import { useMoney } from "@/lib/currency";
 import { useTheme, holoFill } from "@/theme";
 
@@ -20,6 +22,7 @@ export default function BatchScreen() {
   const [lines, setLines] = useState<Line[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { target, setView } = usePortfolios();
 
   const chosen = useMemo(() => (lines ?? []).filter((l) => l.on && l.candidates[l.pick]), [lines]);
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 } as const;
@@ -56,7 +59,10 @@ export default function BatchScreen() {
   const addAll = async () => {
     setBusy(true); setError(null);
     try {
-      await api.addToPortfolio(chosen.map((l) => ({ product_id: l.candidates[l.pick].id, quantity: l.quantity })));
+      const r = await api.addToPortfolio(chosen.map((l) => ({ product_id: l.candidates[l.pick].id, quantity: l.quantity })), target?.id);
+      // Al terminar se abre el portafolio donde quedaron.
+      setView(r.portfolio_id);
+      refreshPortfolios();
       router.replace("/portafolio");
     } catch (e) {
       setError((e as Error).message);
@@ -129,6 +135,7 @@ export default function BatchScreen() {
         </View>
       ))}
 
+      {lines && <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}><TargetButton t={t} /></View>}
       {lines && (
         <Pressable onPress={addAll} disabled={busy || !chosen.length} style={[primary, (busy || !chosen.length) && { opacity: 0.6 }]}>
           <Text style={{ color: t.accentText, fontWeight: "700" }}>

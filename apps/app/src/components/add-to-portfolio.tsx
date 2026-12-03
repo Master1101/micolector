@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { Chip } from "@/components/chip";
 import { api, type Price } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
 import { type Theme, holoFill } from "@/theme";
 
 export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
@@ -17,6 +18,7 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
   const [qty, setQty] = useState(1);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { list, target, setTarget } = usePortfolios();
   useEffect(() => { setSub(defaultSubType ?? variants[0]); setMsg(null); setQty(1); }, [productId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 } as const;
@@ -38,8 +40,9 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
     setBusy(true);
     setMsg(null);
     try {
-      await api.addToPortfolio([{ product_id: productId, sub_type: sub, quantity: qty }]);
-      setMsg(`Agregada${qty > 1 ? `s ${qty}` : ""} a tu portafolio.`);
+      await api.addToPortfolio([{ product_id: productId, sub_type: sub, quantity: qty }], target?.id);
+      refreshPortfolios();
+      setMsg(`Agregada${qty > 1 ? `s ${qty}` : ""} a ${target && (list?.length ?? 0) > 1 ? target.name : "tu portafolio"}.`);
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
@@ -51,6 +54,14 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
   return (
     <View style={box}>
       <Text style={{ color: t.text, fontWeight: "700" }}>Agregar al portafolio</Text>
+      {list && list.length > 1 && (
+        <View style={{ gap: 4 }}>
+          <Text style={{ color: t.muted, fontSize: 12 }}>¿En cuál portafolio?</Text>
+          <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
+            {list.map((p) => <Chip key={p.id} t={t} label={p.name} active={target?.id === p.id} onPress={() => setTarget(p.id)} />)}
+          </View>
+        </View>
+      )}
       {variants.length > 1 && (
         <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
           {variants.map((v) => <Chip key={v} t={t} label={v} active={sub === v} onPress={() => setSub(v)} />)}

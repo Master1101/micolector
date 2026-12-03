@@ -13,6 +13,8 @@ import {
 } from "@/components/product-views";
 import { api, PAGE_SIZE, type Game, type Kind, type SearchFilters, type SearchResult, type SetHit, type Sort } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
+import { TargetButton } from "@/components/portfolio-picker";
 import { useMoney } from "@/lib/currency";
 import { WideItems, WidePage, WIDE, useWideGrid } from "@/components/wide-layout";
 import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
@@ -86,6 +88,7 @@ export function CardSearch({
   const [selected, setSelected] = useState<Map<number, SearchResult>>(new Map());
   const [notice, setNotice] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const { list: portfolios, target } = usePortfolios();
   const request = useRef(0);
 
   useEffect(() => {
@@ -190,8 +193,10 @@ export function CardSearch({
     setAdding(true);
     try {
       const items = [...selected.values()].map((r) => ({ product_id: r.id, sub_type: r.sub_type ?? undefined }));
-      await api.addToPortfolio(items);
-      setNotice(`${items.length === 1 ? "Se agregó 1" : `Se agregaron ${items.length}`} a tu portafolio.`);
+      const dest = target;
+      await api.addToPortfolio(items, dest?.id);
+      refreshPortfolios();
+      setNotice(`${items.length === 1 ? "Se agregó 1" : `Se agregaron ${items.length}`} a ${dest && (portfolios?.length ?? 0) > 1 ? dest.name : "tu portafolio"}.`);
       stopSelecting();
     } catch (e) {
       setNotice((e as Error).message || "No se pudo agregar.");
@@ -404,9 +409,12 @@ export function CardSearch({
               <Pressable onPress={stopSelecting} hitSlop={6}><Text style={[s.link, { color: t.muted }]}>Cancelar</Text></Pressable>
             </View>
           </View>
-          <Pressable onPress={addSelected} disabled={adding || selected.size === 0} style={[s.primary, (adding || selected.size === 0) && { opacity: 0.45 }]}>
-            <Text style={s.primaryText}>{adding ? "Agregando…" : "Agregar al portafolio"}</Text>
-          </Pressable>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
+            <TargetButton t={t} compact />
+            <Pressable onPress={addSelected} disabled={adding || selected.size === 0} style={[s.primary, (adding || selected.size === 0) && { opacity: 0.45 }]}>
+              <Text style={s.primaryText}>{adding ? "Agregando…" : (portfolios?.length ?? 0) > 1 ? "Agregar" : "Agregar al portafolio"}</Text>
+            </Pressable>
+          </View>
         </View>
       )}
     </View>

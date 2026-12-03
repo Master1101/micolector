@@ -149,7 +149,8 @@ const styles = (t: Theme) =>
       flexDirection: "row", alignItems: "center", gap: 12, padding: 10,
       backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border,
     },
-    selected: { borderColor: t.accent, borderWidth: 2 },
+    // Lo seleccionado se pinta de lavanda (fondo y borde) para que se note de un vistazo.
+    selected: { borderColor: t.accent, borderWidth: 2, backgroundColor: t.accentSoft },
     thumb: { width: 52, height: 72, borderRadius: 4 },
     name: { color: t.text, fontSize: 15, fontWeight: "600" },
     muted: { color: t.muted, fontSize: 13 },

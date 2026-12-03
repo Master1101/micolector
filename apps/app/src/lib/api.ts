@@ -138,13 +138,22 @@ export const api = {
   login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/login", { email, password }),
   logout: () => request<{ ok: true }>("POST", "/auth/logout", {}),
   me: () => get<{ user: User }>("/me").then((r) => r.user),
-  portfolio: () => get<Portfolio>("/portfolio"),
-  portfolioHistory: (weeks = 26) => get<PortfolioHistory>(`/portfolio/history?weeks=${weeks}`),
-  portfolioSets: (set?: number) => get<SetProgress>(`/portfolio/sets${set ? `?set=${set}` : ""}`),
+  /** `p`: id de un portafolio o "all" (todos juntos). */
+  portfolio: (p: PortfolioKey = "all") => get<Portfolio>(`/portfolio?p=${p}`),
+  portfolioHistory: (weeks = 26, p: PortfolioKey = "all") => get<PortfolioHistory>(`/portfolio/history?weeks=${weeks}&p=${p}`),
+  portfolioSets: (set?: number, p: PortfolioKey = "all") => get<SetProgress>(`/portfolio/sets?p=${p}${set ? `&set=${set}` : ""}`),
+  portfolios: () => get<{ portfolios: PortfolioSummary[] }>("/portfolios").then((r) => r.portfolios),
+  createPortfolio: (name: string) => request<PortfolioSummary>("POST", "/portfolios", { name }),
+  renamePortfolio: (id: number, name: string) => request<{ ok: true }>("PATCH", `/portfolios/${id}`, { name }),
+  deletePortfolio: (id: number, moveTo?: number) =>
+    request<{ ok: true }>("DELETE", `/portfolios/${id}${moveTo ? `?move_to=${moveTo}` : ""}`),
+  moveItems: (ids: number[], portfolioId: number, copy = false) =>
+    request<{ moved: number }>("POST", "/portfolio/items/move", { ids, portfolio_id: portfolioId, copy }),
+  removeItems: (ids: number[]) => request<{ removed: number }>("POST", "/portfolio/items/delete", { ids }),
   matchLines: (lines: string[]) =>
     request<{ lines: { query: string; quantity: number; candidates: SearchResult[] }[] }>("POST", "/portfolio/match", { lines }),
-  addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[]) =>
-    request<{ added: number }>("POST", "/portfolio/items", { items }),
+  addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[], portfolioId?: number) =>
+    request<{ added: number; portfolio_id: number }>("POST", "/portfolio/items", { items, portfolio_id: portfolioId }),
   setQuantity: (id: number, quantity: number) => request<{ ok: true }>("PATCH", `/portfolio/items/${id}`, { quantity }),
   removeFromPortfolio: (id: number) => request<{ ok: true }>("DELETE", `/portfolio/items/${id}`),
   explore: (game?: number) => get<Explore>(`/explore${game ? `?game=${game}` : ""}`),
@@ -156,8 +165,12 @@ export const api = {
 
 export interface User { id: number; email: string; name: string | null; plan?: string }
 
+export type PortfolioKey = number | "all";
+
+export interface PortfolioSummary { id: number; name: string; items: number; cards: number; value: number }
+
 export interface PortfolioItem {
-  id: number; product_id: number; sub_type: string; quantity: number; added_at: string;
+  id: number; portfolio_id: number; portfolio_name: string; product_id: number; sub_type: string; quantity: number; added_at: string;
   name: string; number: string | null; rarity: string | null; is_card: boolean; image_url: string | null;
   set_id: number; set_name: string; game_name: string;
   market: number | null; market_prev: number | null; change_pct: number | null;
