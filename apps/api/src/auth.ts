@@ -3,6 +3,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { pool } from "./db.js";
+import { emailEnabled, esc, layout, sendEmail, siteUrl } from "./email.js";
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -175,6 +176,43 @@ export async function createResetToken(email: unknown): Promise<string | null> {
   return token;
 }
 
+const RESET_PER_HOUR = 3; // por cuenta
+const RESET_GLOBAL_PER_HOUR = 60; // en total, para no gastar la cuota diaria de Resend si alguien abusa
+
+/** "Olvidé mi contraseña": manda el link al correo. Responde igual exista o no la cuenta (no revela quién tiene cuenta). */
+export async function requestPasswordReset(body: { email?: unknown }) {
+  if (!emailEnabled() && process.env.NODE_ENV !== "test") {
+    throw new AuthError(503, "Por ahora no podemos mandar correos. Escríbenos desde Ayuda con el correo de tu cuenta.");
+  }
+  const e = normalizeEmail(body.email);
+  if (!e) throw new AuthError(400, "Escribe un correo válido.");
+  const { rows } = await pool.query<{ id: number; name: string | null; mine: number; total: number }>(
+    `select u.id::int, u.name,
+       (select count(*)::int from password_resets r where r.user_id = u.id and r.created_at > now() - interval '1 hour') as mine,
+       (select count(*)::int from password_resets r where r.created_at > now() - interval '1 hour') as total
+     from users u where lower(u.email) = $1`,
+    [e],
+  );
+  const u = rows[0];
+  if (!u || u.mine >= RESET_PER_HOUR || u.total >= RESET_GLOBAL_PER_HOUR) return { ok: true };
+  const token = await createResetToken(e);
+  if (!token) return { ok: true };
+  const link = `${siteUrl()}/restablecer?token=${token}`;
+  const hola = u.name ? `Hola ${esc(u.name)},` : "Hola,";
+  const sent = await sendEmail({
+    to: e,
+    subject: "Cambia tu contraseña de MiColector",
+    html: layout("Cambia tu contraseña", [
+      hola,
+      "Pediste cambiar la contraseña de tu cuenta. Usa el botón para elegir una nueva. El link sirve una sola vez y vence en 24 horas.",
+      "Si no fuiste tú, ignora este correo: tu contraseña sigue igual.",
+    ], { label: "Elegir nueva contraseña", url: link }),
+    text: `${u.name ? `Hola ${u.name},` : "Hola,"}\n\nPediste cambiar la contraseña de tu cuenta de MiColector. Abre este link para elegir una nueva (sirve una vez y vence en 24 horas):\n\n${link}\n\nSi no fuiste tú, ignora este correo.`,
+  });
+  if (!sent) throw new AuthError(502, "No pudimos mandar el correo. Intenta en unos minutos o escríbenos desde Ayuda.");
+  return { ok: true };
+}
+
 /** Cambia la contraseña con el token del link, cierra todas las sesiones y abre una nueva. */
 export async function resetPassword(body: { token?: unknown; password?: unknown }) {
   const password = checkPassword(body.password);
@@ -189,7 +227,7 @@ export async function resetPassword(body: { token?: unknown; password?: unknown 
        where token_hash = $1 and used_at is null and expires_at > now() returning user_id::int`,
       [sha256(token)],
     );
-    if (!rows[0]) throw new AuthError(400, "El link ya se usó o venció. Pide uno nuevo desde Ayuda.");
+    if (!rows[0]) throw new AuthError(400, "El link ya se usó o venció. Pide uno nuevo con \"¿Olvidaste tu contraseña?\".");
     userId = rows[0].user_id;
     await client.query("update users set password_hash = $2 where id = $1", [userId, hash]);
     await client.query("delete from sessions where user_id = $1", [userId]);

@@ -21,7 +21,7 @@ export default function Privacidad() {
           "Mantener el servicio seguro y corregir errores.",
           "No vendemos ni rentamos tus datos. No los usamos para publicidad de terceros.",
         ] },
-        { h: "Con quién los compartimos", p: ["Solo con los proveedores que nos dan la infraestructura (alojamiento del sitio y base de datos), que los tratan por cuenta nuestra. No hay otras transferencias, salvo que una autoridad lo requiera conforme a la ley."] },
+        { h: "Con quién los compartimos", p: ["Solo con los proveedores que nos dan la infraestructura (alojamiento del sitio, base de datos y envío de correos), que los tratan por cuenta nuestra. Te escribimos solo para lo que pides: el link para cambiar tu contraseña, los avisos de tus alertas de precio y las respuestas a tus mensajes de Ayuda. No hay otras transferencias, salvo que una autoridad lo requiera conforme a la ley."] },
         { h: "Tus derechos (ARCO)", p: [
           "Puedes acceder a tus datos, corregirlos, cancelarlos u oponerte a su uso, y retirar tu consentimiento. Desde la app puedes editar o borrar lo que guardas en tu portafolio y tus alertas, descargar tu colección en CSV y, en Mi cuenta, cambiar tus datos o borrar tu cuenta con todo lo que guardaste.",
           "Para cualquier otra solicitud, escríbenos desde la página de Ayuda eligiendo \"Mis datos (ARCO)\". Respondemos en un máximo de 20 días hábiles.",
