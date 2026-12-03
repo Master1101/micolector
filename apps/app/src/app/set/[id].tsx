@@ -1,11 +1,12 @@
 // Página de un set: valor total, cambio semanal y buscador de cartas dentro del set con filtros.
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CardSearch } from "@/components/card-search";
 import { LoadError } from "@/components/load-error";
+import { SetSkeleton } from "@/components/skeleton";
 import { SetProgressBox } from "@/components/set-progress";
 import { api, pct, type SetInfo } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
@@ -25,7 +26,7 @@ export default function SetScreen() {
   }, [id, attempt]);
 
   if (error) return <LoadError t={t} error={error} what="set" onRetry={() => setAttempt((n) => n + 1)} />;
-  if (!set) return <ActivityIndicator style={{ marginTop: 32 }} color={t.accent} />;
+  if (!set) return <SetSkeleton t={t} />;
 
   return (
     <>
@@ -71,7 +72,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <View style={box}>
           <Text style={label}>Valor (1 de cada carta)</Text>
-          <Text style={value}>{set.value == null ? "Sin precio" : money(set.value, { compact: true })}</Text>
+          <Text style={value}>{set.value != null ? money(set.value, { compact: true }) : set.cards === 0 ? "Aún sin cartas" : "Sin precio"}</Text>
         </View>
         <View style={box}>
           <Text style={label}>Cambio en la semana</Text>
