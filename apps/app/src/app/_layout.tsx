@@ -72,6 +72,9 @@ function RootStack() {
         <Stack.Screen name="planes" options={{ title: "Planes" }} />
         <Stack.Screen name="privacidad" options={{ title: "Aviso de privacidad" }} />
         <Stack.Screen name="terminos" options={{ title: "Términos de uso" }} />
+        <Stack.Screen name="cuenta" options={{ title: "Mi cuenta" }} />
+        <Stack.Screen name="ayuda" options={{ title: "Ayuda" }} />
+        <Stack.Screen name="restablecer" options={{ title: "Nueva contraseña" }} />
       </Stack>
       <InstallBanner bottom={wide ? 16 : 72} />
     </ThemeProvider>

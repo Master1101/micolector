@@ -139,7 +139,14 @@ export const api = {
     request<{ token: string; user: User }>("POST", "/auth/register", { email, password, name }),
   login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/login", { email, password }),
   logout: () => request<{ ok: true }>("POST", "/auth/logout", {}),
+  resetPassword: (token: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/reset", { token, password }),
   me: () => get<{ user: User }>("/me").then((r) => r.user),
+  updateMe: (name: string) => request<{ user: User }>("PATCH", "/me", { name }).then((r) => r.user),
+  changePassword: (current: string, next: string) =>
+    request<{ ok: true; closed_sessions: number }>("POST", "/me/password", { current, next }),
+  logoutOthers: () => request<{ ok: true; closed_sessions: number }>("POST", "/me/logout-others", {}),
+  deleteAccount: (password: string) => request<{ ok: true }>("POST", "/me/delete", { password }),
+  support: (m: { email?: string; topic: string; message: string; website?: string }) => request<{ ok: true }>("POST", "/support", m),
   /** `p`: id de un portafolio o "all" (todos juntos). */
   portfolio: (p: PortfolioKey = "all") => get<Portfolio>(`/portfolio?p=${p}`),
   portfolioHistory: (weeks = 26, p: PortfolioKey = "all") => get<PortfolioHistory>(`/portfolio/history?weeks=${weeks}&p=${p}`),

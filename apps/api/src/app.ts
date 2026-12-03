@@ -1,6 +1,9 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
-import { AuthError, login, logout, register, userFromHeader, type User } from "./auth.js";
+import {
+  AuthError, changePassword, deleteAccount, login, logout, logoutOthers, register, resetPassword, updateProfile, userFromHeader, type User,
+} from "./auth.js";
+import { createSupportMessage } from "./support.js";
 import { recordView } from "./analytics.js";
 import { cardMeta, pageTemplate, renderPage, setMeta, sitemap } from "./seo.js";
 import { matchLines } from "./batch.js";
@@ -106,7 +109,27 @@ export async function buildApp() {
     return { ok: true };
   });
 
+  // Restablecer contraseña con el link (token de un solo uso).
+  app.post<{ Body: { token?: unknown; password?: unknown } }>("/auth/reset", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    return resetPassword(req.body ?? {});
+  });
+
   app.get("/me", async (req, reply) => ({ user: await requireUser(req, reply) }));
+
+  // Mi cuenta: nombre, contraseña, cerrar otras sesiones y borrar la cuenta (derechos ARCO).
+  app.patch<{ Body: { name?: unknown } }>("/me", async (req, reply) => updateProfile((await requireUser(req, reply)).id, req.body ?? {}));
+  app.post<{ Body: { current?: unknown; next?: unknown } }>("/me/password", async (req, reply) =>
+    changePassword((await requireUser(req, reply)).id, req.body ?? {}, req.headers.authorization));
+  app.post("/me/logout-others", async (req, reply) => logoutOthers((await requireUser(req, reply)).id, req.headers.authorization));
+  app.post<{ Body: { password?: unknown } }>("/me/delete", async (req, reply) => deleteAccount((await requireUser(req, reply)).id, req.body ?? {}));
+
+  // Ayuda: el formulario de contacto guarda el mensaje (con o sin sesión).
+  app.post<{ Body: Record<string, unknown> }>("/support", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    const user = await userFromHeader(req.headers.authorization);
+    return reply.code(201).send(await createSupportMessage(req.body ?? {}, user));
+  });
 
   // ?p=<id> un portafolio, ?p=all o nada = todos juntos.
   app.get<{ Querystring: { p?: string } }>("/portfolio", async (req, reply) => {

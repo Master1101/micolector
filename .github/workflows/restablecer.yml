@@ -1,0 +1,28 @@
+name: Restablecer contraseña
+
+# Mientras no haya servicio de correo: genera un link para que una persona cambie su contraseña.
+# Actions › "Restablecer contraseña" › Run workflow › escribe el correo. El link sale en el resumen de la ejecución;
+# mándalo desde tu correo. Sirve una vez y vence en 24 horas.
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Correo de la cuenta"
+        required: true
+
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace api --include-workspace-root
+      - name: Generar link
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          EMAIL: ${{ inputs.email }}
+        run: npm run restablecer -w api -- "$EMAIL"
