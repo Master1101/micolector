@@ -1,0 +1,185 @@
+// One Piece (Japón): lee la lista oficial de cartas japonesa (fotos y qué salió en Japón) y la de Asia en inglés
+// (nombres en inglés, mismas series y mismos ids de carta), y las guarda como el juego 1068.
+// Es una lectura pública y lenta (una página por serie, con pausa). Si el sitio responde con bloqueo o verificación,
+// nos detenemos: no se evade.
+import { pool } from "../db.js";
+
+export const OP_JP_GAME = 1068;
+export const OP_EN_GAME = 68;
+const SET_OFFSET = 1_400_000_000;
+const JP = "https://www.onepiece-cardgame.com";
+const ASIA = "https://asia-en.onepiece-cardgame.com";
+const UA = "MiColectorBot/1.0 (+https://micolector.vercel.app)";
+
+export interface Series { id: number; name: string }
+export interface OfficialCard { key: string; number: string; rarity: string; type: string; name: string; image: string }
+
+const ENTITIES: Record<string, string> = { amp: "&", quot: '"', lt: "<", gt: ">", apos: "'", nbsp: " " };
+export function decode(s: string) {
+  return s
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m);
+}
+const text = (s: string) => decode(decode(s).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+
+/** Series del selector de la lista ("550118" = OP-18 en japonés, "556118" en Asia). */
+export function parseSeries(html: string): Series[] {
+  const select = html.match(/<select[^>]*name="series"[\s\S]*?<\/select>/)?.[0] ?? html;
+  return [...select.matchAll(/<option value="(\d{6})"[^>]*>([^<]*)/g)].map((m) => ({ id: Number(m[1]), name: text(m[2]) }));
+}
+
+/** Cartas de una página de serie: id con versión, número, rareza, tipo, nombre y foto (URL absoluta). */
+export function parseCards(html: string, base: string): OfficialCard[] {
+  const out: OfficialCard[] = [];
+  for (const m of html.matchAll(/<dl class="modalCol" id="([^"]+)">([\s\S]*?)<\/dl>/g)) {
+    const body = m[2];
+    const info = [...(body.match(/<div class="infoCol">([\s\S]*?)<\/div>/)?.[1] ?? "").matchAll(/<span>([^<]*)<\/span>/g)].map((x) => text(x[1]));
+    const name = text(body.match(/<div class="cardName">([\s\S]*?)<\/div>/)?.[1] ?? "");
+    const src = body.match(/<div class="frontCol">[\s\S]*?data-src="([^"]+)"/)?.[1];
+    if (!name || !info[0]) continue;
+    out.push({
+      key: decode(m[1]),
+      number: info[0],
+      rarity: info[1] ?? "",
+      type: info[2] ?? "",
+      name,
+      image: src ? new URL(decode(src), `${base}/cardlist/`).href : "",
+    });
+  }
+  return out;
+}
+
+/** "BOOSTER PACK -The Dominance Of God- [OP-18]" -> { name: "The Dominance Of God", code: "OP-18" }. */
+export function setName(raw: string) {
+  const code = raw.match(/\[([A-Z]+-?\d+)\]|【([A-Z]+-?\d+)】/);
+  let name = raw.replace(/\[[^\]]*\]|【[^】]*】/g, "").trim();
+  const inner = name.match(/-\s*(.+?)\s*-\s*$/);
+  if (inner) name = inner[1];
+  return { name: name.replace(/\s+/g, " ").trim(), code: code ? (code[1] ?? code[2]) : null };
+}
+
+/** Nombre con su versión: OP18-001 -> "Luffy"; _p1 -> "Luffy (Alternate Art)"; _p2 -> "Luffy (Alternate Art 2)".
+ *  Las reimpresiones (_r1) llevan el nombre normal: el set (Premium Booster) ya dice que es reimpresión. */
+export function variantName(name: string, key: string) {
+  const p = key.match(/_p(\d+)$/i);
+  if (!p) return name;
+  return Number(p[1]) === 1 ? `${name} (Alternate Art)` : `${name} (Alternate Art ${p[1]})`;
+}
+
+/** Página -> HTML. Lanza Blocked si el sitio bloquea o pide verificación. */
+export class Blocked extends Error {}
+export type Loader = (url: string) => Promise<string>;
+
+export const fetchLoader: Loader = async (url) => {
+  const r = await fetch(url, { headers: { "user-agent": UA, "accept-language": "ja,en" }, redirect: "follow" });
+  const html = await r.text();
+  if (r.status === 403 || r.status === 429 || r.status === 503 || /captcha|challenge-platform|cf-chl/i.test(html)) {
+    throw new Blocked(`${url} respondió ${r.status}`);
+  }
+  if (!r.ok) throw new Error(`${url} respondió ${r.status}`);
+  return html;
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function syncOnePieceJapan(opts: { load?: Loader; delayMs?: number; maxSeries?: number } = {}) {
+  const load = opts.load ?? fetchLoader;
+  const delay = opts.delayMs ?? 2000;
+  const jpIndex = await load(`${JP}/cardlist/`);
+  // De la serie más vieja a la más nueva: cada carta queda en el set donde salió primero (las reimpresiones de
+  // Premium Booster y las promos se quedan solo con sus versiones nuevas).
+  let series = parseSeries(jpIndex).sort((a, b) => a.id - b.id);
+  if (opts.maxSeries) series = series.slice(0, opts.maxSeries);
+  const stats = { series: 0, cards: 0, new: 0, blocked: false };
+
+  // Nombres en inglés de nuestra BD (One Piece de TCGplayer) por número, por si Asia no trae la carta.
+  const en = await pool.query<{ number: string; name: string }>(
+    `select distinct on (upper(number)) upper(number) as number, name
+     from products where game_id = $1 and is_card and number is not null and name not ilike '%(%' and name not ilike '% - %'
+     order by upper(number), length(name), id`,
+    [OP_EN_GAME],
+  );
+  const enByNumber = new Map(en.rows.map((r) => [r.number, r.name]));
+  const seen = new Set<string>();
+  // Nombre en inglés de Asia por número, de cualquier serie: sirve a las versiones que Asia no trae (promos japonesas).
+  const asiaByNumber = new Map<string, string>();
+
+  for (const s of series) {
+    try {
+      const jpHtml = await load(`${JP}/cardlist/?series=${s.id}`);
+      await sleep(delay);
+      // Asia usa la misma serie con 556 en vez de 550.
+      let asia: OfficialCard[] = [];
+      let asiaSeries: Series | undefined;
+      try {
+        const asiaHtml = await load(`${ASIA}/cardlist/?series=${s.id + 6000}`);
+        asia = parseCards(asiaHtml, ASIA);
+        asiaSeries = parseSeries(asiaHtml).find((x) => x.id === s.id + 6000);
+      } catch (e) {
+        if (e instanceof Blocked) throw e;
+        console.warn(`  Asia sin la serie ${s.id + 6000}:`, (e as Error).message);
+      }
+      await sleep(delay);
+      const asiaByKey = new Map(asia.map((c) => [c.key, c]));
+      for (const c of asia) if (!asiaByNumber.has(c.number.toUpperCase())) asiaByNumber.set(c.number.toUpperCase(), c.name);
+      const cards = parseCards(jpHtml, JP).filter((c) => !seen.has(c.key));
+      cards.forEach((c) => seen.add(c.key));
+      const { name, code } = setName(asiaSeries?.name ?? s.name);
+      const setId = SET_OFFSET + s.id;
+      await pool.query(
+        `insert into sets (id, game_id, name, abbreviation) values ($1, $2, $3, $4)
+         on conflict (id) do update set name = excluded.name, abbreviation = excluded.abbreviation, updated_at = now()`,
+        [setId, OP_JP_GAME, name, code],
+      );
+      if (cards.length) stats.new += await upsertCards(cards, setId, asiaByKey, asiaByNumber, enByNumber, `${JP}/cardlist/?series=${s.id}`);
+      stats.series++;
+      stats.cards += cards.length;
+      console.log(`  ${name}${code ? ` [${code}]` : ""}: ${cards.length} cartas`);
+    } catch (e) {
+      if (e instanceof Blocked) {
+        console.log(`La lista oficial nos frenó (${e.message}): nos detenemos aquí.`);
+        stats.blocked = true;
+        break;
+      }
+      console.error(`  falló la serie ${s.id}:`, (e as Error).message);
+    }
+  }
+  return stats;
+}
+
+async function upsertCards(cards: OfficialCard[], setId: number, asia: Map<string, OfficialCard>, asiaByNumber: Map<string, string>, enByNumber: Map<string, string>, sourceUrl: string) {
+  const keys = cards.map((c) => c.key);
+  const ins = await pool.query(
+    `insert into jp_products (source, card_key, product_id)
+     select 'onepiece', k, nextval('jp_product_ids') from unnest($1::text[]) k
+     on conflict do nothing returning card_key`,
+    [keys],
+  );
+  const ids = await pool.query<{ card_key: string; product_id: number }>(
+    "select card_key, product_id from jp_products where source = 'onepiece' and card_key = any($1)",
+    [keys],
+  );
+  const idByKey = new Map(ids.rows.map((r) => [r.card_key, r.product_id]));
+  const rows = cards.map((c) => {
+    const num = c.number.toUpperCase();
+    const base = asia.get(c.key)?.name ?? asiaByNumber.get(num) ?? enByNumber.get(num) ?? c.name;
+    const name = variantName(base, c.key);
+    return {
+      id: idByKey.get(c.key), game_id: OP_JP_GAME, set_id: setId, name, clean_name: name, number: c.number,
+      rarity: c.rarity || null, is_card: true, image_url: c.image || null, tcgplayer_url: null,
+      extended: { jp_name: c.name, card_key: c.key, type: c.type, source_url: sourceUrl },
+    };
+  });
+  await pool.query(
+    `insert into products (id, game_id, set_id, name, clean_name, number, rarity, is_card, image_url, tcgplayer_url, extended, updated_at)
+     select id, game_id, set_id, name, clean_name, number, rarity, is_card, image_url, tcgplayer_url, extended, now()
+     from jsonb_to_recordset($1::jsonb) as x(id int, game_id int, set_id int, name text, clean_name text, number text,
+       rarity text, is_card boolean, image_url text, tcgplayer_url text, extended jsonb)
+     on conflict (id) do update set
+       set_id = excluded.set_id, name = excluded.name, clean_name = excluded.clean_name, number = excluded.number,
+       rarity = excluded.rarity, image_url = excluded.image_url, extended = excluded.extended, updated_at = now()`,
+    [JSON.stringify(rows)],
+  );
+  return ins.rowCount ?? 0;
+}

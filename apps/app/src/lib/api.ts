@@ -71,6 +71,9 @@ export interface Card {
   game_id: number; game_name: string; prices: Price[]; history: HistoryPoint[];
   stats: { ret_1w: number | null; ret_4w: number | null; ret_8w: number | null; vol: number | null;
            avg_8w: number | null; vs_avg: number | null; weeks: number } | null;
+  /** La misma carta (mismo número) en el otro idioma: One Piece en inglés <-> One Piece (Japón). */
+  other_versions?: { lang: "jp" | "en"; game_id: number;
+    cards: { id: number; name: string; image_url: string | null; set_name: string; market: number | null }[] } | null;
 }
 
 /** Error de la API con el mensaje en español que manda el servidor. */
@@ -240,9 +243,9 @@ export interface EbaySales {
   fetched_at: string | null;
 }
 
-/** Juegos con versión japonesa propia (igual que en la API). 85 = Pokémon (Japón), que solo es japonés. */
-export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86]);
-export const JP_ONLY_GAME = 85;
+/** Juegos con versión japonesa propia (igual que en la API). 85 = Pokémon (Japón) y 1068 = One Piece (Japón), solo japoneses. */
+export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86, 1068]);
+export const JP_ONLY_GAMES = new Set([85, 1068]);
 
 /** Alerta de precio (precios en USD). triggered_at queda la primera vez que el precio cruza el objetivo. */
 export interface PriceAlert {
