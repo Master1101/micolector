@@ -8,6 +8,19 @@ export const SALES = 3;
 export interface Sale { price: number; date: string | null; title: string }
 
 export type Lang = "en" | "jp";
+/** '' = sin certificar; 'psa10', 'psa9'... = certificada por PSA con ese grado (solo PSA). */
+export type Grade = "" | `psa${number}`;
+
+/** Grado de una variante del portafolio ("PSA 10" -> 'psa10'), '' si no es certificada o null si no es válida. */
+export function gradeOf(subType: string): Grade | null {
+  if (!/^psa/i.test(subType.trim())) return "";
+  const m = subType.trim().match(/^PSA\s?(10|[1-9])$/i);
+  return m ? (`psa${m[1]}` as Grade) : null;
+}
+/** 'psa10' -> "PSA 10". */
+export const gradeLabel = (g: Grade) => (g ? `PSA ${g.slice(3)}` : "");
+/** Juegos sin TCGplayer (lista oficial japonesa): su precio principal es la mediana de eBay. */
+export const EBAY_PRICED_GAMES = new Set([1063, 1068, 1080, 1081, 1086]);
 
 /** Pokémon (Japón) y los juegos japoneses de lista oficial (10xx): sus cartas siempre son la versión japonesa. */
 export const JP_ONLY_GAMES = new Set([85, 1063, 1068, 1080, 1081, 1086]);
@@ -23,6 +36,8 @@ export function langFor(gameId: number, wanted: Lang): Lang | null {
 
 // Fuera de la búsqueda: certificadas, lotes y falsas. En inglés también se quitan las japonesas.
 const EXCLUDE = ["psa", "bgs", "cgc", "sgc", "pcg", "graded", "lot", "proxy", "custom"];
+// Certificadas: fuera las de otras casas (BGS, CGC...).
+const EXCLUDE_GRADED = ["bgs", "cgc", "sgc", "pcg", "beckett", "lot", "proxy", "custom"];
 const JP_WORDS = /\b(japan|japanese|jpn|jp|japon[eé]s)\b|japon[eé]s|日本/i;
 
 // Versiones de una misma carta que comparten número (One Piece, Fusion World...) y valen muy distinto:
@@ -64,20 +79,28 @@ export function cleanName(name: string, number: string | null) {
 }
 
 /** Texto de búsqueda: nombre sin paréntesis ni " - número" + número (o el set), "japanese" si es la versión japonesa. */
-export function ebayQuery(name: string, number: string | null, setName: string, lang: Lang = "en") {
+export function ebayQuery(name: string, number: string | null, setName: string, lang: Lang = "en", grade: Grade = "") {
   const clean = cleanName(name, number);
   const words = [clean, number || setName];
+  if (grade) words.push(`"${gradeLabel(grade)}"`);
   if (lang === "jp") words.push("japanese");
-  words.push(...EXCLUDE.map((w) => `-${w}`));
+  words.push(...(grade ? EXCLUDE_GRADED : EXCLUDE).map((w) => `-${w}`));
   if (lang === "en") words.push("-japanese", "-japan");
   return words.join(" ");
 }
 
 /** ¿La venta sí es de la carta que buscamos? eBay a veces ignora las palabras excluidas, así que revisamos el título. */
-export function keepSale(title: string, lang: Lang, cardName?: string, setName?: string, number?: string | null) {
+export function keepSale(title: string, lang: Lang, cardName?: string, setName?: string, number?: string | null, grade: Grade = "") {
   if (cardName && !sameVariant(cardName, title, setName)) return false;
   // Si la carta tiene un número claro (FB01-037, 4/102), la venta debe traerlo: fuera lotes de set y otras cartas.
   if (number && (number.length >= 3 || /[^a-z0-9]/i.test(number)) && !hasNumber(title, number)) return false;
+  if (grade) {
+    // Solo PSA con ese grado exacto ("PSA 10", "PSA10", "PSA GEM MINT 10"), sin otras casas ni lotes.
+    const n = grade.slice(3);
+    if (!new RegExp(`\\bPSA\\s?(?:(?:gem\\s)?mint\\s|nm-mt\\s|nm\\s|ex-mt\\s)?${n}(?![0-9.])`, "i").test(title)) return false;
+    if (/\b(bgs|cgc|sgc|pcg|beckett|tag\s?\d+|ace\s?\d+|lot|proxy|custom|\d+\s?cards?|set of \d+)\b/i.test(title)) return false;
+    return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
+  }
   // Certificadas (PSA, TAG 9, ACE 10...) y lotes ("10 Cards", "3 set", "set of 4").
   if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|tag\\s?\\d+|ace\\s?\\d+|\\d+\\s?cards?|\\d+\\s?set|set of \\d+|x\\s?[2-9]|[2-9]\\s?x)\\b`, "i").test(title)) return false;
   return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
@@ -170,11 +193,39 @@ export async function getEbay(productId: number, wanted: Lang = "en") {
   const lang = langFor(game.rows[0].game_id, wanted);
   if (!lang) return "no_jp" as const;
   const { rows } = await pool.query(
-    `insert into ebay_sales (product_id, lang) values ($1, $2)
-     on conflict (product_id, lang) do update set requested_at = now()
+    `insert into ebay_sales (product_id, lang, grade, priority) values ($1, $2, '', 1)
+     on conflict (product_id, lang, grade) do update set requested_at = now(), priority = least(ebay_sales.priority, 1)
      returning status, avg_price::float8 as avg, sales, fetched_at, query`,
     [productId, lang],
   );
   const r = rows[0];
   return { lang, status: r.status as string, avg: r.avg as number | null, sales: (r.sales as Sale[]).slice(0, SALES), fetched_at: r.fetched_at, query: r.query };
+}
+
+/** Grados que se piden solos al abrir la ficha; los demás se piden al guardar la carta así en un portafolio. */
+export const VIEW_GRADES: Grade[] = ["psa10"];
+
+/** Para el cuadro "Gradeadas (PSA)" de la ficha: lo guardado de cada grado, y pide PSA 10 si falta o es viejo. */
+export async function getGraded(productId: number) {
+  const game = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [productId]);
+  if (!game.rows[0]) return null;
+  const lang = langFor(game.rows[0].game_id, "en")!;
+  await pool.query(
+    `insert into ebay_sales (product_id, lang, grade, priority) select $1, $2, g, 1 from unnest($3::text[]) g
+     on conflict (product_id, lang, grade) do update set requested_at = now(), priority = least(ebay_sales.priority, 1)`,
+    [productId, lang, VIEW_GRADES],
+  );
+  const { rows } = await pool.query(
+    `select grade, status, avg_price::float8 as avg, sales, fetched_at from ebay_sales
+     where product_id = $1 and lang = $2 and grade <> ''
+     order by substr(grade, 4)::int desc`,
+    [productId, lang],
+  );
+  return {
+    lang,
+    grades: rows.map((r) => ({
+      grade: r.grade as Grade, label: gradeLabel(r.grade), status: r.status as string, avg: r.avg as number | null,
+      sales: (r.sales as Sale[]).slice(0, SALES), fetched_at: r.fetched_at,
+    })),
+  };
 }

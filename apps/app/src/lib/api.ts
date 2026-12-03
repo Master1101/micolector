@@ -130,6 +130,7 @@ export const api = {
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
   ebay: (id: number, lang: "en" | "jp" = "en") => get<EbaySales>(`/cards/${id}/ebay${lang === "jp" ? "?lang=jp" : ""}`),
+  graded: (id: number) => get<Graded>(`/cards/${id}/graded`),
   alerts: () => get<Alerts>("/alerts"),
   createAlert: (a: { product_id: number; sub_type?: string; direction: "below" | "above"; target: number }) =>
     request<{ id: number }>("POST", "/alerts", a),
@@ -259,6 +260,15 @@ export interface PortfolioHistory {
 }
 
 /** Últimas ventas en eBay (precios en USD). pending = aún no se consultan; none = sin ventas; blocked/error = no se pudo. */
+/** Certificadas PSA de una carta: mediana de sus últimas 3 ventas en eBay por grado. */
+export interface Graded {
+  lang: "en" | "jp";
+  grades: { grade: string; label: string; status: EbaySales["status"]; avg: number | null; sales: EbaySales["sales"]; fetched_at: string | null }[];
+}
+
+/** Variante certificada del portafolio ("PSA 10"): su precio viene de eBay, no de TCGplayer. */
+export const isGraded = (subType: string) => /^PSA\s?\d+$/i.test(subType);
+
 export interface EbaySales {
   lang: "en" | "jp";
   status: "pending" | "ok" | "none" | "blocked" | "error";

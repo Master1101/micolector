@@ -131,7 +131,7 @@ export async function getFilters(game: number, set?: number) {
     pool.query(
       `select c.sub_type as value, count(*)::int as count from prices_current c
        join products p on p.id = c.product_id
-       where p.game_id = $1 ${bySet} group by c.sub_type order by count(*) desc limit 20`,
+       where p.game_id = $1 ${bySet} and c.sub_type !~ '^PSA ' group by c.sub_type order by count(*) desc limit 20`,
       args,
     ),
   ]);
