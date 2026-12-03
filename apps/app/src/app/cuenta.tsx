@@ -99,7 +99,7 @@ export default function Cuenta() {
         <Field t={t} label="Nueva contraseña (8 o más caracteres)" password value={next} onChangeText={setNext} autoComplete="new-password" onSubmitEditing={savePassword} />
         <Notice t={t} msg={passMsg} />
         <Button t={t} label="Cambiar contraseña" onPress={savePassword} busy={busy === "pass"} />
-        <Text style={{ color: t.muted, fontSize: 13 }}>¿Olvidaste tu contraseña? Escríbenos desde <Link href="/ayuda" style={{ color: t.accent }}>Ayuda</Link> con el correo de tu cuenta.</Text>
+        <Link href="/olvide" style={{ color: t.accent, fontSize: 13 }}>¿Olvidaste tu contraseña?</Link>
       </Section>
 
       <Section t={t} title="Sesiones" desc="¿Entraste en una computadora que no es tuya? Cierra la sesión en todos los demás dispositivos.">

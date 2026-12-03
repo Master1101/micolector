@@ -75,6 +75,7 @@ function RootStack() {
         <Stack.Screen name="cuenta" options={{ title: "Mi cuenta" }} />
         <Stack.Screen name="ayuda" options={{ title: "Ayuda" }} />
         <Stack.Screen name="restablecer" options={{ title: "Nueva contraseña" }} />
+        <Stack.Screen name="olvide" options={{ title: "Olvidé mi contraseña" }} />
       </Stack>
       <InstallBanner bottom={wide ? 16 : 72} />
     </ThemeProvider>

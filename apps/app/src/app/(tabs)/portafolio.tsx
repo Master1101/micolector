@@ -76,7 +76,7 @@ function AuthForm({ t }: { t: Theme }) {
         </View>
         {error && <Text style={{ color: t.down }}>{error}</Text>}
         {mode === "login" && (
-          <Link href="/ayuda" style={[s.muted, { color: t.accent, fontSize: 13 }]}>¿Olvidaste tu contraseña?</Link>
+          <Link href={{ pathname: "/olvide", params: email ? { email } : {} }} style={[s.muted, { color: t.accent, fontSize: 13 }]}>¿Olvidaste tu contraseña?</Link>
         )}
         {mode === "register" && (
           <Text style={[s.muted, { fontSize: 12 }]}>

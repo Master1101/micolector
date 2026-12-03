@@ -1,6 +1,7 @@
 name: Restablecer contraseña
 
-# Mientras no haya servicio de correo: genera un link para que una persona cambie su contraseña.
+# Respaldo por si el correo (Resend) falla: genera un link para que una persona cambie su contraseña.
+# Lo normal ya es que la persona lo pida sola en "¿Olvidaste tu contraseña?".
 # Actions › "Restablecer contraseña" › Run workflow › escribe el correo. El link sale en el resumen de la ejecución;
 # mándalo desde tu correo. Sirve una vez y vence en 24 horas.
 on:

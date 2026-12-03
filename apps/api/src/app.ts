@@ -1,13 +1,14 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import {
-  AuthError, changePassword, deleteAccount, login, logout, logoutOthers, register, resetPassword, updateProfile, userFromHeader, type User,
+  AuthError, changePassword, deleteAccount, login, logout, logoutOthers, register, requestPasswordReset, resetPassword, updateProfile, userFromHeader, type User,
 } from "./auth.js";
 import { createSupportMessage } from "./support.js";
 import { recordView } from "./analytics.js";
 import { cardMeta, pageTemplate, renderPage, setMeta, sitemap } from "./seo.js";
 import { matchLines } from "./batch.js";
-import { createAlert, deleteAlert, listAlerts, markAlertsSeen } from "./alerts.js";
+import { createAlert, deleteAlert, emailTriggeredAlerts, listAlerts, markAlertsSeen } from "./alerts.js";
+import { emailEnabled } from "./email.js";
 import { pool } from "./db.js";
 import { ebayQuery, getEbay, getGraded, type Grade, type Lang, saleFromParts } from "./ebay.js";
 import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.js";
@@ -112,6 +113,12 @@ export async function buildApp() {
     return { ok: true };
   });
 
+  // "Olvidé mi contraseña": manda el link por correo.
+  app.post<{ Body: { email?: unknown } }>("/auth/forgot", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    return requestPasswordReset(req.body ?? {});
+  });
+
   // Restablecer contraseña con el link (token de un solo uso).
   app.post<{ Body: { token?: unknown; password?: unknown } }>("/auth/reset", async (req, reply) => {
     reply.header("cache-control", "no-store");
@@ -159,6 +166,16 @@ export async function buildApp() {
     const game = Number(req.body?.game);
     return matchLines(req.body?.lines, Number.isInteger(game) && game > 0 ? game : undefined);
   });
+  // Cron diario de Vercel: avisa por correo las alertas cumplidas. Cada alerta se avisa una sola vez,
+  // así que llamarla de más no hace daño; con CRON_SECRET puesto en Vercel solo la acepta del cron.
+  app.get("/cron/avisos", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    const secret = process.env.CRON_SECRET;
+    if (secret && req.headers.authorization !== `Bearer ${secret}`) return reply.code(401).send({ error: "No autorizado." });
+    if (!emailEnabled()) return { sent: 0, pending: 0, email: false };
+    return emailTriggeredAlerts();
+  });
+
   app.get("/alerts", async (req, reply) => listAlerts((await requireUser(req, reply)).id));
   app.post<{ Body: Record<string, unknown> }>("/alerts", async (req, reply) => {
     const user = await requireUser(req, reply);
