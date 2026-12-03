@@ -1,0 +1,140 @@
+# Beta 1: qué está listo y qué falta
+
+Actualizado: 3 de diciembre de 2026.
+
+Sitio: https://micolector.vercel.app · Repo: github.com/Master1101/micolector
+
+## Lo que ya funciona
+
+- **Precios** de 20 juegos (TCGCSV), cada lunes 4 a.m. CDMX. Historial semanal, Explorar, páginas de set, filtros y búsqueda.
+- **Cuentas**: registro, entrar, salir, cambiar nombre y contraseña, cerrar otras sesiones, borrar la cuenta.
+- **Olvidé mi contraseña**: manda el link por correo si Resend está prendido. Si no, el flujo manual de GitHub › Actions › "Restablecer contraseña".
+- **Portafolio**: varios portafolios, agregar una o varias cartas, en lote, mover, copiar, quitar, cantidades, PSA, valor y gráfica por semana, sets, CSV.
+- **Bienvenida**: una cuenta nueva ve "Primeros pasos" (agregar cartas, poner alertas, ver el valor cada lunes).
+- **Alertas de precio**: 1 gratis. Avisan en la app, y por correo si Resend está prendido.
+- **eBay**: extensión semanal (docs/ebay-extension.md).
+- **Escaneo** en la web.
+- **Planes** en /planes ("Muy pronto" hasta tener cobro). **Ayuda** con formulario. **Privacidad y términos** (docs/legal.md).
+- **SEO**: título propio por carta y set, sitemap.xml, robots.txt, metas para compartir links.
+- **Web instalable** (PWA) en Android y iPhone.
+- **Analítica anónima** y **resumen semanal** (visitas, cuentas nuevas, mensajes de Ayuda y errores) en GitHub › Actions › "Sincronización semanal".
+
+## Cómo sabemos que no se rompe
+
+- **CI en cada PR y en main** (GitHub › Actions › CI):
+  - Pruebas de la API contra Postgres real: cuentas, portafolio, alertas, correos, SEO, eBay y errores.
+  - Revisión de tipos de la API y de la app.
+  - **Prueba e2e en navegador** (`e2e/flujos.test.mjs`). Arma la web y recorre esto: crear cuenta, buscar, agregar, alerta, CSV, otro portafolio, mover, quitar, salir y volver a entrar, olvidé mi contraseña y páginas públicas. Falla si una pantalla truena o la API da error 500. Si falla, deja capturas en el artefacto `e2e-fallas`.
+- **Publicar en Vercel** (en cada merge): respalda cuentas y portafolios, aplica migraciones, despliega y revisa el sitio en vivo.
+- **Monitoreo de errores propio** (sin cuentas extra):
+  - Guarda los errores del servidor (500) y de la web (pantallas que truenan) en la tabla `app_errors`, agrupados y sin datos personales.
+  - Si una pantalla truena, el usuario ve "Algo salió mal · Reintentar" en vez de una página en blanco.
+  - Los ves cada lunes en el resumen semanal. Si pones `ADMIN_EMAIL` (paso 2), también te llega un correo diario cuando hubo errores.
+  - Para verlos al momento en Neon: `select source, count, last_seen, route, message from app_errors order by last_seen desc limit 20;`
+
+## Lo que te falta a ti, en orden
+
+Cada paso dice cuánto cuesta y cuánto tarda. Los primeros 3 bastan para abrir la beta gratis a amigos. Los demás hacen falta para cobrar y para las tiendas.
+
+### 1. Tus datos en el aviso de privacidad (5 min, gratis)
+
+La ley pide nombre y domicilio del responsable.
+
+1. Abre `apps/app/src/components/legal-info.ts` en GitHub (lápiz para editar).
+2. Llena tu nombre completo, tu domicilio (puede ser fiscal) y un correo público.
+3. "Commit changes" a main. Se publica solo.
+
+Si prefieres, pásame los datos y lo hago yo.
+
+### 2. Correo con Resend (20 min, gratis hasta 3,000 correos al mes)
+
+Sirve para "olvidé mi contraseña", los avisos de alertas, los mensajes de Ayuda y el aviso diario de errores.
+
+1. Compra un dominio (paso 3). Sin dominio propio, Resend solo entrega a tu propio correo.
+2. Crea tu cuenta en https://resend.com › Domains › Add Domain. Copia los registros DNS que te da en tu proveedor del dominio y espera a que diga "Verified".
+3. En Resend › API Keys › Create, con permiso "Sending access". Cópiala.
+4. En Vercel › micolector › Settings › Environment Variables (Production), agrega:
+   - `RESEND_API_KEY` = la key
+   - `EMAIL_FROM` = `MiColector <avisos@tudominio.com>`
+   - `SUPPORT_TO` = tu correo, para los mensajes de Ayuda
+   - `ADMIN_EMAIL` = tu correo, para el aviso diario de errores
+   - `CRON_SECRET` = cualquier texto largo al azar (protege el cron diario)
+   - `SITE_URL` = `https://tudominio.com`, cuando ya tengas el dominio
+5. GitHub › Actions › "Publicar en Vercel" › Run workflow, para que tome las variables.
+
+Detalle: docs/correo.md.
+
+### 3. Dominio propio (10 min, unos $200 a $400 MXN al año)
+
+1. Cómpralo, por ejemplo en Cloudflare, Namecheap o Porkbun. Un .com o .mx.
+2. En Vercel › micolector › Settings › Domains › Add, escribe el dominio y sigue sus instrucciones de DNS.
+3. Avísame y cambio las ligas fijas (`micolector.vercel.app` en el sitemap, robots.txt, los correos y la revisión de "Publicar en Vercel").
+4. Opcional: en Google Search Console agrega el dominio y envía `https://tudominio.com/sitemap.xml`.
+
+### 4. Hosting para cobrar: Vercel Pro (5 min, US$20 al mes)
+
+Según las reglas de uso de Vercel, el plan Hobby (gratis) es para uso personal y no comercial. En cuanto cobres la suscripción, pásate a Pro.
+
+- Pro cuesta US$20 al mes por un asiento e incluye US$20 de uso.
+- En Vercel › Settings › Billing › Upgrade to Pro.
+- No hay que cambiar nada del código.
+
+Alternativa más barata si un día hace falta: Cloudflare Pages + Workers. Es trabajo de unos días, me avisas.
+
+### 5. Base de datos: Neon de pago (5 min, pago por uso)
+
+El plan gratis tiene 1 GB por proyecto. El historial crece unos 60 MB por semana, así que alcanza para unas 10 semanas desde el 2 de diciembre, o sea hasta mediados de febrero de 2027.
+
+1. Neon › Billing › cambia a **Launch**. No tiene mínimo mensual: unos US$0.35 por GB al mes y US$0.106 por hora de cómputo.
+2. Con ~1.5 GB y poco tráfico serían unos US$5 a US$15 al mes.
+3. Pon un límite de gasto en Neon › Billing si quieres dormir tranquilo.
+
+Revisa el tamaño en Neon › Monitoring. Si quieres gastar menos, puedo hacer que el historial viejo se guarde por mes en vez de por semana.
+
+### 6. Cobro de la suscripción: elige proveedor (meta 7)
+
+Ya están listos /planes ($99 al mes, $990 al año, IVA incluido) y las reglas que el cobro debe cumplir (docs/legal.md). Falta elegir la cuenta de pagos y que yo la conecte.
+
+| Proveedor | Tarjeta con cobro automático | OXXO | SPEI | Nota |
+| :--- | :--- | :--- | :--- | :--- |
+| **Stripe México** | Sí (Billing) | Sí, pero solo pago único: no se renueva solo | Sí (transferencia bancaria) | La mejor API y el mejor portal de cliente. **Recomendado.** |
+| Mercado Pago | Sí (suscripciones) | Sí, pago único | Sí | Mucha gente ya tiene cuenta. API menos cómoda. |
+| Conekta | Sí | Sí | Sí | Mexicano, buen soporte de OXXO y SPEI. |
+
+En todos, OXXO y SPEI quedan como "paga un mes o un año" sin renovación automática. Así ya lo dicen los términos.
+
+Qué haces tú:
+
+1. Crea la cuenta (Stripe: https://dashboard.stripe.com/register, país México). Pide tu RFC y una cuenta bancaria a tu nombre.
+2. Activa en Settings › Payment methods: Tarjeta, OXXO y Transferencia bancaria (SPEI).
+3. Crea las llaves en Developers › API keys. Ponlas tú en Vercel como `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET`. No me las pases por chat.
+4. Avísame y conecto el cobro: checkout, webhook que cambia `users.plan`, botón de cancelar en Mi cuenta y aviso 5 días antes de renovar.
+
+Antes de cobrar, revisa el paso 8 con un abogado.
+
+### 7. App en las tiendas (meta 9)
+
+- **Expo** (gratis): crea una cuenta en https://expo.dev. Con ella armo las apps de Android e iOS con EAS.
+- **Google Play**: US$25 una sola vez. Sigue https://play.google.com/console y verifica tu identidad (puede tardar días).
+- **Apple Developer**: US$99 al año. Sigue https://developer.apple.com/programs/enroll/. También pide verificación.
+- Las tiendas cobran 15% de las suscripciones hechas dentro de la app. Lo normal es cobrar dentro de la app con RevenueCat, o solo mostrar los precios y cobrar en la web, según lo que permita cada tienda en México. Lo decidimos cuando lleguemos.
+- Mientras tanto, la web instalable (PWA) ya sirve como app.
+- Más detalle: docs/celular.md y la sección de tiendas de docs/legal.md.
+
+### 8. Revisión de un abogado (antes de cobrar)
+
+Llévale docs/legal.md: tiene 7 puntos concretos (persona física o RFC, registro del contrato de adhesión en Profeco, derecho de revocación, datos en EE. UU., edad mínima, uso de precios e imágenes, facturación CFDI).
+
+### 9. Opcionales
+
+- **eBay**: prueba la extensión (docs/ebay-extension.md).
+- **Entrar con Google o Apple**: necesita un proyecto de Google Cloud a tu nombre y la cuenta de Apple Developer.
+- **Respaldo extra**: cada publicación deja `respaldo-<commit>` en GitHub › Actions (90 días). Neon también guarda historial de la base (restauración a un punto en el tiempo, más días en plan de pago).
+
+## Para abrir la beta
+
+Cuando tengas los pasos 1 a 3:
+
+1. Revisa en vivo, en tu celular y en tu compu: crear cuenta, agregar cartas, una alerta y "olvidé mi contraseña" con tu correo.
+2. Comparte el link con 10 a 20 coleccionistas.
+3. El lunes siguiente mira el resumen semanal (visitas, cuentas, mensajes y errores) y pásame lo raro.

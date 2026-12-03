@@ -406,12 +406,40 @@ function PortfolioView({ t }: { t: Theme }) {
       <Text style={s.muted}>Nada de tu portafolio coincide con estos filtros.</Text>
       {clearLink}
     </View>
-  ) : (
+  ) : active && several ? (
     <View style={{ alignItems: "center", gap: 10, marginTop: 24 }}>
-      <Text style={s.muted}>{active && several ? `${active.name} está vacío.` : "Tu portafolio está vacío."}</Text>
+      <Text style={s.muted}>{`${active.name} está vacío.`}</Text>
       <Text style={[s.muted, { textAlign: "center" }]}>En Buscar o Explorar, toca "Seleccionar", elige varias y agrégalas; o usa el botón de la ficha de cada carta.</Text>
       <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>Buscar cartas</Text></Pressable>
       <Pressable onPress={() => router.push("/lote")}><Text style={s.link}>o pega tu lista y agrégalas en lote</Text></Pressable>
+    </View>
+  ) : (
+    // Primeros pasos para una cuenta nueva: qué hacer y dónde.
+    <View style={{ alignItems: "center", gap: 14, marginTop: 24, paddingHorizontal: 8 }}>
+      <Text style={{ color: t.text, fontSize: 20, fontFamily: t.display, textAlign: "center" }}>Bienvenido a tu portafolio</Text>
+      <Text style={[s.muted, { textAlign: "center", maxWidth: 520 }]}>Así le sacas provecho en 3 pasos:</Text>
+      <View style={{ gap: 10, width: "100%", maxWidth: 560 }}>
+        {[
+          { n: "1", title: "Agrega tus cartas", desc: "Búscalas por nombre, escanéalas con la cámara o pega tu lista completa.", go: "/buscar", label: "Buscar cartas" },
+          { n: "2", title: "Pon alertas de precio", desc: "En la ficha de cualquier carta usa «Alerta de precio» y te avisamos cuando suba o baje a tu precio.", go: null, label: "" },
+          { n: "3", title: "Mira cuánto vale", desc: "Los precios se actualizan cada lunes. Aquí verás el valor total y cómo cambia cada semana.", go: null, label: "" },
+        ].map((step) => (
+          <View key={step.n} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14 }}>
+            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.accent, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: t.accentText, fontWeight: "700" }}>{step.n}</Text>
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }}>{step.title}</Text>
+              <Text style={s.muted}>{step.desc}</Text>
+            </View>
+          </View>
+        ))}
+      </View>
+      <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>Buscar cartas</Text></Pressable>
+      <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
+        <Pressable onPress={() => router.push("/escanear")}><Text style={s.link}>Escanear una carta</Text></Pressable>
+        <Pressable onPress={() => router.push("/lote")}><Text style={s.link}>Pegar mi lista</Text></Pressable>
+      </View>
     </View>
   );
 

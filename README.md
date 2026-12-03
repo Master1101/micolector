@@ -2,6 +2,8 @@
 
 App de precios de cartas TCG (web, Android e iOS).
 
+**Beta 1:** qué está listo y qué falta, paso a paso, en [docs/beta1.md](docs/beta1.md).
+
 Todas las búsquedas de los usuarios consultan **solo nuestra base de datos**. Esa base se llena una vez por semana desde [TCGCSV](https://tcgcsv.com), que publica los precios de TCGplayer para todos los juegos (Pokémon, Magic, One Piece, Yu-Gi-Oh!, Lorcana y más).
 
 ## Estructura
@@ -74,3 +76,19 @@ La columna `source` en los precios deja lugar para eBay (promedio de las última
 - **Vercel** sirve la web y la API en el mismo dominio (`/api/*`). `npm run vercel-build` arma `.vercel/output` con la [Build Output API](https://vercel.com/docs/build-output-api): la web estática y la API empaquetada como una sola función. En Vercel van las variables `DATABASE_URL` (conexión *pooled* de Neon) y `PG_POOL_MAX=3`.
 - **Neon** (Postgres). Cabe en el plan gratis (0.5 GB) al inicio; el historial semanal lo va llenando, así que en unas semanas hay que pasar al plan de pago por uso.
 - **GitHub Actions** corre `sync-semanal.yml` con el secreto `DATABASE_URL` (conexión directa de Neon).
+
+## Prueba e2e (navegador)
+
+`e2e/flujos.test.mjs` recorre la web como un usuario: crear cuenta, buscar, agregar, alerta, CSV, portafolios, salir/entrar y "olvidé mi contraseña". Corre en CI (job `e2e`). En local:
+
+```bash
+EXPO_PUBLIC_API_URL=/api npm run build:web -w app
+npx tsx e2e/seed.mts                       # datos de prueba
+npm run api &                              # API en :3001
+node e2e/serve.mjs 8081 &                  # web + /api como en Vercel
+npm run e2e                                # CHROMIUM_PATH=... para usar un Chromium ya instalado
+```
+
+## Errores
+
+La API guarda los errores 500 y los de la web (pantallas que truenan) en `app_errors`, agrupados y sin datos personales (`src/errors.ts`). Salen en el resumen semanal y, con `ADMIN_EMAIL` en Vercel, en un correo diario.

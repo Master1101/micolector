@@ -31,3 +31,54 @@ jobs:
       - run: npm run typecheck -w api
       - run: npm test -w api
       - run: npm run typecheck -w app
+
+  # Prueba de punta a punta en un navegador de verdad: arma la web, la sirve con la API local y recorre
+  # crear cuenta, agregar cartas, alertas, CSV, portafolios, salir/entrar y "olvidé mi contraseña".
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: micolector
+          POSTGRES_PASSWORD: micolector
+          POSTGRES_DB: micolector
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U micolector" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://micolector:micolector@localhost:5432/micolector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium
+        run: npx playwright-core install --with-deps chromium
+      - name: Armar la web
+        run: npm run build:web -w app
+        env:
+          EXPO_PUBLIC_API_URL: /api
+      - name: Datos de prueba
+        run: npx tsx e2e/seed.mts
+      - name: Levantar API y web
+        run: |
+          (cd apps/api && PORT=3001 nohup npx tsx src/server.ts > /tmp/api.log 2>&1 &)
+          nohup node e2e/serve.mjs 8081 > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://localhost:8081/api/health && exit 0; sleep 2; done
+          cat /tmp/api.log; exit 1
+      - name: Recorrer los flujos
+        run: node --test --test-concurrency=1 e2e/flujos.test.mjs
+        env:
+          E2E_URL: http://localhost:8081
+      - name: Capturas de lo que falló
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-fallas
+          path: e2e/fallas
+          if-no-files-found: ignore
+          retention-days: 14
