@@ -2,7 +2,7 @@
 // - Páginas: primero la red (siempre la versión nueva); sin red, la última copia guardada.
 // - Archivos de /_expo/static: llevan huella en el nombre, se guardan y se sirven desde caché.
 // - La API (/api) nunca se guarda: los precios y tu portafolio siempre vienen frescos.
-const CACHE = "micolector-v1";
+const CACHE = "micolector-v2"; // v2: tema Holo e íconos nuevos
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

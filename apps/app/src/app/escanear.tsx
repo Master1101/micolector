@@ -8,7 +8,7 @@ import { ProductRow } from "@/components/product-views";
 import { api, type SearchResult } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { suggestQuery } from "@/lib/scan";
-import { useTheme } from "@/theme";
+import { useTheme, holoFill } from "@/theme";
 
 const TESSERACT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
 
@@ -44,7 +44,7 @@ export default function ScanScreen() {
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 } as const;
-  const primary = { backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" } as const;
+  const primary = { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" } as const;
 
   // En la web, un <input type=file> oculto abre la cámara del celular o el selector de archivos.
   useEffect(() => {
@@ -110,7 +110,7 @@ export default function ScanScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 12, maxWidth: 760, width: "100%", alignSelf: "center" }}>
       <Stack.Screen options={{ title: "Escanear carta" }} />
-      <Text style={{ color: t.text, fontSize: 24, fontWeight: "800" }}>Escanear carta</Text>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>Escanear carta</Text>
       <Text style={{ color: t.muted, fontSize: 14 }}>
         Toma una foto de frente, con buena luz, donde se lean el nombre y el número. La foto se lee en tu dispositivo y no se sube a ningún lado.
       </Text>

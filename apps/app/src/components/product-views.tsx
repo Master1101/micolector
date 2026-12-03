@@ -155,7 +155,7 @@ const styles = (t: Theme) =>
     muted: { color: t.muted, fontSize: 13 },
     small: { color: t.muted, fontSize: 11 },
     priceCol: { alignItems: "flex-end", minWidth: 84, gap: 2 },
-    price: { color: t.text, fontSize: 16, fontWeight: "700" },
+    price: { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" },
     tile: { backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border, padding: 8, gap: 3 },
     tileImage: { width: "100%", aspectRatio: 0.72, borderRadius: 6 },
     tileName: { color: t.text, fontSize: 13, fontWeight: "600", minHeight: 34 },

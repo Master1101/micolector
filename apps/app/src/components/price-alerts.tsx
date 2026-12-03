@@ -6,7 +6,7 @@ import { Chip } from "@/components/chip";
 import { api, type Alerts, type PriceAlert } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useCurrency, useMoney } from "@/lib/currency";
-import type { Theme } from "@/theme";
+import { type Theme, holoFill } from "@/theme";
 
 const box = (t: Theme) => ({ backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }) as const;
 
@@ -91,7 +91,7 @@ export function PriceAlertBox({ t, productId, subType, market }: { t: Theme; pro
               style={{ flex: 1, color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 15 }}
               accessibilityLabel={`Precio objetivo en ${currency}`}
             />
-            <Pressable onPress={create} disabled={busy} style={{ backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, opacity: busy ? 0.6 : 1 }}>
+            <Pressable onPress={create} disabled={busy} style={{ ...holoFill(), borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, opacity: busy ? 0.6 : 1 }}>
               <Text style={{ color: t.accentText, fontWeight: "700" }}>Crear alerta</Text>
             </Pressable>
           </View>

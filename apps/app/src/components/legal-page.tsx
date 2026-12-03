@@ -8,11 +8,11 @@ export function LegalPage({ title, updated, sections }: { title: string; updated
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14, maxWidth: 760, width: "100%", alignSelf: "center" }}>
       <Stack.Screen options={{ title }} />
-      <Text style={{ color: t.text, fontSize: 26, fontWeight: "800" }}>{title}</Text>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 26, fontWeight: "700" }}>{title}</Text>
       <Text style={{ color: t.muted, fontSize: 13 }}>Última actualización: {updated}</Text>
       {sections.map((s) => (
         <View key={s.h} style={{ gap: 6 }}>
-          <Text style={{ color: t.text, fontSize: 17, fontWeight: "700" }}>{s.h}</Text>
+          <Text style={{ color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "700" }}>{s.h}</Text>
           {s.p.map((p, i) => <Text key={i} style={{ color: t.text, fontSize: 15, lineHeight: 22 }}>{p}</Text>)}
         </View>
       ))}

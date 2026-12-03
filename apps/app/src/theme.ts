@@ -1,31 +1,46 @@
-import { useColorScheme } from "react-native";
+// Tema "Holo": un solo tema oscuro con acentos holográficos, como el brillo de una carta foil.
+// Tinta violeta casi negra de fondo, lavanda como color principal y un degradado foil
+// (aqua, lavanda, rosa, ámbar) solo para lo más importante: logo, botones principales y el índice.
+import { Platform, type TextStyle, type ViewStyle } from "react-native";
 
-const light = {
-  bg: "#F6F7F9",
-  card: "#FFFFFF",
-  text: "#14161A",
-  muted: "#667085",
-  border: "#E4E7EC",
-  accent: "#1F6FEB",
-  accentText: "#FFFFFF",
-  up: "#12805C",
-  down: "#C0362C",
+const holo = {
+  bg: "#0A0812",
+  card: "#14111F",
+  raised: "#1C1830",
+  text: "#F4F1FF",
+  muted: "#9D96B9",
+  border: "#2A2541",
+  accent: "#B39DFF",
+  accentText: "#120D24",
+  accentSoft: "rgba(179, 157, 255, 0.14)",
+  gold: "#FFD27A",
+  up: "#4BE3A4",
+  down: "#FF6F8E",
+  /** Fondo de pantallas: en web es transparente para dejar ver el brillo del fondo de la página. */
+  screen: Platform.OS === "web" ? "transparent" : "#0A0812",
+  /** Tipografía de títulos, precios y números (Space Grotesk, licencia OFL). */
+  display: "SpaceGrotesk_700Bold",
 };
 
-const dark: typeof light = {
-  bg: "#0E1014",
-  card: "#171A20",
-  text: "#F2F4F7",
-  muted: "#98A2B3",
-  border: "#2A2F37",
-  accent: "#4C8DFF",
-  accentText: "#FFFFFF",
-  up: "#3CCB8F",
-  down: "#FF6B5E",
-};
+export type Theme = typeof holo;
 
-export type Theme = typeof light;
-
+/** El sitio tiene una sola identidad: el tema Holo en web, Android e iOS. */
 export function useTheme(): Theme {
-  return useColorScheme() === "dark" ? dark : light;
+  return holo;
+}
+
+export const HOLO_GRADIENT = "linear-gradient(120deg, #6EF2E0 0%, #B39DFF 38%, #FF8FD0 68%, #FFD27A 100%)";
+
+/** Fondo foil para botones principales y detalles. En celular usa el degradado nativo de React Native. */
+export function holoFill(): ViewStyle {
+  return (Platform.OS === "web"
+    ? { backgroundColor: holo.accent, backgroundImage: HOLO_GRADIENT }
+    : { backgroundColor: holo.accent, experimental_backgroundImage: HOLO_GRADIENT }) as ViewStyle;
+}
+
+/** Texto con brillo foil (solo web; en celular queda en lavanda). */
+export function holoText(): TextStyle {
+  return (Platform.OS === "web"
+    ? { color: "transparent", backgroundImage: HOLO_GRADIENT, backgroundClip: "text" }
+    : { color: holo.accent }) as TextStyle;
 }

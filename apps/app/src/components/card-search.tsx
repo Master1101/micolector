@@ -13,7 +13,7 @@ import {
 import { api, PAGE_SIZE, type Game, type Kind, type SearchFilters, type SearchResult, type SetHit, type Sort } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
-import { useTheme, type Theme } from "@/theme";
+import { useTheme, type Theme, holoFill } from "@/theme";
 
 const SORT_OPTIONS: { value: Sort; label: string; needsText?: boolean; setOnly?: boolean }[] = [
   { value: "relevance", label: "Relevancia", needsText: true },
@@ -356,8 +356,8 @@ export function CardSearch({
 
 const styles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg },
-    body: { flex: 1, backgroundColor: t.bg },
+    screen: { flex: 1, backgroundColor: t.screen },
+    body: { flex: 1, backgroundColor: t.screen },
     bodyWide: { flexDirection: "row", gap: 16, width: "100%", maxWidth: 900 + SIDEBAR + 16, alignSelf: "center" },
     listWide: { maxWidth: undefined, paddingRight: 0 },
     sidebar: { width: SIDEBAR, flexGrow: 0, flexShrink: 0 },
@@ -366,7 +366,7 @@ const styles = (t: Theme) =>
       backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12,
     },
     sideHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-    sideTitle: { color: t.text, fontSize: 16, fontWeight: "700" },
+    sideTitle: { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" },
     sideLabel: { color: t.text, fontWeight: "600", fontSize: 13, marginTop: 4 },
     wrapChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: t.border, marginVertical: 4 },
@@ -390,7 +390,7 @@ const styles = (t: Theme) =>
     filterButtonOn: { backgroundColor: t.accent, borderColor: t.accent },
     filterButtonText: { color: t.text, fontSize: 13, fontWeight: "600" },
     link: { color: t.accent, fontSize: 13 },
-    h2: { color: t.text, fontSize: 17, fontWeight: "700", marginTop: 4 },
+    h2: { color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "700", marginTop: 4 },
     list: { paddingHorizontal: 16, paddingBottom: 32, gap: 8, maxWidth: 900, width: "100%", alignSelf: "center" },
     name: { color: t.text, fontSize: 15, fontWeight: "600" },
     muted: { color: t.muted, fontSize: 13 },
@@ -406,6 +406,6 @@ const styles = (t: Theme) =>
       padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.card,
       shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
     },
-    primary: { backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
+    primary: { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },
     primaryText: { color: t.accentText, fontWeight: "700" },
   });

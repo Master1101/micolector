@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { isIos, isStandalone, useInstallPrompt } from "@/lib/pwa";
-import { useTheme } from "@/theme";
+import { useTheme, holoFill } from "@/theme";
 
 const KEY = "micolector.installBanner";
 
@@ -49,7 +49,7 @@ export function InstallBanner({ bottom = 16 }: { bottom?: number }) {
       {canPrompt && (
         <Pressable
           onPress={() => install().then(close)}
-          style={{ backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 }}
+          style={{ ...holoFill(), borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 }}
         >
           <Text style={{ color: t.accentText, fontWeight: "700" }}>Instalar</Text>
         </Pressable>

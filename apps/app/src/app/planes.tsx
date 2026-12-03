@@ -43,7 +43,7 @@ export default function Planes() {
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 16, maxWidth: 860, width: "100%", alignSelf: "center" }}>
       <Stack.Screen options={{ title: "Planes" }} />
       <View style={{ gap: 4 }}>
-        <Text style={{ color: t.text, fontSize: 26, fontWeight: "800" }}>Planes</Text>
+        <Text style={{ color: t.text, fontFamily: t.display, fontSize: 26, fontWeight: "700" }}>Planes</Text>
         <Text style={{ color: t.muted, fontSize: 15 }}>Consultar precios y llevar tu colección es gratis. El plan Coleccionista suma más alertas.</Text>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
@@ -65,11 +65,11 @@ function PlanCard({ t, plan, current }: { t: Theme; plan: (typeof PLANS)[number]
       borderWidth: pro ? 2 : 1, borderColor: pro ? t.accent : t.border,
     }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Text style={{ color: t.text, fontSize: 18, fontWeight: "800", flex: 1 }}>{plan.name}</Text>
+        <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18, fontWeight: "800", flex: 1 }}>{plan.name}</Text>
         {current && <Text style={{ color: t.up, fontSize: 12, fontWeight: "700" }}>TU PLAN</Text>}
       </View>
       <View>
-        <Text style={{ color: t.text, fontSize: 30, fontWeight: "800" }}>{plan.price}</Text>
+        <Text style={{ color: t.text, fontFamily: t.display, fontSize: 30, fontWeight: "700" }}>{plan.price}</Text>
         <Text style={{ color: t.muted, fontSize: 13 }}>{plan.period}</Text>
       </View>
       {plan.features.map((f) => (

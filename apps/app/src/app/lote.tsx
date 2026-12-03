@@ -5,7 +5,7 @@ import { Stack, useRouter } from "expo-router";
 import { api, type SearchResult } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
-import { useTheme } from "@/theme";
+import { useTheme, holoFill } from "@/theme";
 
 type Line = { query: string; quantity: number; candidates: SearchResult[]; pick: number; on: boolean };
 
@@ -23,7 +23,7 @@ export default function BatchScreen() {
 
   const chosen = useMemo(() => (lines ?? []).filter((l) => l.on && l.candidates[l.pick]), [lines]);
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 } as const;
-  const primary = { backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" } as const;
+  const primary = { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" } as const;
 
   if (!user) {
     return (
@@ -67,7 +67,7 @@ export default function BatchScreen() {
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 12, maxWidth: 760, width: "100%", alignSelf: "center" }}>
       <Stack.Screen options={{ title: "Agregar en lote" }} />
-      <Text style={{ color: t.text, fontSize: 24, fontWeight: "800" }}>Agregar en lote</Text>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>Agregar en lote</Text>
       <Text style={{ color: t.muted, fontSize: 14 }}>
         Pega tu lista, una carta o producto por línea. Puedes poner la cantidad al inicio o al final (3x Charizard, Pikachu x2). Máximo 50 líneas.
       </Text>

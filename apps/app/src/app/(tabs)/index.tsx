@@ -11,7 +11,7 @@ import { Chip } from "@/components/chip";
 import { ChipRail } from "@/components/chip-rail";
 import { api, pct, type Explore, type ExploreCard, type ExploreSet } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
-import { useTheme, type Theme } from "@/theme";
+import { useTheme, type Theme, holoFill } from "@/theme";
 
 type CardList = "gainers" | "losers" | "momentum" | "dips" | "blue_chips" | "volatile" | "valuable";
 
@@ -91,7 +91,8 @@ export default function ExploreScreen() {
       {data && (
         <View style={{ gap: 16, opacity: loading ? 0.5 : 1 }}>
           {/* Índice del mercado */}
-          <View style={s.card}>
+          <View style={[s.card, s.hero]}>
+            <View style={[s.heroShine, holoFill()]} />
             <Text style={s.kicker}>Índice MiColector{gameName ? ` · ${gameName}` : " · todos los juegos"}</Text>
             <View style={s.heroRow}>
               <Text style={s.heroValue}>{points.length ? points.at(-1)!.value.toFixed(1) : "—"}</Text>
@@ -113,7 +114,7 @@ export default function ExploreScreen() {
               <SectionTitle t={t} title="Mercados" hint="Cómo va cada juego en el periodo. Toca uno para verlo a detalle." />
               <View style={s.grid}>
                 {data.markets.map((m) => (
-                  <Pressable key={m.id} onPress={() => setGame(m.id)} style={[s.card, s.market, { width: wide ? "23.9%" : "48.5%" }]}>
+                  <Pressable key={m.id} onPress={() => setGame(m.id)} style={[s.card, s.market, { flexBasis: wide ? "22%" : "44%" }]}>
                     <Text style={s.marketName} numberOfLines={1}>{m.name}</Text>
                     <Sparkline t={t} values={m.series} width={wide ? 180 : 130} height={34} />
                     <View style={s.between}>
@@ -157,7 +158,7 @@ export default function ExploreScreen() {
 function SectionTitle({ t, title, hint }: { t: Theme; title: string; hint: string }) {
   return (
     <View style={{ gap: 2, marginBottom: 4 }}>
-      <Text style={{ color: t.text, fontSize: 17, fontWeight: "700" }}>{title}</Text>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "700" }}>{title}</Text>
       <Text style={{ color: t.muted, fontSize: 12 }}>{hint}</Text>
     </View>
   );
@@ -166,7 +167,7 @@ function SectionTitle({ t, title, hint }: { t: Theme; title: string; hint: strin
 function Pill({ t, label, value }: { t: Theme; label: string; value: number | null }) {
   const color = value === null ? t.muted : value >= 0 ? t.up : t.down;
   return (
-    <View style={{ borderRadius: 999, borderWidth: 1, borderColor: t.border, paddingHorizontal: 10, paddingVertical: 4, alignItems: "center" }}>
+    <View style={{ borderRadius: 12, backgroundColor: t.raised, paddingHorizontal: 12, paddingVertical: 5, alignItems: "center" }}>
       <Text style={{ color, fontSize: 13, fontWeight: "700" }}>{pct(value) ?? "—"}</Text>
       <Text style={{ color: t.muted, fontSize: 10 }}>{label}</Text>
     </View>
@@ -245,35 +246,37 @@ function SetSection({
 
 const styles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg },
+    screen: { flex: 1, backgroundColor: t.screen },
     content: { padding: 16, paddingBottom: 40, gap: 16, maxWidth: 1200, width: "100%", alignSelf: "center" },
     chips: { gap: 8, alignItems: "center" },
     searchBar: {
       flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.border,
-      borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
+      borderRadius: 999, paddingHorizontal: 14, paddingVertical: 12,
     },
-    card: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 14, gap: 8 },
-    kicker: { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
+    card: { backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.border, padding: 16, gap: 8 },
+    kicker: { color: t.accent, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
     heroRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
-    heroValue: { color: t.text, fontSize: 34, fontWeight: "800" },
+    heroValue: { color: t.text, fontFamily: t.display, fontSize: 40, fontWeight: "700", letterSpacing: -1 },
+    hero: { overflow: "hidden", paddingTop: 18, borderColor: "#3A3160" },
+    heroShine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
     pills: { flexDirection: "row", gap: 6 },
     hint: { color: t.muted, fontSize: 12 },
-    grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
-    market: { padding: 12, gap: 6 },
-    marketName: { color: t.text, fontSize: 14, fontWeight: "700" },
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+    market: { padding: 12, gap: 6, flexGrow: 1, minWidth: 0 },
+    marketName: { color: t.text, fontFamily: t.display, fontSize: 14, fontWeight: "700" },
     between: { flexDirection: "row", justifyContent: "space-between" },
     columns: { gap: 16 },
     columnsWide: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
     section: { gap: 4 },
     half: { width: "49.2%" },
     row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
-    rank: { color: t.muted, fontSize: 12, width: 14, textAlign: "center" },
+    rank: { color: t.muted, fontFamily: t.display, fontSize: 13, width: 16, textAlign: "center" },
     thumb: { width: 36, height: 50, borderRadius: 3 },
     name: { color: t.text, fontSize: 14, fontWeight: "600" },
     muted: { color: t.muted, fontSize: 12 },
     small: { color: t.muted, fontSize: 11 },
     priceCol: { alignItems: "flex-end", minWidth: 92, gap: 2 },
-    price: { color: t.text, fontSize: 14, fontWeight: "700" },
+    price: { color: t.text, fontFamily: t.display, fontSize: 14, fontWeight: "700" },
     error: { color: t.down },
     disclaimer: { color: t.muted, fontSize: 11, textAlign: "center", marginTop: 8 },
   });
