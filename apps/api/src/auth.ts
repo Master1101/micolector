@@ -186,15 +186,15 @@ export async function requestPasswordReset(body: { email?: unknown }) {
   }
   const e = normalizeEmail(body.email);
   if (!e) throw new AuthError(400, "Escribe un correo válido.");
-  const { rows } = await pool.query<{ id: number; name: string | null; mine: number; all: number }>(
+  const { rows } = await pool.query<{ id: number; name: string | null; mine: number; total: number }>(
     `select u.id::int, u.name,
        (select count(*)::int from password_resets r where r.user_id = u.id and r.created_at > now() - interval '1 hour') as mine,
-       (select count(*)::int from password_resets r where r.created_at > now() - interval '1 hour') as all
+       (select count(*)::int from password_resets r where r.created_at > now() - interval '1 hour') as total
      from users u where lower(u.email) = $1`,
     [e],
   );
   const u = rows[0];
-  if (!u || u.mine >= RESET_PER_HOUR || u.all >= RESET_GLOBAL_PER_HOUR) return { ok: true };
+  if (!u || u.mine >= RESET_PER_HOUR || u.total >= RESET_GLOBAL_PER_HOUR) return { ok: true };
   const token = await createResetToken(e);
   if (!token) return { ok: true };
   const link = `${siteUrl()}/restablecer?token=${token}`;
