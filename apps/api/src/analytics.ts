@@ -1,7 +1,7 @@
 // Analítica propia y anónima: solo cuenta visitas por día y tipo de página (no guarda IP, usuario ni cookies).
 import { pool } from "./db.js";
 
-const KNOWN = ["/", "/buscar", "/portafolio", "/escanear", "/lote", "/planes", "/privacidad", "/terminos", "/card/[id]", "/set/[id]"];
+const KNOWN = ["/", "/buscar", "/portafolio", "/escanear", "/lote", "/planes", "/privacidad", "/terminos", "/cuenta", "/ayuda", "/card/[id]", "/set/[id]"];
 
 /** "/card/123?x=1" → "/card/[id]". Lo que no sea una página conocida se cuenta como "otra". */
 export function normalizeRoute(path: unknown): string {

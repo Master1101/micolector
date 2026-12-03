@@ -33,10 +33,15 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Actualiza los datos del usuario en pantalla (p. ej. después de cambiar el nombre). */
+  updateUser: (u: User) => void;
+  /** Olvida la sesión en este dispositivo sin llamar a la API (p. ej. después de borrar la cuenta). */
+  forget: () => Promise<void>;
 }
 
 const Ctx = createContext<AuthState>({
   user: null, ready: false, login: async () => {}, register: async () => {}, logout: async () => {},
+  updateUser: () => {}, forget: async () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -75,6 +80,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     register: async (email, password, name) => start(await api.register(email, password, name)),
     logout: async () => {
       await api.logout().catch(() => {});
+      setSessionToken(null);
+      await writeToken(null);
+      setUser(null);
+    },
+    updateUser: setUser,
+    forget: async () => {
       setSessionToken(null);
       await writeToken(null);
       setUser(null);

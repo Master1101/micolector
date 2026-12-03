@@ -97,3 +97,64 @@ export async function logout(header: string | undefined) {
   const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (token) await pool.query("delete from sessions where token_hash = $1", [sha256(token)]);
 }
+
+const sessionHash = (header: string | undefined) => {
+  const token = header?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  return token ? sha256(token) : "";
+};
+
+async function checkCurrentPassword(userId: number, password: unknown) {
+  const { rows } = await pool.query<{ password_hash: string }>("select password_hash from users where id = $1", [userId]);
+  if (!rows[0] || typeof password !== "string" || !(await verifyPassword(password, rows[0].password_hash))) {
+    throw new AuthError(403, "La contraseña actual no es correcta.");
+  }
+}
+
+/** Cambia el nombre visible (vacío = sin nombre). */
+export async function updateProfile(userId: number, body: { name?: unknown }) {
+  if (body.name !== null && typeof body.name !== "string") throw new AuthError(400, "Nombre inválido.");
+  const name = typeof body.name === "string" && body.name.trim() ? body.name.trim().slice(0, 80) : null;
+  const { rows } = await pool.query<User>(
+    "update users set name = $2 where id = $1 returning id::int, email, name, plan",
+    [userId, name],
+  );
+  return { user: rows[0] };
+}
+
+/** Cambia la contraseña pidiendo la actual y cierra las demás sesiones (otros dispositivos). */
+export async function changePassword(userId: number, body: { current?: unknown; next?: unknown }, header: string | undefined) {
+  await checkCurrentPassword(userId, body.current);
+  const next = checkPassword(body.next);
+  await pool.query("update users set password_hash = $2 where id = $1", [userId, await hashPassword(next)]);
+  const { rowCount } = await pool.query("delete from sessions where user_id = $1 and token_hash <> $2", [userId, sessionHash(header)]);
+  return { ok: true, closed_sessions: rowCount ?? 0 };
+}
+
+/** Cierra la sesión en todos los demás dispositivos. */
+export async function logoutOthers(userId: number, header: string | undefined) {
+  const { rowCount } = await pool.query("delete from sessions where user_id = $1 and token_hash <> $2", [userId, sessionHash(header)]);
+  return { ok: true, closed_sessions: rowCount ?? 0 };
+}
+
+/**
+ * Borra la cuenta y todo lo suyo (portafolios, cartas, alertas y sesiones caen en cascada).
+ * Derecho de cancelación (ARCO): pide la contraseña para confirmar.
+ */
+export async function deleteAccount(userId: number, body: { password?: unknown }) {
+  await checkCurrentPassword(userId, body.password);
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    // Copia de seguridad de la migración 012: también se borra lo de este usuario.
+    const { rows } = await client.query("select to_regclass('portfolio_items_respaldo_012') is not null as has");
+    if (rows[0].has) await client.query("delete from portfolio_items_respaldo_012 where user_id = $1", [userId]);
+    await client.query("delete from users where id = $1", [userId]);
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
+  return { ok: true };
+}

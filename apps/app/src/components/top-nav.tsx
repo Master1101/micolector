@@ -136,9 +136,10 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
         }}>
           <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 14, paddingVertical: 6 }} numberOfLines={1}>{user.email}</Text>
           {item("Mi portafolio", () => router.navigate("/portafolio"))}
+          {item("Mi cuenta", () => router.push("/cuenta"))}
           {item("Buscar cartas", () => router.navigate("/buscar"))}
           {item("Planes", () => router.push("/planes"))}
-          {item("Aviso de privacidad", () => router.push("/privacidad"))}
+          {item("Ayuda", () => router.push("/ayuda"))}
           {item("Cerrar sesión", () => { logout(); })}
         </View>
       )}

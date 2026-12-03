@@ -12,6 +12,7 @@ export default function Privacidad() {
         { h: "Datos que recabamos", p: [
           "Si creas una cuenta: tu correo electrónico, el nombre que elijas (opcional) y tu contraseña, que guardamos solo cifrada (nunca la vemos).",
           "Lo que guardas en la app: las cartas y productos de tu portafolio, sus cantidades y tus alertas de precio.",
+          "Si nos escribes desde Ayuda: tu correo y tu mensaje, solo para responderte.",
           "Para que la app funcione: un identificador de sesión en tu dispositivo y datos técnicos básicos del servidor (como la dirección IP en los registros de errores).",
           "No pedimos datos sensibles ni datos de tarjetas. Cuando existan pagos, los procesará directamente el proveedor de pagos.",
         ] },
@@ -22,8 +23,8 @@ export default function Privacidad() {
         ] },
         { h: "Con quién los compartimos", p: ["Solo con los proveedores que nos dan la infraestructura (alojamiento del sitio y base de datos), que los tratan por cuenta nuestra. No hay otras transferencias, salvo que una autoridad lo requiera conforme a la ley."] },
         { h: "Tus derechos (ARCO)", p: [
-          "Puedes acceder a tus datos, corregirlos, cancelarlos u oponerte a su uso, y retirar tu consentimiento. Desde la app puedes editar o borrar lo que guardas en tu portafolio y tus alertas.",
-          "Para cualquier otra solicitud, incluida la eliminación de tu cuenta, escríbenos al correo de soporte que publicaremos en esta página. Respondemos en un máximo de 20 días hábiles.",
+          "Puedes acceder a tus datos, corregirlos, cancelarlos u oponerte a su uso, y retirar tu consentimiento. Desde la app puedes editar o borrar lo que guardas en tu portafolio y tus alertas, descargar tu colección en CSV y, en Mi cuenta, cambiar tus datos o borrar tu cuenta con todo lo que guardaste.",
+          "Para cualquier otra solicitud, escríbenos desde la página de Ayuda eligiendo \"Mis datos (ARCO)\". Respondemos en un máximo de 20 días hábiles.",
         ] },
         { h: "Escaneo de cartas", p: ["Cuando escaneas una carta, la foto se lee en tu propio dispositivo para sacar el nombre y el número. No subimos ni guardamos la foto."] },
         { h: "Cookies y almacenamiento local", p: ["Usamos el almacenamiento de tu navegador o teléfono solo para mantener tu sesión y tus preferencias (moneda y vista). No usamos cookies de publicidad."] },
