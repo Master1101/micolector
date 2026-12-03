@@ -1,7 +1,7 @@
 // Lector de la página de vendidas de eBay con HTML de muestra (mismo acomodo que la página real, diseño s-card y s-item).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { average, cleanName, ebayQuery, hasNumber, isChallenge, keepSale, langFor, parseMxn, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
+import { average, cleanName, ebayQuery, variantWords, hasNumber, isChallenge, keepSale, langFor, parseMxn, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
 
 const card = (title: string, price: string, sold: string) => `
 <li class="s-card s-card--horizontal s-card--pagination-below" id="item1"><div><div class="s-card__caption"><span class="su-styled-text positive default">${sold}</span></div>
@@ -109,4 +109,15 @@ test("la venta debe traer el número de la carta y no ser reimpresión ni varias
   assert.equal(base("Pokémon TCG Charizard Base Set 4/102 Holo Unlimited"), true);
   assert.equal(base("Charizard Classic Collection 4/102 30th Celebration Holo"), false);
   assert.equal(keepSale("FB01-037 Goku Black Awakened Pulse X3", "en", "Goku Black", "Awakened Pulse", "FB01-037"), false);
+});
+
+test("la búsqueda lleva la versión especial y PSA sin comillas", () => {
+  assert.deepEqual(variantWords("Monkey.D.Luffy (Alternate Art)"), ["Alternate Art"]);
+  assert.deepEqual(variantWords("Monkey.D.Luffy (Alternate Art)", { altArt: false }), []);
+  assert.deepEqual(variantWords("Professor's Research (Judge)"), ["Judge"]);
+  assert.deepEqual(variantWords("Nami (Gold Energy Marker)"), ["Gold", "Energy Marker"]);
+  assert.deepEqual(variantWords("Gold Dragon"), []);
+  const q = ebayQuery("Nami (Gold Energy Marker)", "OP01-016", "Romance Dawn", "en", "psa10");
+  assert.match(q, /^Nami Gold Energy Marker OP01-016 PSA 10 /);
+  assert.doesNotMatch(q, /"/);
 });

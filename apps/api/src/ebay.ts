@@ -68,6 +68,32 @@ export function sameVariant(cardName: string, title: string, setName = "") {
   return specials.length > 0 || ALT[0].test(cardName) === ALT[1].test(title);
 }
 
+/** Palabras de la versión especial de la carta que van en la búsqueda de eBay (vienen en su nombre, casi siempre entre paréntesis):
+ *  alterna, manga, judge, energy marker dorado, campeonatos, etc. Así no salen las ventas de la versión normal. */
+export function variantWords(name: string, opts: { altArt?: boolean } = {}) {
+  const n = name.toLowerCase();
+  const out: string[] = [];
+  const add = (re: RegExp, word: string) => { if (re.test(n) && !out.includes(word)) out.push(word); };
+  if (opts.altArt !== false) add(/alternate art|alt\.? art|parallel/, "Alternate Art");
+  add(/\bmanga\b/, "Manga");
+  add(/\bwanted\b/, "Wanted");
+  add(/\bsp\b|special card/, "SP");
+  add(/\bjudge\b/, "Judge");
+  add(/\bgold(en)?\b/, "Gold");
+  add(/energy marker/, "Energy Marker");
+  add(/championship/, "Championship");
+  add(/\bwinner\b/, "Winner");
+  add(/pre-?release/, "Pre-Release");
+  add(/treasure/, "Treasure");
+  add(/textured/, "Textured");
+  add(/full art/, "Full Art");
+  add(/serial|numbered/, "Serial");
+  add(/\bstamp(ed)?\b/, "Stamped");
+  // Lo que ya está en el nombre sin paréntesis ("Gold Dragon") no se repite.
+  const plain = n.replace(/\([^()]*\)/g, " ");
+  return out.filter((w) => !plain.includes(w.toLowerCase()));
+}
+
 /** Nombre para buscar: sin paréntesis (también anidados), sin el número pegado ("Goku Black - FB01-037") y sin guiones sueltos. */
 export function cleanName(name: string, number: string | null) {
   let n = name;
@@ -81,8 +107,9 @@ export function cleanName(name: string, number: string | null) {
 /** Texto de búsqueda: nombre sin paréntesis ni " - número" + número (o el set), "japanese" si es la versión japonesa. */
 export function ebayQuery(name: string, number: string | null, setName: string, lang: Lang = "en", grade: Grade = "") {
   const clean = cleanName(name, number);
-  const words = [clean, number || setName];
-  if (grade) words.push(`"${gradeLabel(grade)}"`);
+  // La alterna no se pide aquí: en eBay también se anuncia como "AA" o "Parallel"; el filtro de títulos la separa.
+  const words = [clean, ...variantWords(name, { altArt: false }), number || setName];
+  if (grade) words.push(gradeLabel(grade));
   if (lang === "jp") words.push("japanese");
   words.push(...(grade ? EXCLUDE_GRADED : EXCLUDE).map((w) => `-${w}`));
   if (lang === "en") words.push("-japanese", "-japan");
