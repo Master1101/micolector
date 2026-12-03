@@ -7,7 +7,7 @@ import { CardImage } from "@/components/card-image";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { ChangeBadge } from "@/components/chip";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
-import { api, type EbaySales, JP_GAMES, JP_ONLY_GAME, pct, type Card, type HistoryPoint } from "@/lib/api";
+import { api, type EbaySales, JP_GAMES, JP_ONLY_GAMES, pct, type Card, type HistoryPoint } from "@/lib/api";
 import { useCurrency, useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
 
@@ -50,7 +50,7 @@ export default function CardScreen() {
             {card.number ? ` · #${card.number}` : ""}{card.rarity ? ` · ${card.rarity}` : ""}
           </Text>
 
-          <View style={s.priceBox}>
+          {card.prices.length > 0 && <View style={s.priceBox}>
             <Text style={s.label}>Precio actual: TCGplayer</Text>
             <Text style={s.bigPrice}>{money(main?.market)}</Text>
             {main && main.sub_type !== "Normal" && <Text style={s.muted}>{main.sub_type}</Text>}
@@ -60,8 +60,8 @@ export default function CardScreen() {
                 <Text style={s.small}>vs. semana pasada ({money(main.market_prev)})</Text>
               </View>
             )}
-          </View>
-          {card.game_id === JP_ONLY_GAME ? (
+          </View>}
+          {JP_ONLY_GAMES.has(card.game_id) ? (
             <EbayBox t={t} card={card} lang="jp" />
           ) : (
             <>
@@ -71,6 +71,7 @@ export default function CardScreen() {
           )}
           <AddToPortfolio t={t} productId={card.id} prices={card.prices} defaultSubType={main?.sub_type} />
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={main?.market} />
+          {card.extended?.jp_name && <Text style={s.small}>Nombre japonés: {card.extended.jp_name}</Text>}
           {updated && <Text style={s.small}>Actualizado: {updated} · precio de mercado en USD{currency === "MXN" && rate ? `, convertido a $${rate.toFixed(2)} MXN por dólar` : ""}</Text>}
         </View>
       </View>
@@ -97,11 +98,18 @@ export default function CardScreen() {
         </View>
       )}
 
+      <OtherVersions t={t} card={card} />
+
       <History t={t} card={card} subType={main?.sub_type} />
 
       {card.tcgplayer_url && (
         <Pressable onPress={() => Linking.openURL(card.tcgplayer_url!)} style={s.link}>
           <Text style={{ color: t.accent }}>Ver en TCGplayer ↗</Text>
+        </Pressable>
+      )}
+      {card.extended?.source_url && (
+        <Pressable onPress={() => Linking.openURL(card.extended.source_url)} style={s.link}>
+          <Text style={{ color: t.accent }}>Ver en la lista oficial de cartas ↗</Text>
         </Pressable>
       )}
     </ScrollView>
@@ -157,6 +165,35 @@ function ebayUrl(card: Card, sold: boolean, lang: "en" | "jp") {
   const params = new URLSearchParams({ _nkw: q });
   if (sold) { params.set("LH_Sold", "1"); params.set("LH_Complete", "1"); }
   return `https://www.ebay.com/sch/i.html?${params}`;
+}
+
+/** La misma carta en el otro idioma (One Piece en inglés <-> japonés): foto, set y precio, con liga a su ficha. */
+function OtherVersions({ t, card }: { t: Theme; card: Card }) {
+  const s = styles(t);
+  const money = useMoney();
+  const ov = card.other_versions;
+  if (!ov || ov.cards.length === 0) return null;
+  const jp = ov.lang === "jp";
+  return (
+    <View style={s.section}>
+      <Text style={s.h2}>{jp ? "Versión japonesa" : "Versión en inglés"}</Text>
+      <Text style={s.small}>
+        {jp ? "La misma carta impresa en Japón (foto de la lista oficial japonesa). Su precio sale de las ventas en eBay de la versión japonesa." : "La misma carta en su edición en inglés, con precio de TCGplayer."}
+      </Text>
+      <View style={s.versions}>
+        {ov.cards.map((c) => (
+          <Link key={c.id} href={`/card/${c.id}`} asChild>
+            <Pressable style={s.version}>
+              <CardImage url={c.image_url} style={s.versionImage} />
+              <Text style={s.versionName} numberOfLines={2}>{c.name}</Text>
+              <Text style={s.small} numberOfLines={1}>{c.set_name}</Text>
+              {c.market != null && <Text style={s.versionPrice}>{money(c.market)}</Text>}
+            </Pressable>
+          </Link>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 /** Historial semanal con gráfica de área y estadísticas de inversión. */
@@ -244,6 +281,11 @@ const styles = (t: Theme) =>
     tdName: { flex: 1.6 },
     stats: { flexDirection: "row", flexWrap: "wrap", rowGap: 12, columnGap: 16 },
     link: { alignSelf: "flex-start", paddingVertical: 8 },
+    versions: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    version: { width: 128, gap: 3 },
+    versionImage: { width: 128, height: 178, borderRadius: 8 },
+    versionName: { color: t.text, fontSize: 13, fontWeight: "600" },
+    versionPrice: { color: t.text, fontSize: 13, fontWeight: "700" },
     outButton: { borderWidth: 1, borderColor: t.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: t.bg },
     outText: { color: t.accent, fontWeight: "600", fontSize: 13 },
   });

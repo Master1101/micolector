@@ -31,6 +31,12 @@ jobs:
           else
             npm run sync -w api
           fi
+      - name: One Piece (Japón) desde la lista oficial
+        if: always()
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run jp -w api
       - name: Resumen de visitas de la semana
         if: always()
         env:

@@ -3,7 +3,7 @@
 // Si eBay bloquea, pide verificación o manda a iniciar sesión, nos detenemos: no se evade.
 import { pool } from "../db.js";
 import { migrate } from "../migrate.js";
-import { average, ebayQuery, isChallenge, keepSale, type Lang, parseSold, type Sale, soldUrl, STALE_DAYS } from "../ebay.js";
+import { average, ebayQuery, JP_ONLY_GAMES, isChallenge, keepSale, type Lang, parseSold, type Sale, soldUrl, STALE_DAYS } from "../ebay.js";
 
 /** Lo que regresa la página de vendidas: su HTML, la URL final (tras redirecciones) y el código HTTP. */
 export interface Page { html: string; url: string; status: number }
@@ -15,9 +15,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function pickQueue(limit: number): Promise<QueueItem[]> {
   await pool.query(
     `insert into ebay_sales (product_id, lang)
-     select distinct i.product_id, case when p.game_id = 85 then 'jp' else 'en' end
+     select distinct i.product_id, case when p.game_id = any($1::int[]) then 'jp' else 'en' end
      from portfolio_items i join products p on p.id = i.product_id
      on conflict do nothing`,
+    [[...JP_ONLY_GAMES]],
   );
   const { rows } = await pool.query(
     `select e.product_id, e.lang, p.name, p.number, s.name as set_name

@@ -187,7 +187,7 @@ export async function getCard(id: number) {
     [id],
   );
   if (!rows[0]) return null;
-  const [prices, history, stats] = await Promise.all([
+  const [prices, history, stats, versions] = await Promise.all([
     pool.query(
       `select sub_type, source, low, mid, high, market, market_prev, change_pct, direct_low, currency, updated_at
        from prices_current where product_id = $1 order by (market is null), market desc`,
@@ -202,8 +202,28 @@ export async function getCard(id: number) {
       `select ret_1w, ret_4w, ret_8w, vol, avg_8w, vs_avg, weeks from card_stats where product_id = $1`,
       [id],
     ),
+    otherVersions(rows[0].game_id, rows[0].number),
   ]);
-  return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null };
+  return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null, other_versions: versions };
+}
+
+/** Juego en inglés (TCGplayer) <-> su versión japonesa de la lista oficial: misma numeración de cartas. */
+const LANG_PAIRS: Record<number, { game: number; lang: "jp" | "en" }> = { 68: { game: 1068, lang: "jp" }, 1068: { game: 68, lang: "en" } };
+
+/** Las versiones de la misma carta (mismo número) en el otro idioma, con su foto y set. */
+async function otherVersions(gameId: number, number: string | null) {
+  const pair = LANG_PAIRS[gameId];
+  if (!pair || !number) return null;
+  const { rows } = await pool.query(
+    `select p.id, p.name, p.image_url, s.name as set_name, m.market
+     from products p join sets s on s.id = p.set_id
+     left join lateral (select market from prices_current pc where pc.product_id = p.id and pc.market is not null
+                        order by pc.market desc limit 1) m on true
+     where p.game_id = $1 and p.is_card and upper(p.number) = upper($2)
+     order by p.set_id, p.id limit 12`,
+    [pair.game, number],
+  );
+  return { lang: pair.lang, game_id: pair.game, cards: rows };
 }
 
 /**
@@ -223,6 +243,11 @@ export async function listGames() {
                  select p.image_url from products p
                  where p.game_id = g.id and p.is_card and p.image_url is not null and p.main_market is not null
                  order by p.main_market desc limit 3) x),
+              -- Juegos sin precio de TCGplayer (One Piece Japón): sus cartas alternas más nuevas.
+              (select array_agg(x.image_url) from (
+                 select p.image_url from products p
+                 where p.game_id = g.id and p.is_card and p.image_url is not null
+                 order by p.name like '%(Alternate Art%' desc, p.id desc limit 3) x),
               '{}') as images
      from games g
      join lateral (
@@ -266,7 +291,7 @@ export async function listGameSets(game: number) {
 
 export async function lastSync() {
   const { rows } = await pool.query(
-    `select id, source, started_at, finished_at, status, stats from sync_runs order by id desc limit 1`,
+    `select id, source, started_at, finished_at, status, stats from sync_runs where source = 'tcgcsv' order by id desc limit 1`,
   );
   return rows[0] ?? null;
 }
