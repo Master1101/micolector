@@ -29,6 +29,11 @@ export function TopNav() {
   const router = useRouter();
   const path = usePathname();
   const [q, setQ] = useState("");
+  const { width } = useWindowDimensions();
+  // La búsqueda rápida solo aparece cuando cabe bien y la página no trae ya su propia barra de búsqueda.
+  // Pantallas medianas (laptop chica, media ventana): menú más compacto para que todo quepa.
+  const tight = width < 1000;
+  const showSearch = width >= 1100 && path !== "/" && !path.startsWith("/buscar");
 
   const search = () => {
     const term = q.trim();
@@ -38,7 +43,7 @@ export function TopNav() {
 
   return (
     <View style={[{ backgroundColor: "rgba(20, 17, 31, 0.78)", borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 20, height: 60, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: tight ? 10 : 18, paddingHorizontal: tight ? 14 : 20, height: 60, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
         <Pressable onPress={() => router.push("/")} accessibilityRole="link" accessibilityLabel="MiColector, inicio">
           <Logo t={t} />
         </Pressable>
@@ -56,13 +61,13 @@ export function TopNav() {
                   backgroundColor: active ? t.accentSoft : isHovered(st) ? t.raised : "transparent",
                 })}
               >
-                <Icon color={active ? t.accent : t.muted} size={18} />
+                {!tight && <Icon color={active ? t.accent : t.muted} size={18} />}
                 <Text style={{ color: active ? t.text : t.muted, fontWeight: active ? "700" : "500", fontSize: 14 }}>{l.label}</Text>
               </Pressable>
             );
           })}
         </View>
-        <View style={{ flexGrow: 4, flexShrink: 1, flexBasis: 160, minWidth: 0, maxWidth: 380, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: t.bg, borderRadius: 999, borderWidth: 1, borderColor: t.border, paddingHorizontal: 14 }}>
+        {showSearch && <View style={{ flexGrow: 4, flexShrink: 1, flexBasis: 160, minWidth: 0, maxWidth: 380, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: t.bg, borderRadius: 999, borderWidth: 1, borderColor: t.border, paddingHorizontal: 14 }}>
           <SearchIcon color={t.muted} size={16} />
           <TextInput
             value={q}
@@ -74,17 +79,17 @@ export function TopNav() {
             style={{ flex: 1, minWidth: 0, color: t.text, paddingVertical: 9, fontSize: 14 }}
             accessibilityLabel="Búsqueda rápida"
           />
-        </View>
+        </View>}
         <View style={{ flexGrow: 1 }} />
         <CurrencyToggle t={t} />
-        <AccountMenu t={t} />
+        <AccountMenu t={t} hideLogin={tight} />
       </View>
     </View>
   );
 }
 
 /** Botón de cuenta: entrar / crear cuenta, o el nombre con un menú (portafolio, salir). */
-export function AccountMenu({ t, compact }: { t: Theme; compact?: boolean }) {
+export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boolean; hideLogin?: boolean }) {
   const { user, logout } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -92,7 +97,7 @@ export function AccountMenu({ t, compact }: { t: Theme; compact?: boolean }) {
   if (!user) {
     return (
       <View style={{ flexDirection: "row", gap: 8, marginRight: compact ? 12 : 0 }}>
-        {!compact && (
+        {!compact && !hideLogin && (
           <Pressable onPress={() => router.push("/portafolio?modo=entrar")} style={{ paddingHorizontal: 10, paddingVertical: 7 }}>
             <Text style={{ color: t.text, fontWeight: "600", fontSize: 14 }}>Entrar</Text>
           </Pressable>
