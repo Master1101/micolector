@@ -27,7 +27,7 @@ async function pickOne(productId: number, lang: Lang) {
      where e.product_id = $1 and e.lang = $2`,
     [productId, lang],
   );
-  return rows.map((r) => ({ product_id: productId, lang, name: r.name as string, set_name: r.set_name as string, query: ebayQuery(r.name, r.number, r.set_name, lang) }));
+  return rows.map((r) => ({ product_id: productId, lang, name: r.name as string, number: r.number as string | null, set_name: r.set_name as string, query: ebayQuery(r.name, r.number, r.set_name, lang) }));
 }
 
 // Todas las consultas de usuarios leen solo nuestra BD; nunca se llama a fuentes externas aquí.

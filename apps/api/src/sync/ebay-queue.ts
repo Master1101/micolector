@@ -7,7 +7,7 @@ import { average, ebayQuery, isChallenge, keepSale, type Lang, parseSold, type S
 
 /** Lo que regresa la página de vendidas: su HTML, la URL final (tras redirecciones) y el código HTTP. */
 export interface Page { html: string; url: string; status: number }
-export interface QueueItem { product_id: number; lang: Lang; name: string; set_name: string; query: string; url: string }
+export interface QueueItem { product_id: number; lang: Lang; name: string; number: string | null; set_name: string; query: string; url: string }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -30,7 +30,7 @@ export async function pickQueue(limit: number): Promise<QueueItem[]> {
   );
   return rows.map((r) => {
     const query = ebayQuery(r.name, r.number, r.set_name, r.lang);
-    return { product_id: r.product_id, lang: r.lang, name: r.name, set_name: r.set_name, query, url: soldUrl(query) };
+    return { product_id: r.product_id, lang: r.lang, name: r.name, number: r.number, set_name: r.set_name, query, url: soldUrl(query) };
   });
 }
 
@@ -56,8 +56,8 @@ export async function saveResult(item: Pick<QueueItem, "product_id" | "lang" | "
 }
 
 /** Filtra las ventas leídas para una carta: idioma, certificadas, lotes y versión. */
-export const filterSales = (item: Pick<QueueItem, "lang" | "name" | "set_name">, sales: Sale[]) =>
-  sales.filter((x) => keepSale(x.title, item.lang, item.name, item.set_name));
+export const filterSales = (item: Pick<QueueItem, "lang" | "name" | "number" | "set_name">, sales: Sale[]) =>
+  sales.filter((x) => keepSale(x.title, item.lang, item.name, item.set_name, item.number));
 
 export async function runQueue(opts: { limit: number; delayMs: () => number; load: (url: string) => Promise<Page> }) {
   await migrate();

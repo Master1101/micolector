@@ -33,8 +33,16 @@ const SPECIAL: [RegExp, RegExp][] = [
   [/wanted/i, /\bwanted\b/i],
   [/\bSP\b|special/i, /\bSP\b|\bspecial\b/i],
 ];
-const REPRINT_SET = /premium booster|the best|\bPRB/i;
-const REPRINT_TITLE = /\bPRB-?\d*|premium booster|the best|\bPB\b|anniversary/i;
+const REPRINT_SET = /premium booster|the best|\bPRB|celebration|classic collection/i;
+const REPRINT_TITLE = /\bPRB-?\d*|premium booster|the best|\bPB\b|anniversary|celebration|classic collection/i;
+
+/** ¿El título trae el número de la carta? ("FB01-037" acepta "FB01 037"; "002/103" acepta "2/103"). */
+export function hasNumber(title: string, number: string) {
+  const parts = number.split(/[^a-z0-9]+/i).filter(Boolean);
+  if (parts.length === 0) return true;
+  const re = parts.map((p) => (/^\d+$/.test(p) ? `0*${Number(p)}` : p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("[^a-z0-9]{0,2}");
+  return new RegExp(`(^|[^a-z0-9])${re}($|[^a-z0-9])`, "i").test(title);
+}
 
 /** ¿El título es de la misma versión que la carta? Normal con normal, alterna con alterna, reimpresión con reimpresión. */
 export function sameVariant(cardName: string, title: string, setName = "") {
@@ -45,9 +53,19 @@ export function sameVariant(cardName: string, title: string, setName = "") {
   return specials.length > 0 || ALT[0].test(cardName) === ALT[1].test(title);
 }
 
+/** Nombre para buscar: sin paréntesis (también anidados), sin el número pegado ("Goku Black - FB01-037") y sin guiones sueltos. */
+export function cleanName(name: string, number: string | null) {
+  let n = name;
+  while (/\([^()]*\)/.test(n)) n = n.replace(/\([^()]*\)/g, " ");
+  n = n.replace(/[()]/g, " ");
+  if (number && number.length >= 3) n = n.split(new RegExp(number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i")).join(" ");
+  n = n.replace(/\s+-\s+[\w/-]*\d[\w/-]*\s*$/, " ").replace(/\s+-\s*$/, " ").replace(/\s+-\s+(?=\S+$)/, " ");
+  return n.replace(/\s+/g, " ").replace(/\s+-$/, "").trim();
+}
+
 /** Texto de búsqueda: nombre sin paréntesis ni " - número" + número (o el set), "japanese" si es la versión japonesa. */
 export function ebayQuery(name: string, number: string | null, setName: string, lang: Lang = "en") {
-  const clean = name.replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+-\s+[\w/-]+$/, "").replace(/\s+/g, " ").trim();
+  const clean = cleanName(name, number);
   const words = [clean, number || setName];
   if (lang === "jp") words.push("japanese");
   words.push(...EXCLUDE.map((w) => `-${w}`));
@@ -56,10 +74,12 @@ export function ebayQuery(name: string, number: string | null, setName: string, 
 }
 
 /** ¿La venta sí es de la carta que buscamos? eBay a veces ignora las palabras excluidas, así que revisamos el título. */
-export function keepSale(title: string, lang: Lang, cardName?: string, setName?: string) {
+export function keepSale(title: string, lang: Lang, cardName?: string, setName?: string, number?: string | null) {
   if (cardName && !sameVariant(cardName, title, setName)) return false;
+  // Si la carta tiene un número claro (FB01-037, 4/102), la venta debe traerlo: fuera lotes de set y otras cartas.
+  if (number && (number.length >= 3 || /[^a-z0-9]/i.test(number)) && !hasNumber(title, number)) return false;
   // Certificadas (PSA, TAG 9, ACE 10...) y lotes ("10 Cards", "3 set", "set of 4").
-  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|tag\\s?\\d+|ace\\s?\\d+|\\d+\\s?cards?|\\d+\\s?set|set of \\d+)\\b`, "i").test(title)) return false;
+  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|tag\\s?\\d+|ace\\s?\\d+|\\d+\\s?cards?|\\d+\\s?set|set of \\d+|x\\s?[2-9]|[2-9]\\s?x)\\b`, "i").test(title)) return false;
   return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
 }
 
