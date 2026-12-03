@@ -124,7 +124,7 @@ function EbayBox({ t, card, lang }: { t: Theme; card: Card; lang: "en" | "jp" })
       {ebay?.status === "ok" && ebay.avg != null ? (
         <>
           <Text style={s.bigPrice}>{money(ebay.avg)}</Text>
-          <Text style={s.small}>Promedio de lo vendido, sin certificadas ni lotes{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
+          <Text style={s.small}>Precio medio de lo vendido, sin certificadas ni lotes{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
           {ebay.sales.map((sale, i) => (
             <Text key={i} style={s.small} numberOfLines={1}>
               {money(sale.price)}{sale.date ? ` · ${sale.date}` : ""} · {sale.title}

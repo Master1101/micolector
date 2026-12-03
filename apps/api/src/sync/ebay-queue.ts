@@ -28,6 +28,9 @@ export async function runQueue(opts: { limit: number; delayMs: () => number; loa
      limit $2`,
     [STALE_DAYS, opts.limit],
   );
+  // Desde México eBay muestra pesos: se pasan a dólares con el tipo de cambio que ya guardamos.
+  const fx = await pool.query<{ rate: number }>("select rate::float8 as rate from fx_rates where currency = 'MXN'");
+  const mxnPerUsd = fx.rows[0]?.rate ?? null;
   console.log(`eBay: ${rows.length} por consultar`);
   let ok = 0, none = 0, blocked = false;
   for (const [i, r] of rows.entries()) {
@@ -44,7 +47,7 @@ export async function runQueue(opts: { limit: number; delayMs: () => number; loa
         break;
       }
       if (page.status >= 200 && page.status < 300) {
-        sales = parseSold(page.html).filter((x) => keepSale(x.title, lang, r.name));
+        sales = parseSold(page.html, mxnPerUsd).filter((x) => keepSale(x.title, lang, r.name, r.set_name));
         status = sales.length ? "ok" : "none";
       }
     } catch (e) {

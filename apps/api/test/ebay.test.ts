@@ -1,7 +1,7 @@
 // Lector de la página de vendidas de eBay con HTML de muestra (mismo acomodo que la página real, diseño s-card y s-item).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { average, ebayQuery, isChallenge, keepSale, langFor, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
+import { average, ebayQuery, isChallenge, keepSale, langFor, parseMxn, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
 
 const card = (title: string, price: string, sold: string) => `
 <li class="s-card s-card--horizontal s-card--pagination-below" id="item1"><div><div class="s-card__caption"><span class="su-styled-text positive default">${sold}</span></div>
@@ -23,7 +23,8 @@ test("lee ventas en orden, ignora el anuncio falso y los rangos", () => {
   assert.equal(s[0].title, "Charizard 4/102 Base Set Holo");
   assert.equal(s[0].date, "Dec 2, 2026");
   assert.equal(s[3].title, "Charizard 4/102 old layout");
-  assert.equal(average(s), 683.33);
+  assert.equal(average(s), 410);
+  assert.equal(average(s.slice(0, 2)), 830.25);
   assert.equal(average([]), null);
 });
 
@@ -73,4 +74,18 @@ test("no mezcla la versión normal con la alterna, y el inicio de sesión cuenta
   assert.equal(keepSale("Luffy OP05-119 Gear 5 Alt Art SEC Holo PCG 10 japonés", "jp"), false);
   assert.equal(keepSale("Luffy OP05-119 Gear 5 Alt Art SEC japonés", "jp", "Monkey.D.Luffy (Alternate Art)"), true);
   assert.equal(isChallenge("<html></html>", "https://signin.ebay.com/ws/eBayISAPI.dll?SignIn"), true);
+});
+
+test("pesos de una cuenta en México, \"Vendido\" y reimpresiones", () => {
+  const mx = `<ul class="srp-results">${card("Monkey D Luffy OP05-119 SEC Japanese", "MXN $2 059.34", "Vendido  30 nov 2026")}</ul>`;
+  assert.deepEqual(parseSold(mx), []);
+  assert.deepEqual(parseSold(mx, 20), [{ price: 102.97, date: "30 nov 2026", title: "Monkey D Luffy OP05-119 SEC Japanese" }]);
+  assert.equal(parseMxn("MXN $113.85"), 113.85);
+  const t = "Monkey D Luffy OP05-119 SEC PRB01 The Best Japanese";
+  assert.equal(keepSale(t, "jp", "Monkey.D.Luffy", "Awakening of the New Era"), false);
+  assert.equal(keepSale(t, "jp", "Monkey.D.Luffy", "Premium Booster -The Best-"), true);
+  assert.equal(keepSale("Luffy Gear 5 Gold SP OP05-119 Japanese", "jp", "Monkey.D.Luffy", "Awakening of the New Era"), false);
+  assert.equal(keepSale("Luffy Wanted Poster Alternate Art SP OP05-119 Japanese", "jp", "Monkey.D.Luffy (SP)", "x"), false);
+  assert.equal(keepSale("Luffy OP05-119 TAG 9 Japanese", "jp"), false);
+  assert.equal(keepSale("NM 10 Card Luffy OP05-119 Japanese", "jp"), false);
 });

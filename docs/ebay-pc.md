@@ -2,7 +2,7 @@
 
 eBay pide iniciar sesión para ver las **vendidas**, así que el trabajo de GitHub ya no puede leerlas. Las lee la PC de Ogar (Windows) con Microsoft Edge y una **cuenta de eBay solo para el proyecto**. No uses la cuenta personal: eBay no permite lectura automática y podría suspender la cuenta.
 
-El script va despacio (6 a 10 segundos por carta). Si eBay pide captcha o volver a iniciar sesión, se detiene, y no intenta saltárselo.
+El script va despacio (6 a 10 segundos por carta). Desde México eBay muestra pesos y "Vendido"; el script los pasa a dólares con el tipo de cambio que ya guardamos. Si eBay pide captcha o volver a iniciar sesión, se detiene, y no intenta saltárselo.
 
 ## Una sola vez
 

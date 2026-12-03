@@ -1,4 +1,4 @@
-// Promedio de las últimas 3 ventas en eBay. Lectura para la app (solo nuestra BD) y el lector de la página de
+// Precio de las últimas 3 ventas en eBay (mediana). Lectura para la app (solo nuestra BD) y el lector de la página de
 // vendidas de eBay que usa el trabajo programado. Si eBay bloquea o pide verificación, nos detenemos: no se evade.
 import { pool } from "./db.js";
 
@@ -25,18 +25,24 @@ export function langFor(gameId: number, wanted: Lang): Lang | null {
 const EXCLUDE = ["psa", "bgs", "cgc", "sgc", "pcg", "graded", "lot", "proxy", "custom"];
 const JP_WORDS = /\b(japan|japanese|jpn|jp|japon[eé]s)\b|japon[eé]s|日本/i;
 
-// Versiones de una misma carta que comparten número (One Piece, Fusion World...): la normal y la alterna valen muy distinto.
-const VARIANTS: [RegExp, RegExp][] = [
-  [/alternate art|parallel|alt art/i, /\balt(ernate)?\.?\s?art\b|\bparallel\b|\bAA\b/i],
+// Versiones de una misma carta que comparten número (One Piece, Fusion World...) y valen muy distinto:
+// [en el nombre de TCGplayer, en el título de eBay]. La reimpresión se reconoce por el set (Premium Booster / The Best).
+const ALT: [RegExp, RegExp] = [/alternate art|parallel|alt art/i, /\balt(ernate)?\.?\s?art\b|\bparallel\b|\bAA\b/i];
+const SPECIAL: [RegExp, RegExp][] = [
   [/manga/i, /\bmanga\b/i],
   [/wanted/i, /\bwanted\b/i],
+  [/\bSP\b|special/i, /\bSP\b|\bspecial\b/i],
 ];
+const REPRINT_SET = /premium booster|the best|\bPRB/i;
+const REPRINT_TITLE = /\bPRB-?\d*|premium booster|the best|\bPB\b|anniversary/i;
 
-/** ¿El título es de la misma versión que la carta? (alterna con alterna, normal sin ninguna marca de alterna). */
-export function sameVariant(cardName: string, title: string) {
-  const need = VARIANTS.filter(([inName]) => inName.test(cardName));
-  if (need.length) return need.every(([, inTitle]) => inTitle.test(title));
-  return !VARIANTS.some(([, inTitle]) => inTitle.test(title));
+/** ¿El título es de la misma versión que la carta? Normal con normal, alterna con alterna, reimpresión con reimpresión. */
+export function sameVariant(cardName: string, title: string, setName = "") {
+  if (REPRINT_SET.test(setName) !== REPRINT_TITLE.test(title)) return false;
+  const specials = SPECIAL.filter(([inName]) => inName.test(cardName));
+  if (SPECIAL.some(([inName, inTitle]) => inName.test(cardName) !== inTitle.test(title))) return false;
+  // Las manga, wanted y SP también se anuncian como "alt art": ahí no se revisa.
+  return specials.length > 0 || ALT[0].test(cardName) === ALT[1].test(title);
 }
 
 /** Texto de búsqueda: nombre sin paréntesis ni " - número" + número (o el set), "japanese" si es la versión japonesa. */
@@ -50,9 +56,10 @@ export function ebayQuery(name: string, number: string | null, setName: string, 
 }
 
 /** ¿La venta sí es de la carta que buscamos? eBay a veces ignora las palabras excluidas, así que revisamos el título. */
-export function keepSale(title: string, lang: Lang, cardName?: string) {
-  if (cardName && !sameVariant(cardName, title)) return false;
-  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|ace\\s?\\d+|\\d+\\s?cards)\\b`, "i").test(title)) return false;
+export function keepSale(title: string, lang: Lang, cardName?: string, setName?: string) {
+  if (cardName && !sameVariant(cardName, title, setName)) return false;
+  // Certificadas (PSA, TAG 9, ACE 10...) y lotes ("10 Cards", "3 set", "set of 4").
+  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|tag\\s?\\d+|ace\\s?\\d+|\\d+\\s?cards?|\\d+\\s?set|set of \\d+)\\b`, "i").test(title)) return false;
   return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
 }
 
@@ -82,6 +89,15 @@ export function parseUsd(text: string): number | null {
   return Number.isFinite(v) && v > 0 ? v : null;
 }
 
+/** Precio en pesos como lo muestra eBay desde México ("MXN $2 059.34"), o null. */
+export function parseMxn(text: string): number | null {
+  if (/\bto\b|\ba\b/i.test(text)) return null;
+  const m = text.replace(/\u00a0/g, " ").match(/^MXN\s*\$\s?([\d ,]+(?:\.\d{1,2})?)$/);
+  if (!m) return null;
+  const v = Number(m[1].replace(/[ ,]/g, ""));
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
 /** ¿La página es una verificación o un bloqueo en vez de resultados? */
 export function isChallenge(html: string, finalUrl = "") {
   // eBay manda a iniciar sesión para ver vendidas: lo tratamos como bloqueo y nos detenemos.
@@ -89,26 +105,32 @@ export function isChallenge(html: string, finalUrl = "") {
   return /splashui\/challenge|Pardon Our Interruption|captcha/i.test(html) && !/srp-results/.test(html);
 }
 
-/** Lee las ventas de la página de vendidas (diseños s-card y s-item), en el orden en que aparecen. */
-export function parseSold(html: string): Sale[] {
+/** Lee las ventas de la página de vendidas (diseños s-card y s-item), en el orden en que aparecen, en dólares.
+ *  Con la cuenta en México eBay muestra pesos y "Vendido": con mxnPerUsd se convierten; sin él se ignoran. */
+export function parseSold(html: string, mxnPerUsd?: number | null): Sale[] {
   const chunks = html.split(/<li\b(?=[^>]*class="[^"]*\bs-(?:card|item)\b)/i).slice(1);
   const out: Sale[] = [];
   for (const chunk of chunks) {
-    const title = textOf(chunk, ["s-card__title", "s-item__title"]).replace(/^New Listing\s*/i, "").replace(/Opens in a new window or tab$/i, "").trim();
+    const title = textOf(chunk, ["s-card__title", "s-item__title"]).replace(/^New Listing\s*/i, "").replace(/(Opens in a new window or tab|Se abre en una ventana nueva)$/i, "").trim();
     if (!title || /^Shop on eBay$/i.test(title)) continue;
-    const price = parseUsd(textOf(chunk, ["s-card__price", "s-item__price"]));
+    const priceText = textOf(chunk, ["s-card__price", "s-item__price"]);
+    const mxn = mxnPerUsd ? parseMxn(priceText) : null;
+    const price = parseUsd(priceText) ?? (mxn != null ? Math.round((mxn / mxnPerUsd!) * 100) / 100 : null);
     if (price == null) continue;
     const caption = textOf(chunk, ["s-card__caption", "s-item__caption", "s-item__title--tag", "POSITIVE"]);
-    const d = caption.match(/Sold\s+(.+)$/i);
+    const d = caption.match(/(?:Sold|Vendido)\s+(.+)$/i);
     out.push({ price, date: d ? d[1].trim() : null, title: title.slice(0, 160) });
   }
   return out;
 }
 
+/** Precio de las últimas 3 ventas: la mediana, para que una venta mal etiquetada (una alterna sin decirlo) no lo mueva.
+ *  Con 2 ventas es su promedio. */
 export function average(sales: Sale[]) {
-  const top = sales.slice(0, SALES);
+  const top = sales.slice(0, SALES).map((s) => s.price).sort((a, b) => a - b);
   if (top.length === 0) return null;
-  return Math.round((top.reduce((a, s) => a + s.price, 0) / top.length) * 100) / 100;
+  const mid = top.length % 2 ? top[(top.length - 1) / 2] : (top[top.length / 2 - 1] + top[top.length / 2]) / 2;
+  return Math.round(mid * 100) / 100;
 }
 
 /** Para la ficha: lo guardado, y si no hay o ya es viejo, pide la carta para la próxima vuelta del trabajo. */
