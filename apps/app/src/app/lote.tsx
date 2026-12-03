@@ -8,12 +8,14 @@ import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
 import { TargetButton } from "@/components/portfolio-picker";
 import { useMoney } from "@/lib/currency";
 import { useTheme, holoFill } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 type Line = { query: string; quantity: number; candidates: SearchResult[]; pick: number; on: boolean };
 
 const EXAMPLE = "3x Charizard 4/102\nPikachu x2\nBooster Box Team Up";
 
 export default function BatchScreen() {
+  usePageTitle("Agregar en lote");
   const t = useTheme();
   const money = useMoney();
   const router = useRouter();

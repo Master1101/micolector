@@ -359,7 +359,27 @@ export function CardSearch({
     onLongPress: () => (selecting ? toggle(item) : startSelecting(item)),
   });
 
-  const emptyText = loading || browsing ? undefined : <Text style={s.empty}>{term ? `Sin resultados para “${term}”.` : "Sin resultados con estos filtros."}</Text>;
+  // Filtros que el usuario puso (no cuentan el orden ni el juego/set fijo de una página de set).
+  const narrowed = (["rarity", "variant", "kind", "min", "max", ...(locked ? [] : ["game", "set"])] as const)
+    .some((k) => filters[k as keyof SearchFilters] !== undefined && filters[k as keyof SearchFilters] !== "");
+  const emptyText = loading || browsing ? undefined : (
+    <View style={{ alignItems: "center", gap: 8, marginTop: 24, paddingHorizontal: 16 }}>
+      <Text style={[s.empty, { marginTop: 0, color: t.text, fontWeight: "600" }]}>
+        {term ? `Sin resultados para “${term}”` : "Sin resultados con estos filtros"}
+      </Text>
+      <Text style={[s.empty, { marginTop: 0, fontSize: 13 }]}>
+        {term
+          ? narrowed ? "Prueba sin filtros, con menos palabras o con el número de la carta." : "Revisa cómo se escribe, prueba con menos palabras o con el número de la carta (ej. 025/165)."
+          : "Prueba con otro rango de precio u otra rareza."}
+      </Text>
+      {narrowed && (
+        <Pressable onPress={() => setFilters(base)} accessibilityRole="button"
+          style={{ borderWidth: 1, borderColor: t.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: t.card }}>
+          <Text style={{ color: t.accent, fontWeight: "600", fontSize: 13 }}>Quitar filtros</Text>
+        </Pressable>
+      )}
+    </View>
+  );
   const spinner = loading ? <ActivityIndicator style={{ margin: 16 }} color={t.accent} /> : undefined;
 
   return (

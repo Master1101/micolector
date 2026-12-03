@@ -6,8 +6,10 @@ import { Link, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Button, Field, Notice, Section } from "@/components/form";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 export default function Restablecer() {
+  usePageTitle("Nueva contraseña");
   const t = useTheme();
   const router = useRouter();
   const { token } = useLocalSearchParams<{ token?: string }>();

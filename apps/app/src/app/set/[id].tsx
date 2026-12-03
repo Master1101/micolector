@@ -11,6 +11,7 @@ import { SetProgressBox } from "@/components/set-progress";
 import { api, pct, type SetInfo } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 export default function SetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,6 +19,7 @@ export default function SetScreen() {
   const [set, setSet] = useState<SetInfo | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
+  usePageTitle(set ? `${set.name} · ${set.game_name}` : null);
 
   useEffect(() => {
     setSet(null);

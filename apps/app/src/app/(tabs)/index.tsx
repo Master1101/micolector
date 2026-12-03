@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
 import { ExploreSkeleton } from "@/components/skeleton";
+import { usePageTitle } from "@/lib/page-title";
 
 type CardList = "gainers" | "losers" | "momentum" | "dips" | "blue_chips" | "volatile" | "valuable";
 
@@ -63,6 +64,7 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  usePageTitle(null);
   const [searching, setSearching] = useState(false);
   const { user } = useAuth();
   const [period, setPeriod] = useState("month");

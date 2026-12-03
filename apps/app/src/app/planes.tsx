@@ -6,6 +6,7 @@ import { LegalLinks } from "@/components/legal-page";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTheme, type Theme } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 const PLANS = [
   {
@@ -31,6 +32,7 @@ const PLANS = [
 ] as const;
 
 export default function Planes() {
+  usePageTitle("Planes");
   const t = useTheme();
   const { user } = useAuth();
   const [plan, setPlan] = useState<string | null>(null);

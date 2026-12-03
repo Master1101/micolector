@@ -9,6 +9,7 @@ import { api, type SearchResult } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { suggestQuery } from "@/lib/scan";
 import { useTheme, holoFill } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 const TESSERACT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js";
 
@@ -31,6 +32,7 @@ function loadTesseract(): Promise<TesseractLike> {
 }
 
 export default function ScanScreen() {
+  usePageTitle("Escanear carta");
   const t = useTheme();
   const money = useMoney();
   const router = useRouter();
