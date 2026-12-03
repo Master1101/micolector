@@ -69,12 +69,13 @@ export function variantName(name: string, key: string) {
 
 /** Liga a la página del producto de la serie ("/products/op18.html"), si la lista la trae. */
 export function productLink(html: string) {
-  return html.match(/href="(\/products\/[a-z0-9_-]+\.html)"/i)?.[1] ?? null;
+  return html.match(/href="(\/products\/(?:[a-z0-9_-]+\/)?[a-z0-9_-]+\.(?:html|php))"/i)?.[1] ?? null;
 }
 
-/** Fecha de venta de la página del producto: "2026年11月21日[土]発売" -> "2026-11-21". */
+/** Fecha de venta de la página del producto: "2026年11月21日[土]発売" o, en las viejas, "発売日 ... 2022.07.22(金)". */
 export function releaseDate(html: string) {
-  const m = html.match(/(20\d\d)年(\d{1,2})月(\d{1,2})日[^<]{0,6}発売/);
+  const m = html.match(/(20\d\d)年(\d{1,2})月(\d{1,2})日[^<]{0,6}発売/)
+    ?? html.match(/発売日<\/h4>\s*<div[^>]*>\s*(20\d\d)\.(\d{1,2})\.(\d{1,2})/);
   return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : null;
 }
 

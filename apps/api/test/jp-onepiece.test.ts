@@ -30,6 +30,8 @@ test("lee series y cartas de la página oficial", () => {
   assert.equal(variantName("Loki", "OP17-119_r1"), "Loki");
   assert.equal(productLink('<a href="./?search=true&series=550118" class="getInfoBtn">x</a><a href="/products/op18.html" class="getInfoBtn">'), "/products/op18.html");
   assert.equal(releaseDate("<p>2026年11月21日[土]発売</p><p>2026年11月6日(金) ～</p>"), "2026-11-21");
+  assert.equal(productLink('<a href="/products/">x</a><a href="/products/boosters/op01.php">'), "/products/boosters/op01.php");
+  assert.equal(releaseDate('<h4 class="prodStatusTit">発売日</h4>\n  <div class="prodStatusContents">2022.07.22(金)</div>'), "2022-07-22");
 });
 
 const EN_SET = 990168, EN_GAME = 68;
