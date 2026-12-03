@@ -8,7 +8,8 @@ import { pool } from "./db.js";
 import { ebayQuery, getEbay, type Lang, saleFromParts } from "./ebay.js";
 import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.js";
 import { timingSafeEqual } from "node:crypto";
-import { getExplore } from "./explore.js";
+import { getExplore, getIndexHistory } from "./explore.js";
+import { canUsePeriod, periodOf } from "./plans.js";
 import { addItems, getPortfolio, getPortfolioHistory, getSetProgress, removeItem, setQuantity } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
@@ -246,6 +247,20 @@ export async function buildApp() {
   app.get<{ Querystring: { game?: string } }>("/explore", async (req, reply) => {
     reply.header("cache-control", "public, s-maxage=3600, stale-while-revalidate=86400");
     return getExplore(num(req.query.game));
+  });
+
+  // Gráfica del índice por periodo. 6 y 12 meses son del plan Coleccionista: se revisa el plan aquí, no en la app.
+  app.get<{ Querystring: { game?: string; period?: string } }>("/explore/history", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    const period = periodOf(req.query.period);
+    if (!period) return reply.code(400).send({ error: "Periodo inválido." });
+    if (period.pro) {
+      const user = await userFromHeader(req.headers.authorization);
+      if (!canUsePeriod(period, user?.plan)) {
+        return reply.code(403).send({ error: `La gráfica de ${period.label} es del plan Coleccionista.`, locked: true });
+      }
+    }
+    return getIndexHistory(num(req.query.game) ?? 0, period.weeks);
   });
 
   app.get("/fx", async (_req, reply) => {

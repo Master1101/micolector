@@ -4,6 +4,8 @@ import { pool } from "../db.js";
 
 /** Semanas de historial que usan las estadísticas (la actual + 8 anteriores). */
 const WEEKS = 9;
+/** Semanas del índice de mercado: un año más la semana base, para las gráficas de 6 y 12 meses. */
+const INDEX_WEEKS = 53;
 
 export async function refreshCardStats() {
   const client = await pool.connect();
@@ -87,7 +89,7 @@ export async function refreshMarketIndex() {
      join price_history prev on prev.product_id = h.product_id and prev.sub_type = h.sub_type
        and prev.source = h.source and prev.week = h.week - 7
      join products p on p.id = h.product_id and p.is_card
-     where h.week > (select max(week) from price_history) - ${WEEKS * 7}
+     where h.week > (select max(week) from price_history) - ${INDEX_WEEKS * 7}
      group by grouping sets ((p.game_id, h.week), (h.week))`,
   );
   const byGame = new Map<number, { week: string; cur: number; prv: number; n: number }[]>();
