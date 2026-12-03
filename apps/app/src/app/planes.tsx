@@ -19,7 +19,7 @@ const PLANS = [
     ],
   },
   {
-    id: "pro", name: "Coleccionista", price: "$99 MXN", period: "al mes · o $990 al año (2 meses gratis)",
+    id: "pro", name: "Coleccionista", price: "$99 MXN", period: "al mes, IVA incluido · o $990 al año (2 meses gratis)",
     features: [
       "Todo lo del plan Gratis",
       "10 alertas de precio",
