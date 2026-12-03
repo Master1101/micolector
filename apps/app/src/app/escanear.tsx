@@ -45,6 +45,7 @@ export default function ScanScreen() {
 
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 } as const;
   const primary = { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" } as const;
+  const secondary = { borderWidth: 1, borderColor: t.border, backgroundColor: t.card, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 11, alignItems: "center" } as const;
 
   // En la web, un <input type=file> oculto abre la cámara del celular o el selector de archivos.
   useEffect(() => {
@@ -52,7 +53,6 @@ export default function ScanScreen() {
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/*";
-    input.setAttribute("capture", "environment");
     input.style.display = "none";
     input.onchange = () => {
       const file = input.files?.[0];
@@ -66,6 +66,15 @@ export default function ScanScreen() {
     inputRef.current = input;
     return () => { input.remove(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Tomar foto" abre directo la cámara trasera del celular; "Elegir de la galería" abre tus fotos o archivos.
+  const pick = (camera: boolean) => {
+    const input = inputRef.current;
+    if (!input) return;
+    if (camera) input.setAttribute("capture", "environment");
+    else input.removeAttribute("capture");
+    input.click();
+  };
 
   const search = async (q: string) => {
     if (q.trim().length < 2) return;
@@ -114,8 +123,11 @@ export default function ScanScreen() {
       <Text style={{ color: t.muted, fontSize: 14 }}>
         Toma una foto de frente, con buena luz, donde se lean el nombre y el número. La foto se lee en tu dispositivo y no se sube a ningún lado.
       </Text>
-      <Pressable onPress={() => inputRef.current?.click()} style={primary} accessibilityRole="button">
-        <Text style={{ color: t.accentText, fontWeight: "700" }}>{image ? "Tomar otra foto" : "Tomar foto o elegir imagen"}</Text>
+      <Pressable onPress={() => pick(true)} style={primary} accessibilityRole="button">
+        <Text style={{ color: t.accentText, fontWeight: "700" }}>{image ? "Tomar otra foto" : "Tomar foto"}</Text>
+      </Pressable>
+      <Pressable onPress={() => pick(false)} style={secondary} accessibilityRole="button">
+        <Text style={{ color: t.text, fontWeight: "600" }}>Elegir de la galería</Text>
       </Pressable>
 
       {image && (

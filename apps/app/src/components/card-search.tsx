@@ -237,7 +237,7 @@ export function CardSearch({
       <View style={s.searchRow}>
         <TextInput
           style={s.input}
-          placeholder={locked ? "Busca en este set por nombre o número…" : "Busca cartas, sets o sellado: Charizard ex, 151, booster box…"}
+          placeholder={locked ? "Busca en este set por nombre o número…" : width < 600 ? "Busca cartas, sets o sellado…" : "Busca cartas, sets o sellado: Charizard ex, 151, booster box…"}
           placeholderTextColor={t.muted}
           value={q}
           onChangeText={setQ}
