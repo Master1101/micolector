@@ -4,6 +4,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CardSearch } from "@/components/card-search";
+import { SetProgressBox } from "@/components/set-progress";
 import { api, pct, type SetInfo } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
@@ -68,6 +69,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
           <Text style={value}>{set.cards} · {set.products}</Text>
         </View>
       </View>
+      <SetProgressBox t={t} setId={set.id} />
     </View>
   );
 }

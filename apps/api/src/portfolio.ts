@@ -113,3 +113,29 @@ export async function getPortfolioHistory(userId: number, weeks: number) {
   );
   return { weeks: span, points: rows as { week: string; value: number; priced: number }[] };
 }
+
+/**
+ * Avance de colección por set: cuántas cartas distintas del set tienes (cualquier variante), cuántas tiene el set
+ * y cuánto valen juntas las que te faltan (precio de su variante principal). Solo sets donde tienes al menos una carta.
+ */
+export async function getSetProgress(userId: number, setId?: number) {
+  const { rows } = await pool.query(
+    `with mine as (
+       select distinct p.set_id, p.id from portfolio_items pi join products p on p.id = pi.product_id
+       where pi.user_id = $1 and p.is_card ${setId ? "and p.set_id = $2" : ""}
+     )
+     select s.id as set_id, s.name as set_name, g.display_name as game_name,
+            count(*) filter (where m.id is not null)::int as owned,
+            count(*)::int as total,
+            round(coalesce(sum(p.main_market) filter (where m.id is null), 0)::numeric, 2)::float8 as missing_value
+     from products p
+     join sets s on s.id = p.set_id
+     join games g on g.id = s.game_id
+     left join mine m on m.id = p.id
+     where p.is_card and p.set_id in (select set_id from mine)
+     group by s.id, s.name, g.display_name
+     order by count(*) filter (where m.id is not null)::float / count(*) desc, s.name`,
+    setId ? [userId, setId] : [userId],
+  );
+  return { sets: rows as { set_id: number; set_name: string; game_name: string; owned: number; total: number; missing_value: number }[] };
+}

@@ -5,7 +5,7 @@ import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, listAlerts, markAlertsSeen } from "./alerts.js";
 import { getEbay } from "./ebay.js";
 import { getExplore } from "./explore.js";
-import { addItems, getPortfolio, getPortfolioHistory, removeItem, setQuantity } from "./portfolio.js";
+import { addItems, getPortfolio, getPortfolioHistory, getSetProgress, removeItem, setQuantity } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
 type SearchQuery = {
@@ -88,6 +88,11 @@ export async function buildApp() {
   app.post("/alerts/seen", async (req, reply) => {
     await markAlertsSeen((await requireUser(req, reply)).id);
     return { ok: true };
+  });
+  app.get<{ Querystring: { set?: string } }>("/portfolio/sets", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    const set = Number(req.query.set);
+    return getSetProgress(user.id, Number.isInteger(set) && set > 0 ? set : undefined);
   });
   app.get<{ Querystring: { weeks?: string } }>("/portfolio/history", async (req, reply) =>
     getPortfolioHistory((await requireUser(req, reply)).id, Number(req.query.weeks ?? 26)),
