@@ -24,8 +24,9 @@ before(async () => {
   page = await ctx.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${page.url()}: ${e.message}`));
   // Un 500 de nuestra API también cuenta como falla, aunque la pantalla lo disimule.
+  // (503 es a propósito: "olvidé mi contraseña" sin correo configurado pide escribir desde Ayuda.)
   page.on("response", (r) => {
-    if (r.url().startsWith(BASE + "/api/") && r.status() >= 500) pageErrors.push(`${r.status()} ${r.url()}`);
+    if (r.url().startsWith(BASE + "/api/") && r.status() >= 500 && r.status() !== 503) pageErrors.push(`${r.status()} ${r.url()}`);
   });
 });
 
