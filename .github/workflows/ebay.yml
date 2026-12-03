@@ -1,10 +1,10 @@
-# Últimas ventas de eBay para las cartas pedidas. Solo corre si la variable del repo EBAY_ENABLED vale 1
-# (GitHub › Settings › Secrets and variables › Actions › Variables). Si eBay bloquea, el script se detiene.
+# Últimas ventas de eBay para las cartas pedidas, solo a mano. Requiere la variable EBAY_ENABLED = 1.
+# Si eBay bloquea, el script se detiene.
 name: Ventas de eBay
 
+# Ya no corre solo: desde GitHub eBay pide iniciar sesión para ver vendidas. Lo semanal es la extensión de
+# tools/ebay-extension en la PC de Ogar (ver docs/ebay-extension.md). Esto queda solo para correrlo a mano.
 on:
-  schedule:
-    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       limit:
