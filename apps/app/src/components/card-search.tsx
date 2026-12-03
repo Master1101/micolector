@@ -1,7 +1,7 @@
 // Buscador reutilizable: pestaña Buscar, búsqueda desde Explorar y página de un set (fijo).
 // Busca cartas y producto sellado, sugiere sets, muestra lista o cuadrícula y permite elegir varias para el portafolio.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { Chip } from "@/components/chip";
 import { ChipRail } from "@/components/chip-rail";
@@ -14,7 +14,8 @@ import {
 import { api, PAGE_SIZE, type Game, type Kind, type SearchFilters, type SearchResult, type SetHit, type Sort } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
-import { useTheme, type Theme, holoFill } from "@/theme";
+import { WideItems, WidePage, WIDE, useWideGrid } from "@/components/wide-layout";
+import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
 
 const SORT_OPTIONS: { value: Sort; label: string; needsText?: boolean; setOnly?: boolean }[] = [
   { value: "relevance", label: "Relevancia", needsText: true },
@@ -33,9 +34,6 @@ const KINDS: { value: Kind; label: string }[] = [
   { value: "sealed", label: "Sellado" },
 ];
 
-/** Ancho de la barra de filtros a la derecha en pantallas anchas. */
-const SIDEBAR = 300;
-const WIDE = 1024;
 
 /** Cuántos filtros extra (del panel) están activos. */
 function activeExtras(f: SearchFilters, locked: boolean) {
@@ -63,7 +61,9 @@ export function CardSearch({
   const { width } = useWindowDimensions();
   // En pantallas anchas los filtros viven en una barra a la derecha, siempre visibles.
   const wide = width >= WIDE;
-  const { cols, tileWidth } = useGridColumns(wide ? SIDEBAR + 16 : 0);
+  const narrowGrid = useGridColumns();
+  const wideGrid = useWideGrid();
+  const { cols, tileWidth } = wide ? wideGrid : narrowGrid;
   const [q, setQ] = useState(initialQ ?? "");
   const [games, setGames] = useState<Game[]>([]);
   const base: SearchFilters = locked ? { game: locked.game, set: locked.set } : {};
@@ -100,7 +100,7 @@ export function CardSearch({
   const query = useMemo<SearchFilters>(() => ({ ...filters, q: term, sort, kind }), [filters, term, sort, kind]);
   const browsing = !locked && !term && mode === "sets";
   // Ancho útil de la lista para los mosaicos de juegos y sets (sin barra de filtros mientras se ven sets).
-  const inner = Math.min(width, wide ? 900 + SIDEBAR + 16 : 900) - 32;
+  const inner = Math.min(width, wide ? PAGE_MAX : 900) - 32;
 
   // Cambiar tipo, orden u otro filtro es pedir cartas: se sale de la vista de sets.
   const update = (patch: Partial<SearchFilters>) => {
@@ -211,7 +211,7 @@ export function CardSearch({
   );
 
   const sidebar = wide && !browsing ? (
-    <ScrollView style={s.sidebar} contentContainerStyle={s.sidebarInner}>
+    <>
       <View style={s.sideHead}>
         <Text style={s.sideTitle}>Filtros{extras ? ` (${extras})` : ""}</Text>
         {canClear && clearButton}
@@ -222,7 +222,7 @@ export function CardSearch({
       <View style={s.wrapChips}>{sortChips}</View>
       <View style={s.divider} />
       <FilterPanel t={t} filters={filters} onChange={update} lockedSet={!!locked} sidebar />
-    </ScrollView>
+    </>
   ) : null;
 
   const header = (
@@ -344,10 +344,26 @@ export function CardSearch({
     onLongPress: () => (selecting ? toggle(item) : startSelecting(item)),
   });
 
+  const emptyText = loading || browsing ? undefined : <Text style={s.empty}>{term ? `Sin resultados para “${term}”.` : "Sin resultados con estos filtros."}</Text>;
+  const spinner = loading ? <ActivityIndicator style={{ margin: 16 }} color={t.accent} /> : undefined;
+
   return (
     <View style={{ flex: 1 }}>
       <AuthPrompt t={t} visible={askAccount} onClose={() => setAskAccount(false)} />
-      <View style={[s.body, wide && s.bodyWide]}>
+      {wide ? (
+        // Escritorio: buscador y encabezado a todo lo ancho; los filtros empiezan a la altura de las cartas.
+        <WidePage t={t} header={header} sidebar={sidebar} onEndReached={loadMore} footer={<>{spinner}{selecting && selected.size > 0 && <View style={{ height: 80 }} />}</>}>
+          <WideItems
+            items={results}
+            grid={view === "grid"}
+            empty={emptyText}
+            render={(item) => view === "grid"
+              ? <ProductTile key={item.id} {...itemProps(item)} width={tileWidth} />
+              : <ProductRow key={item.id} {...itemProps(item)} />}
+          />
+        </WidePage>
+      ) : (
+      <View style={s.body}>
       <FlatList
         key={view === "grid" ? `grid-${cols}` : "list"}
         style={s.screen}
@@ -355,20 +371,18 @@ export function CardSearch({
         numColumns={view === "grid" ? cols : 1}
         columnWrapperStyle={view === "grid" ? { gap: 8 } : undefined}
         keyExtractor={(r) => String(r.id)}
-        contentContainerStyle={[s.list, wide && (browsing ? s.listFull : s.listWide), selecting && selected.size > 0 && { paddingBottom: 96 }]}
+        contentContainerStyle={[s.list, selecting && selected.size > 0 && { paddingBottom: 96 }]}
         ListHeaderComponent={header}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
-        ListEmptyComponent={
-          loading || browsing ? undefined : <Text style={s.empty}>{term ? `Sin resultados para “${term}”.` : "Sin resultados con estos filtros."}</Text>
-        }
-        ListFooterComponent={loading ? <ActivityIndicator style={{ margin: 16 }} color={t.accent} /> : undefined}
+        ListEmptyComponent={emptyText}
+        ListFooterComponent={spinner}
         renderItem={({ item }) =>
           view === "grid" ? <ProductTile {...itemProps(item)} width={tileWidth} /> : <ProductRow {...itemProps(item)} />
         }
       />
-      {sidebar}
       </View>
+      )}
       {selecting && selected.size > 0 && (
         <View style={s.bar}>
           <Text style={{ color: t.text, fontWeight: "600" }}>
@@ -387,14 +401,6 @@ const styles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.screen },
     body: { flex: 1, backgroundColor: t.screen },
-    bodyWide: { flexDirection: "row", gap: 16, width: "100%", maxWidth: 900 + SIDEBAR + 16, alignSelf: "center" },
-    listWide: { maxWidth: undefined, paddingRight: 0 },
-    listFull: { maxWidth: 900 + SIDEBAR + 16 },
-    sidebar: { width: SIDEBAR, flexGrow: 0, flexShrink: 0 },
-    sidebarInner: {
-      marginTop: 16, marginRight: 16, marginBottom: 32, padding: 14, gap: 8,
-      backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12,
-    },
     sideHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     sideTitle: { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" },
     sideLabel: { color: t.text, fontWeight: "600", fontSize: 13, marginTop: 4 },

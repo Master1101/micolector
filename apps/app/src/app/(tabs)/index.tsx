@@ -12,7 +12,7 @@ import { ChipRail } from "@/components/chip-rail";
 import { api, ApiError, pct, type Explore, type ExploreCard, type ExploreHistory, type ExplorePeriod, type ExploreSet } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
-import { useTheme, type Theme, holoFill } from "@/theme";
+import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
 
 type CardList = "gainers" | "losers" | "momentum" | "dips" | "blue_chips" | "volatile" | "valuable";
 
@@ -356,7 +356,7 @@ function SetSection({
 const styles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.screen },
-    content: { padding: 16, paddingBottom: 40, gap: 16, maxWidth: 1200, width: "100%", alignSelf: "center" },
+    content: { padding: 16, paddingBottom: 40, gap: 16, maxWidth: PAGE_MAX, width: "100%", alignSelf: "center" },
     chips: { gap: 8, alignItems: "center" },
     searchBar: {
       flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.border,
