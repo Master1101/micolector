@@ -32,6 +32,20 @@ Sitio: https://micolector.vercel.app · Repo: github.com/Master1101/micolector
   - Los ves cada lunes en el resumen semanal. Si pones `ADMIN_EMAIL` (paso 2), también te llega un correo diario cuando hubo errores.
   - Para verlos al momento en Neon: `select source, count, last_seen, route, message from app_errors order by last_seen desc limit 20;`
 
+## Pulido visual y accesibilidad (3 dic)
+
+Revisado en celular (390 px), tablet (820 px) y escritorio con datos reales, axe-core y Lighthouse.
+
+- **Accesibilidad**: chips, pestañas, moneda y casillas dicen si están activos (aria-pressed/selected/checked), campos con etiqueta, ligas subrayadas dentro de texto, foto de carta con texto alternativo, HTML en `es-MX`. Lighthouse local: Accesibilidad 100, Buenas prácticas 100, SEO 100 (PR 47).
+- **Celular**: botón "‹ Inicio" arriba cuando abres una carta, set o Ayuda desde un link compartido; en la ficha de carta el precio va antes del cuadro PSA (PR 47).
+- **Errores**: carta o set que no existe dice "no existe"; si falla la red, "Reintentar". Lo mismo en Buscar si no cargan los juegos (PR 47 y 50).
+- **Carga**: esqueletos en Explorar, carta y set en vez del circulito; el menú ya no muestra "Entrar" un instante a quien tiene sesión (PR 48).
+- **Pestañas del navegador**: cada página tiene su título, p. ej. "Charizard · Base Set · MiColector" (PR 49).
+- **Búsqueda sin resultados**: sugiere qué probar y ofrece "Quitar filtros" (PR 49).
+- **Rendimiento**: conexión adelantada al servidor de fotos de TCGplayer (PR 48). El JS de la web pesa ~370 KB comprimido, casi todo de Expo Router, React Native Web y React DOM; bajarlo de verdad requiere pasar la web a páginas pre-armadas (export "static"), un cambio grande que conviene después de la beta.
+
+Qué revisar tú en vivo: abre un link de carta en el celular (debe salir "‹ Inicio"), recarga una carta (esqueleto, sin "Entrar" parpadeando si tienes sesión) y mira los títulos de las pestañas.
+
 ## Lo que te falta a ti, en orden
 
 Cada paso dice cuánto cuesta y cuánto tarda. Los primeros 3 bastan para abrir la beta gratis a amigos. Los demás hacen falta para cobrar y para las tiendas.

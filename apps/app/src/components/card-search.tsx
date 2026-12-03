@@ -93,10 +93,13 @@ export function CardSearch({
   const { list: portfolios, target } = usePortfolios();
   const request = useRef(0);
 
+  const [gamesTry, setGamesTry] = useState(0);
+  const [gamesFailed, setGamesFailed] = useState(false);
   useEffect(() => {
     if (locked) return;
-    api.games().then(setGames).catch(() => setError("No se pudo conectar con el servidor."));
-  }, [locked]);
+    setGamesFailed(false);
+    api.games().then(setGames).catch(() => setGamesFailed(true));
+  }, [locked, gamesTry]);
 
   const term = q.trim().length >= 2 ? q.trim() : undefined;
   // Sin texto, "Relevancia" no aplica: se exploran las que más subieron (o por número dentro de un set).
@@ -309,6 +312,11 @@ export function CardSearch({
         </View>
       )}
       {error && <Text style={s.error}>{error}</Text>}
+      {gamesFailed && (
+        <Pressable onPress={() => setGamesTry((n) => n + 1)} accessibilityRole="button">
+          <Text style={s.error}>No se pudo conectar con el servidor. <Text style={{ textDecorationLine: "underline" }}>Reintentar</Text></Text>
+        </Pressable>
+      )}
       {setHits.length > 0 && (
         <View style={s.setBox}>
           <Text style={s.setBoxTitle}>Sets</Text>
@@ -336,7 +344,7 @@ export function CardSearch({
       {term && setHits.length > 0 && <Text style={s.h2}>{kind === "cards" ? "Cartas" : "Cartas y productos"}</Text>}
       {browsing && (filters.game
         ? <GameSets t={t} game={filters.game} gameName={games.find((g) => g.id === filters.game)?.name} inner={inner} onBack={() => changeGame(undefined)} />
-        : <GamesGrid t={t} games={games} inner={inner} onPick={(id) => changeGame(id)} />)}
+        : <GamesGrid t={t} games={games} failed={gamesFailed} inner={inner} onPick={(id) => changeGame(id)} />)}
       {title && <Text style={s.h2}>{title}{filters.game ? ` · ${games.find((g) => g.id === filters.game)?.name ?? ""}` : ""}</Text>}
     </View>
   );

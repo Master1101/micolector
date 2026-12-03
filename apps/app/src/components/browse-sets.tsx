@@ -48,10 +48,10 @@ function GameFan({ t, urls }: { t: Theme; urls: string[] }) {
   );
 }
 
-export function GamesGrid({ t, games, inner, onPick }: { t: Theme; games: Game[]; inner: number; onPick: (id: number) => void }) {
+export function GamesGrid({ t, games, inner, onPick, failed }: { t: Theme; games: Game[]; inner: number; onPick: (id: number) => void; failed?: boolean }) {
   const s = styles(t);
   const { width } = grid(inner, 200, 4);
-  if (!games.length) return <ActivityIndicator style={{ margin: 24 }} color={t.accent} />;
+  if (!games.length) return failed ? null : <ActivityIndicator style={{ margin: 24 }} color={t.accent} />;
   return (
     <View style={s.wrap}>
       {games.map((g) => (
