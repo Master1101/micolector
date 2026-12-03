@@ -1,18 +1,23 @@
 // MiColector · Ventas de eBay (extensión para Edge o Chrome en tu PC).
-// Una vez por semana, a la hora que elijas, abre una pestaña de ebay.com en segundo plano y lee las ventas
-// de las cartas que pide MiColector, despacio, con tu sesión normal de eBay. Si eBay pide captcha o
-// iniciar sesión, se detiene y se apaga sola hasta que tú la vuelvas a encender. No se evade nada.
-import { runInPage } from "./runner.js";
+// Una vez por semana, a la hora que elijas, lee las ventas de las cartas que pide MiColector, despacio, con tu
+// sesión normal de eBay. Cada búsqueda se hace dentro de una pestaña de ebay.com (fijada y en segundo plano); si Edge
+// la duerme o la cierra, se vuelve a abrir y sigue. Si eBay pide captcha o iniciar sesión, se detiene y se apaga sola
+// hasta que tú la vuelvas a encender. No se evade nada.
+import { readOne } from "./runner.js";
 
 const API = "https://micolector.vercel.app/api";
 const DEFAULTS = { enabled: false, token: "", day: 2, hour: 13, limit: 60, lastRun: 0, status: null, running: false };
 const MIN_GAP_MS = 20 * 60 * 60 * 1000; // nunca dos corridas en menos de 20 horas
+// Página ligera de eBay para trabajar: no tiene scripts que recarguen la pestaña.
+const WORK_URL = "https://www.ebay.com/robots.txt";
 
 const get = () => chrome.storage.local.get(DEFAULTS);
 const set = (v) => chrome.storage.local.set(v);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-chrome.runtime.onInstalled.addListener(() => chrome.alarms.create("revisar", { periodInMinutes: 30, delayInMinutes: 1 }));
-chrome.runtime.onStartup.addListener(() => chrome.alarms.create("revisar", { periodInMinutes: 30, delayInMinutes: 1 }));
+const schedule = () => chrome.alarms.create("revisar", { periodInMinutes: 30, delayInMinutes: 1 });
+chrome.runtime.onInstalled.addListener(schedule);
+chrome.runtime.onStartup.addListener(schedule);
 
 /** Último momento programado (día y hora de la semana) que ya pasó. */
 function lastSlot(day, hour, now = new Date()) {
@@ -26,7 +31,7 @@ function lastSlot(day, hour, now = new Date()) {
 chrome.alarms.onAlarm.addListener(async (a) => {
   if (a.name !== "revisar") return;
   const s = await get();
-  // Si la pestaña se cerró a media corrida, se libera después de 3 horas.
+  // Si el navegador se cerró a media corrida, se libera después de 3 horas.
   if (s.running && Date.now() - s.lastRun > 3 * 60 * 60 * 1000) {
     s.running = false;
     await set({ running: false });
@@ -36,59 +41,99 @@ chrome.alarms.onAlarm.addListener(async (a) => {
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg?.type === "correr") {
-    get().then((s) => {
-      if (s.running) return reply({ ok: false, error: "Ya está corriendo." });
-      if (!s.token) return reply({ ok: false, error: "Falta el token." });
-      run("manual");
-      reply({ ok: true });
-    });
-    return true;
-  }
-  if (msg?.type === "avance") {
-    // El avance llega desde la pestaña de eBay; también despierta la extensión si el navegador la durmió.
-    if (msg.status.finished) finish(msg.status);
-    else {
-      get().then((s) => set({ status: { ...s.status, ...msg.status } }));
-      chrome.action.setBadgeText({ text: String(msg.status.done) });
-    }
-  }
+  if (msg?.type !== "correr") return;
+  get().then((s) => {
+    if (s.running) return reply({ ok: false, error: "Ya está corriendo." });
+    if (!s.token) return reply({ ok: false, error: "Falta el token." });
+    run("manual");
+    reply({ ok: true });
+  });
+  return true;
 });
 
-async function finish(result) {
-  const s = await get();
-  if (!s.running) return; // ya se cerró
-  const blocked = /verificación|sesión/.test(result.stopped ?? "");
-  await set({
-    running: false,
-    status: { ...s.status, ...result, finished: true, ended: new Date().toISOString() },
-    ...(blocked ? { enabled: false } : {}),
-  });
-  chrome.action.setBadgeText({ text: blocked ? "!" : "" });
-  if (blocked) chrome.action.setBadgeBackgroundColor({ color: "#FF6F8E" });
-  const { tabToClose } = await chrome.storage.local.get({ tabToClose: null });
-  if (tabToClose) {
-    chrome.tabs.remove(tabToClose).catch(() => {});
-    chrome.storage.local.remove("tabToClose");
+/** Pestaña de trabajo viva: la reutiliza o la abre, y le pide a Edge que no la duerma. */
+let workTab = null;
+async function ensureTab() {
+  if (workTab != null) {
+    const t = await chrome.tabs.get(workTab).catch(() => null);
+    if (t && !t.discarded && t.status === "complete" && t.url?.startsWith("https://www.ebay.com/")) return workTab;
+    if (t) await chrome.tabs.remove(workTab).catch(() => {});
   }
+  const tab = await chrome.tabs.create({ url: WORK_URL, active: false, pinned: true });
+  workTab = tab.id;
+  await chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
+  await waitLoaded(tab.id);
+  return workTab;
+}
+
+/** Una búsqueda; si la pestaña se perdió (dormida, recargada o cerrada), la reabre y reintenta hasta 3 veces. */
+async function search(url) {
+  let last;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const tabId = await ensureTab();
+      const [res] = await chrome.scripting.executeScript({ target: { tabId }, func: readOne, args: [url] });
+      if (res?.result) return res.result;
+      last = new Error("la pestaña no respondió");
+    } catch (e) {
+      last = e;
+    }
+    workTab = null; // fuerza una pestaña nueva
+    await sleep(3000);
+  }
+  throw last;
+}
+
+async function post(path, body) {
+  const r = await fetch(API + path, { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(body) });
+  if (r.status === 401) throw new Error("el token no es correcto");
+  if (!r.ok) throw new Error("MiColector respondió " + r.status);
 }
 
 async function run(kind) {
   const s = await get();
-  await set({ running: true, lastRun: Date.now(), status: { kind, started: new Date().toISOString(), done: 0, total: 0, finished: false } });
+  const st = { kind, started: new Date().toISOString(), done: 0, total: 0, withSales: 0, empty: 0, stopped: null, finished: false };
+  await set({ running: true, lastRun: Date.now(), status: st });
   chrome.action.setBadgeBackgroundColor({ color: "#B39DFF" });
+  let blocked = false;
   try {
-    let [tab] = await chrome.tabs.query({ url: "https://www.ebay.com/*" });
-    if (!tab) {
-      tab = await chrome.tabs.create({ url: "https://www.ebay.com/", active: false, pinned: true });
-      await set({ tabToClose: tab.id });
-      await waitLoaded(tab.id);
+    const limit = Math.min(Math.max(Number(s.limit) || 60, 1), 600);
+    const { items } = await (await fetch(`${API}/ebay/queue?limit=${limit}`)).json();
+    st.total = items.length;
+    await set({ status: { ...st } });
+    // Cada carta de la fila es opaca: se regresa tal cual lo que la identifica (product_id, lang y grade si viene).
+    const key = (it) => ({ product_id: it.product_id, lang: it.lang, ...(it.grade ? { grade: it.grade } : {}) });
+    let batch = [];
+    for (const [i, it] of items.entries()) {
+      const r = await search(it.url);
+      if (r.blocked) {
+        batch.push({ ...key(it), blocked: true });
+        blocked = true;
+        st.stopped = r.blocked === "signin"
+          ? "eBay pidió iniciar sesión. Entra a eBay en este navegador y vuelve a encender la extensión."
+          : `eBay pidió verificación en la carta ${i + 1}. Me detuve; espera unos días antes de volver a encenderla.`;
+        break;
+      }
+      if (r.cards.length) st.withSales++; else st.empty++;
+      batch.push({ ...key(it), cards: r.cards });
+      st.done = i + 1;
+      // Guardar el avance también mantiene despierta la extensión durante la pausa.
+      await set({ status: { ...st } });
+      chrome.action.setBadgeText({ text: String(st.done) });
+      if (batch.length >= 5) { await post("/ebay/results", { token: s.token, results: batch }); batch = []; }
+      if (i < items.length - 1) await sleep(15000 + Math.random() * 10000);
     }
-    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: runInPage, args: [API, s.token, s.limit] });
-    await finish(res?.result ?? { stopped: "la pestaña de eBay no respondió", finished: true });
+    if (batch.length) await post("/ebay/results", { token: s.token, results: batch });
   } catch (e) {
-    await finish({ stopped: "error: " + (e?.message ?? e), finished: true });
+    st.stopped = st.stopped ?? "error: " + (e?.message ?? e);
   }
+  st.finished = true;
+  st.ended = new Date().toISOString();
+  await set({ running: false, status: st, ...(blocked ? { enabled: false } : {}) });
+  chrome.action.setBadgeText({ text: blocked ? "!" : "" });
+  if (blocked) chrome.action.setBadgeBackgroundColor({ color: "#FF6F8E" });
+  if (workTab != null) chrome.tabs.remove(workTab).catch(() => {});
+  workTab = null;
 }
 
 function waitLoaded(tabId) {
