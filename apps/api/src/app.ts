@@ -1,6 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { AuthError, login, logout, register, userFromHeader, type User } from "./auth.js";
+import { recordView } from "./analytics.js";
 import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, listAlerts, markAlertsSeen } from "./alerts.js";
 import { getEbay } from "./ebay.js";
@@ -22,6 +23,12 @@ export async function buildApp() {
   await app.register(cors, { origin: process.env.CORS_ORIGIN?.split(",") ?? true });
 
   app.get("/health", async () => ({ ok: true }));
+
+  // Analítica anónima: la app avisa qué tipo de página se abrió. Si falla, no afecta nada.
+  app.post<{ Body: { path?: unknown } }>("/events/view", async (req, reply) => {
+    await recordView(req.body?.path).catch(() => {});
+    return reply.code(204).send();
+  });
 
   // Los precios cambian una vez por semana: las consultas públicas se guardan 10 min en el CDN de Vercel
   // y se sirven viejas mientras se refrescan. Lo de la sesión (portafolio, alertas, cuenta) nunca.

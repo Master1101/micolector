@@ -23,6 +23,12 @@ const meta = [
   '<meta property="og:description" content="Consulta precios de cartas coleccionables y sigue el valor de tu colección.">',
   '<meta property="og:type" content="website">',
   '<meta name="theme-color" content="#111318">',
+  // Web instalable en el celular (PWA).
+  '<link rel="manifest" href="/manifest.webmanifest">',
+  '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
+  '<meta name="apple-mobile-web-app-capable" content="yes">',
+  '<meta name="apple-mobile-web-app-title" content="MiColector">',
+  '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
 ].join("");
 writeFileSync(
   indexFile,
@@ -64,6 +70,9 @@ writeFileSync(
       routes: [
         // Los archivos de la app llevan su huella en el nombre: el navegador puede guardarlos para siempre.
         { src: "^/_expo/static/(.*)$", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
+        // El service worker siempre se revisa en la red, para que las versiones nuevas lleguen.
+        { src: "^/sw\\.js$", headers: { "cache-control": "no-cache", "service-worker-allowed": "/" }, continue: true },
+        { src: "^/manifest\\.webmanifest$", headers: { "content-type": "application/manifest+json" }, continue: true },
         { handle: "filesystem" },
         { src: "^/api(?:/(.*))?$", dest: "/api?__path=$1" },
         { src: "^/(.*)$", dest: "/index.html" },

@@ -6,7 +6,7 @@ export default function Privacidad() {
   return (
     <LegalPage
       title="Aviso de privacidad"
-      updated="2 de diciembre de 2026"
+      updated="3 de diciembre de 2026"
       sections={[
         { h: "Quiénes somos", p: ["MiColector es un servicio para consultar precios de cartas coleccionables y llevar el valor de tu colección. Este aviso explica qué datos personales usamos y para qué."] },
         { h: "Datos que recabamos", p: [
@@ -27,6 +27,7 @@ export default function Privacidad() {
         ] },
         { h: "Escaneo de cartas", p: ["Cuando escaneas una carta, la foto se lee en tu propio dispositivo para sacar el nombre y el número. No subimos ni guardamos la foto."] },
         { h: "Cookies y almacenamiento local", p: ["Usamos el almacenamiento de tu navegador o teléfono solo para mantener tu sesión y tus preferencias (moneda y vista). No usamos cookies de publicidad."] },
+        { h: "Estadísticas de uso", p: ["Contamos cuántas veces se abre cada tipo de página por día (por ejemplo, \"ficha de carta\" o \"Explorar\") para saber qué mejorar. Es un conteo anónimo: no guarda tu IP, tu cuenta ni cookies, y no usamos servicios de analítica de terceros."] },
         { h: "Cambios a este aviso", p: ["Si cambiamos este aviso lo publicaremos aquí con su nueva fecha."] },
       ]}
     />
