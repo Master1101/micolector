@@ -1,4 +1,5 @@
 import Fastify from "fastify";
+import { scanMatch } from "./scan.js";
 import cors from "@fastify/cors";
 import {
   AuthError, changePassword, deleteAccount, login, logout, logoutOthers, register, requestPasswordReset, resetPassword, updateProfile, userFromHeader, type User,
@@ -23,7 +24,8 @@ import {
 import { SORTS, getCard, getFilters, getSet, lastSync, listGameSets, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
 /** Hosts de fotos que pasan por /img. */
-const PROXY_HOSTS = new Set(["www.unionarena-tcg.com"]);
+// tcgplayer-cdn: el escáner compara la foto con la imagen de cada candidato y necesita leer sus pixeles.
+const PROXY_HOSTS = new Set(["www.unionarena-tcg.com", "tcgplayer-cdn.tcgplayer.com"]);
 
 type SearchQuery = {
   q?: string; game?: string; set?: string; rarity?: string; variant?: string; cards?: string;
@@ -177,6 +179,15 @@ export async function buildApp() {
     await requireUser(req, reply);
     const game = Number(req.body?.game);
     return matchLines(req.body?.lines, Number.isInteger(game) && game > 0 ? game : undefined);
+  });
+  // Escáner: el dispositivo lee el texto de la foto y aquí se buscan los nombres y códigos (sin cuenta).
+  app.post<{ Body: { lines?: unknown; codes?: unknown; game?: unknown } }>("/scan/match", async (req, reply) => {
+    const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const lines = strs(req.body?.lines), codes = strs(req.body?.codes);
+    if (lines.length > 80 || codes.length > 40) return reply.code(400).send({ error: "Demasiadas líneas." });
+    const game = Number(req.body?.game);
+    reply.header("cache-control", "no-store");
+    return scanMatch({ lines, codes, game: Number.isInteger(game) && game > 0 ? game : undefined });
   });
   // Cron diario de Vercel: avisa por correo las alertas cumplidas. Cada alerta se avisa una sola vez,
   // así que llamarla de más no hace daño; con CRON_SECRET puesto en Vercel solo la acepta del cron.

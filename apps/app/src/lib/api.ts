@@ -13,6 +13,11 @@ export function imageSrc(url: string | null): string | null {
   return url && PROXIED.test(url) ? `${API_URL}/img?u=${encodeURIComponent(url)}` : url;
 }
 
+/** Siempre por nuestra API (para leer los pixeles de la imagen en un canvas, como hace el escáner). */
+export function proxiedImage(url: string) {
+  return `${API_URL}/img?u=${encodeURIComponent(url)}`;
+}
+
 /** Analítica anónima: cuenta una visita a este tipo de página. Nunca falla ni espera. */
 export function trackView(path: string) {
   try {
@@ -82,6 +87,9 @@ export interface SearchResult {
   image_url: string | null; set_id: number; set_name: string; game_id: number; game_name: string;
   sub_type: string | null; market: number | null; change_pct: number | null;
 }
+
+/** Candidato del escáner: un producto y qué tanto se parece su nombre a lo leído. */
+export type ScanCandidate = Omit<SearchResult, "is_card" | "sub_type"> & { score: number };
 
 export type Sort = "relevance" | "price_desc" | "price_asc" | "change_desc" | "change_asc" | "name" | "newest" | "number";
 
@@ -211,6 +219,8 @@ export const api = {
   removeItems: (ids: number[]) => request<{ removed: number }>("POST", "/portfolio/items/delete", { ids }),
   matchLines: (lines: string[]) =>
     request<{ lines: { query: string; quantity: number; candidates: SearchResult[] }[] }>("POST", "/portfolio/match", { lines }),
+  scanMatch: (lines: string[], codes: string[], game?: number) =>
+    request<{ lines: ScanCandidate[][]; codes: Record<string, ScanCandidate[]>; game: number | null }>("POST", "/scan/match", { lines, codes, game }),
   addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[], portfolioId?: number) =>
     request<{ added: number; portfolio_id: number }>("POST", "/portfolio/items", { items, portfolio_id: portfolioId }),
   setQuantity: (id: number, quantity: number) => request<{ ok: true }>("PATCH", `/portfolio/items/${id}`, { quantity }),

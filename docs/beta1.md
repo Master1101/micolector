@@ -13,7 +13,7 @@ Sitio: https://micolector.vercel.app · Repo: github.com/Master1101/micolector
 - **Bienvenida**: una cuenta nueva ve "Primeros pasos" (agregar cartas, poner alertas, ver el valor cada lunes).
 - **Alertas de precio**: 1 gratis. Avisan en la app, y por correo si Resend está prendido.
 - **eBay**: extensión semanal (docs/ebay-extension.md).
-- **Escaneo** en la web.
+- **Escaneo** en la web: una carta o un lote por foto (ver abajo).
 - **Planes** en /planes ("Muy pronto" hasta tener cobro). **Ayuda** con formulario. **Privacidad y términos** (docs/legal.md).
 - **SEO**: título propio por carta y set, sitemap.xml, robots.txt, metas para compartir links.
 - **Web instalable** (PWA) en Android y iPhone.
@@ -31,6 +31,31 @@ Sitio: https://micolector.vercel.app · Repo: github.com/Master1101/micolector
   - Si una pantalla truena, el usuario ve "Algo salió mal · Reintentar" en vez de una página en blanco.
   - Los ves cada lunes en el resumen semanal. Si pones `ADMIN_EMAIL` (paso 2), también te llega un correo diario cuando hubo errores.
   - Para verlos al momento en Neon: `select source, count, last_seen, route, message from app_errors order by last_seen desc limit 20;`
+
+## Escaneo de cartas (3 dic)
+
+En /escanear tomas o eliges una foto de **una carta o de un lote** (hasta ~12 en filas). Todo es gratis y sin cuentas.
+
+- **Lector nuevo**: PaddleOCR (PP-OCRv4) en el navegador con onnxruntime-web, en vez de Tesseract. Tesseract no leía los títulos con contorno de las cartas; PaddleOCR sí, y además dice dónde está cada línea. Los modelos (~16 MB) bajan de jsDelivr la primera vez y quedan en caché. La foto no se sube.
+- **Cada título es una carta**: se buscan los nombres (no el texto de reglas) y el código impreso más cercano (FB03-132, BT30-094…). Si el título no se lee pero el código sí, la carta sale por código. Lo que no se parece a ningún nombre (post-its, la mesa, logos "DRAGON BALL") se ignora.
+- **Búsqueda tolerante**: la API arma en memoria un índice de los ~134 mil nombres de carta (todas las de la base) que perdona las confusiones típicas del OCR ("Doburo" → Dabura, "Gohon" → Gohan). Primer escaneo de cada instancia de Vercel tarda ~2-4 s en armarlo; luego ~0.5 s por foto.
+- **Versión correcta**: entre versiones con el mismo nombre, primero el juego de la foto y la versión normal; luego el celular compara el color del arte de tu foto con la imagen de cada versión (pasa por /api/img) y reordena. Tú confirmas: cada carta trae "¿No es esta? Ver más" con fotos de las otras versiones.
+- **Agregar**: palomeas, ajustas cantidad y "Agregar N cartas al portafolio" (pide cuenta).
+
+**Prueba con tus 12 fotos** (Fusion World y Masters, sueltas en toploader y 3 lotes; 47 cartas, contra una copia de la base real de 400 mil productos):
+
+| | Resultado |
+|---|---|
+| Cartas con nombre legible bien identificadas (nombre correcto en 1er lugar) | 44 de 45 |
+| Cartas sueltas con la versión exacta (por código) | 8 de 8 |
+| Post-it y otras cosas tomadas por carta | 0 |
+| Cartas que no salieron | 3 (nombre tapado por reflejo o sin título visible) |
+| Desempate por imagen entre versiones (4 sueltas, con imágenes oficiales) | 3 de 4; en el Goku de juez eligió la normal, que tiene el mismo arte |
+| Tiempo en compu (Chromium) | ~2 s una carta, ~4.5 s un lote de 12 (en celular, 2-3 veces más) |
+
+Qué revisar tú en vivo: abre /escanear en el celular, prueba una carta suelta y una foto de lote. La primera vez baja el lector (verás el %). Si una versión sale mal, "¿No es esta?" debe traer la correcta.
+
+Límites conocidos: cartas japonesas (el modelo lee kanji pero los nombres de la base están en inglés), fotos muy de lado o con reflejo encima del nombre. Pruebas en `apps/api/test/scan.test.ts` con las líneas que salieron de tus fotos.
 
 ## Pulido visual y accesibilidad (3 dic)
 
