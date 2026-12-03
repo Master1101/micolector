@@ -37,7 +37,7 @@ export default function Restablecer() {
       <Head><meta name="robots" content="noindex" /></Head>
       {!token ? (
         <Text style={{ color: t.text, fontSize: 15 }}>
-          Este link no está completo. Pide uno nuevo desde <Link href="/ayuda" style={{ color: t.accent }}>Ayuda</Link>.
+          Este link no está completo. <Link href="/olvide" style={{ color: t.accent }}>Pide uno nuevo</Link>.
         </Text>
       ) : (
         <Section t={t} title="Elige tu nueva contraseña" desc="Al guardarla entrarás a tu cuenta y se cerrará la sesión en los demás dispositivos.">

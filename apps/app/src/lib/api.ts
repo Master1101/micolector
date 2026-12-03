@@ -146,6 +146,7 @@ export const api = {
     request<{ token: string; user: User }>("POST", "/auth/register", { email, password, name }),
   login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/login", { email, password }),
   logout: () => request<{ ok: true }>("POST", "/auth/logout", {}),
+  forgotPassword: (email: string) => request<{ ok: true }>("POST", "/auth/forgot", { email }),
   resetPassword: (token: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/reset", { token, password }),
   me: () => get<{ user: User }>("/me").then((r) => r.user),
   updateMe: (name: string) => request<{ user: User }>("PATCH", "/me", { name }).then((r) => r.user),

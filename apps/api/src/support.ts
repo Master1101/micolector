@@ -1,6 +1,8 @@
-// Ayuda y contacto sin servicio de correo: los mensajes se guardan en la BD y salen en el resumen semanal.
+// Ayuda y contacto: los mensajes se guardan en la BD y salen en el resumen semanal. Si hay correo (Resend) y
+// SUPPORT_TO, además llega un aviso a ese correo; al darle Responder le contestas directo a quien escribió.
 import { AuthError, normalizeEmail, type User } from "./auth.js";
 import { pool } from "./db.js";
+import { esc, layout, sendEmail } from "./email.js";
 
 export const SUPPORT_TOPICS = ["duda", "error", "precio", "cuenta", "privacidad", "idea", "otro"] as const;
 const PER_HOUR = 3; // por correo, para frenar spam
@@ -26,6 +28,20 @@ export async function createSupportMessage(
     "insert into support_messages (user_id, email, topic, message) values ($1, $2, $3, $4)",
     [user?.id ?? null, email, topic, message],
   );
+  const to = process.env.SUPPORT_TO;
+  if (to) {
+    // Si el correo falla, el mensaje ya quedó guardado y sale en el resumen semanal.
+    await sendEmail({
+      to, replyTo: email,
+      subject: `Ayuda (${topic}): ${message.replace(/\s+/g, " ").slice(0, 60)}`,
+      html: layout(`Mensaje de Ayuda: ${topic}`, [
+        `De: ${esc(email)}${user ? " (con cuenta)" : ""}`,
+        esc(message).replace(/\n/g, "<br>"),
+        "Responde este correo para contestarle directo.",
+      ]),
+      text: `De: ${email}\nTema: ${topic}\n\n${message}\n\nResponde este correo para contestarle directo.`,
+    }).catch((e) => console.error("Aviso de Ayuda no enviado:", (e as Error).message));
+  }
   return { ok: true };
 }
 

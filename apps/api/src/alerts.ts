@@ -2,19 +2,24 @@
 // (los precios cambian una vez por semana con la sincronización), y la primera vez que se cumplen queda la fecha.
 import { pool } from "./db.js";
 import { AuthError } from "./auth.js";
+import { esc, layout, sendEmail, siteUrl } from "./email.js";
 
 export const ALERT_LIMITS: Record<string, number> = { free: 1, pro: 10 };
 
-export async function listAlerts(userId: number) {
-  // Marca como cumplidas las que ya cruzaron el objetivo con el precio actual.
+/** Marca como cumplidas las que ya cruzaron el objetivo con el precio actual (de un usuario o de todos). */
+export async function checkAlerts(userId?: number) {
   await pool.query(
     `update price_alerts a set triggered_at = now(), triggered_price = pc.market, seen = false
      from prices_current pc
-     where a.user_id = $1 and a.triggered_at is null
+     where ($1::bigint is null or a.user_id = $1) and a.triggered_at is null
        and pc.product_id = a.product_id and pc.sub_type = a.sub_type and pc.source in ('tcgplayer', 'ebay') and pc.market is not null
        and ((a.direction = 'below' and pc.market <= a.target) or (a.direction = 'above' and pc.market >= a.target))`,
-    [userId],
+    [userId ?? null],
   );
+}
+
+export async function listAlerts(userId: number) {
+  await checkAlerts(userId);
   const { rows } = await pool.query(
     `select a.id::int, a.product_id, a.sub_type, a.direction, a.target::float8 as target, a.created_at,
             a.triggered_at, a.triggered_price::float8 as triggered_price, a.seen,
@@ -78,4 +83,56 @@ export async function deleteAlert(userId: number, id: number) {
 
 export async function markAlertsSeen(userId: number) {
   await pool.query("update price_alerts set seen = true where user_id = $1 and triggered_at is not null", [userId]);
+}
+
+const mxn = (usd: number, rate: number) => `$${Math.round(usd * rate).toLocaleString("es-MX")} MXN`;
+
+/**
+ * Manda por correo las alertas cumplidas que la persona aún no vio ni se le avisaron (un correo por persona).
+ * Como mucho maxUsers personas por vuelta (la función de Vercel tiene 10 s); las demás salen en la siguiente.
+ */
+export async function emailTriggeredAlerts(maxUsers = 20) {
+  await checkAlerts();
+  const { rows } = await pool.query<{
+    id: number; user_id: number; email: string; uname: string | null; direction: string; target: number;
+    triggered_price: number; product_id: number; name: string; number: string | null; set_name: string;
+  }>(
+    `select a.id::int, a.user_id::int, u.email, u.name as uname, a.direction, a.target::float8 as target,
+            a.triggered_price::float8 as triggered_price, p.id as product_id, p.name, p.number, s.name as set_name
+     from price_alerts a
+     join users u on u.id = a.user_id
+     join products p on p.id = a.product_id
+     join sets s on s.id = p.set_id
+     where a.triggered_at is not null and a.emailed_at is null and not a.seen
+     order by a.user_id, a.triggered_at`,
+  );
+  const fx = await pool.query<{ rate: number }>("select rate::float8 as rate from fx_rates where currency = 'MXN'");
+  const rate = fx.rows[0]?.rate ?? 0;
+  const money = (usd: number) => (rate ? mxn(usd, rate) : `US$${usd.toFixed(2)}`);
+  const byUser = new Map<number, typeof rows>();
+  for (const r of rows) byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), r]);
+
+  let sent = 0;
+  for (const list of [...byUser.values()].slice(0, maxUsers)) {
+    const u = list[0];
+    const line = (a: (typeof rows)[number]) =>
+      `${a.name}${a.number ? ` (${a.number})` : ""}, ${a.set_name}: ${a.direction === "below" ? "bajó" : "subió"} a ${money(a.triggered_price)} (tu alerta: ${a.direction === "below" ? "menos de" : "más de"} ${money(a.target)})`;
+    const subject = list.length === 1
+      ? `${list[0].name} ${list[0].direction === "below" ? "bajó" : "subió"} de precio`
+      : `${list.length} de tus alertas de precio se cumplieron`;
+    const ok = await sendEmail({
+      to: u.email,
+      subject,
+      html: layout(list.length === 1 ? "Se cumplió tu alerta de precio" : "Se cumplieron tus alertas de precio", [
+        u.uname ? `Hola ${esc(u.uname)},` : "Hola,",
+        ...list.map((a) => `<a href="${siteUrl()}/card/${a.product_id}" style="color:#7c5cff">${esc(line(a))}</a>`),
+        "Los precios se actualizan una vez por semana. Puedes borrar tus alertas en Portafolio.",
+      ], { label: "Ver mis alertas", url: `${siteUrl()}/portafolio` }),
+      text: `${u.uname ? `Hola ${u.uname},` : "Hola,"}\n\n${list.map((a) => `- ${line(a)}\n  ${siteUrl()}/card/${a.product_id}`).join("\n")}\n\nVer mis alertas: ${siteUrl()}/portafolio`,
+    });
+    if (!ok) continue;
+    sent++;
+    await pool.query("update price_alerts set emailed_at = now() where id = any($1::bigint[])", [list.map((a) => a.id)]);
+  }
+  return { sent, pending: rows.length };
 }

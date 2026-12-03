@@ -69,6 +69,8 @@ writeFileSync(
   JSON.stringify(
     {
       version: 3,
+      // Avisos de alertas de precio por correo, diario a las 9:00 a.m. de CDMX (15:00 UTC).
+      crons: [{ path: "/api/cron/avisos", schedule: "0 15 * * *" }],
       routes: [
         // Los archivos de la app llevan su huella en el nombre: el navegador puede guardarlos para siempre.
         { src: "^/_expo/static/(.*)$", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
