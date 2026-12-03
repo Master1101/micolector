@@ -26,6 +26,7 @@ export function LegalLinks({ center }: { center?: boolean }) {
   const style = { color: t.muted, fontSize: 12, textDecorationLine: "underline" } as const;
   return (
     <View style={{ flexDirection: "row", gap: 14, justifyContent: center ? "center" : "flex-start", flexWrap: "wrap" }}>
+      <Link href="/planes" style={style}>Planes</Link>
       <Link href="/privacidad" style={style}>Aviso de privacidad</Link>
       <Link href="/terminos" style={style}>Términos de uso</Link>
       <Text style={{ color: t.muted, fontSize: 12 }}>© {new Date().getFullYear()} MiColector</Text>

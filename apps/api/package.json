@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "backfill": "tsx src/sync/backfill.ts",
     "stats": "tsx src/sync/stats-run.ts",
-    "ebay": "tsx src/sync/ebay-run.ts"
+    "ebay": "tsx src/sync/ebay-run.ts",
+    "resumen": "tsx src/sync/resumen-run.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
