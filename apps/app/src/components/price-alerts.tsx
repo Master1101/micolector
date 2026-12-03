@@ -71,7 +71,7 @@ export function PriceAlertBox({ t, productId, subType, market }: { t: Theme; pro
       {mine.length === 0 && (full ? (
         <Text style={{ color: t.muted, fontSize: 13 }}>
           Ya usas tu{data!.limit === 1 ? " alerta gratis" : `s ${data!.limit} alertas`}. Bórrala desde tu Portafolio para poner una aquí.
-          {data!.limit === 1 && <Text> <Link href="/planes" style={{ color: t.accent }}>Ver plan Coleccionista</Link></Text>}
+          {data!.limit === 1 && <Text> <Link href="/planes" style={{ color: t.accent, textDecorationLine: "underline" }}>Ver plan Coleccionista</Link></Text>}
         </Text>
       ) : (
         <>

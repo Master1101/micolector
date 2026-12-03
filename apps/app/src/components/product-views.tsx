@@ -6,6 +6,7 @@ import { CardImage } from "@/components/card-image";
 import { ChangeBadge } from "@/components/chip";
 import { CheckIcon, GridIcon, ListIcon } from "@/components/icons";
 import type { Theme } from "@/theme";
+import { pressed } from "@/lib/a11y";
 
 export type ViewMode = "list" | "grid";
 const KEY = "micolector.view";
@@ -43,7 +44,7 @@ export function ViewToggle({ t, view, onChange }: { t: Theme; view: ViewMode; on
       key={v}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected: view === v }}
+      {...pressed(view === v)}
       onPress={() => onChange(v)}
       style={{ paddingHorizontal: 10, paddingVertical: 6, backgroundColor: view === v ? t.accent : "transparent" }}
     >
@@ -98,7 +99,7 @@ export function ProductRow(p: ProductViewProps) {
   return (
     <Pressable onPress={onPress} onLongPress={p.onLongPress} style={[s.row, p.selected && s.selected]}
       accessibilityRole={p.selecting ? "checkbox" : "link"}
-      accessibilityState={p.selecting ? { checked: !!p.selected } : undefined}
+      aria-checked={p.selecting ? !!p.selected : undefined}
       accessibilityLabel={`${p.title}, ${p.line1}, ${p.price}`}
     >
       {p.selecting && <Check t={p.t} on={!!p.selected} />}
@@ -124,7 +125,7 @@ export function ProductTile(p: ProductViewProps & { width: number }) {
   return (
     <Pressable onPress={onPress} onLongPress={p.onLongPress} style={[s.tile, { width: p.width }, p.selected && s.selected]}
       accessibilityRole={p.selecting ? "checkbox" : "link"}
-      accessibilityState={p.selecting ? { checked: !!p.selected } : undefined}
+      aria-checked={p.selecting ? !!p.selected : undefined}
       accessibilityLabel={`${p.title}, ${p.line1}, ${p.price}`}
     >
       <View>

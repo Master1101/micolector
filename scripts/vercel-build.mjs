@@ -32,7 +32,10 @@ const meta = [
 ].join("");
 writeFileSync(
   indexFile,
-  readFileSync(indexFile, "utf8").replace(/<title>[^<]*<\/title>/, `<title>MiColector · Precios de cartas TCG</title>${meta}`),
+  readFileSync(indexFile, "utf8")
+    // La página está en español: lectores de pantalla y traductores lo necesitan (Expo la exporta como "en").
+    .replace(/<html lang="[^"]*"/, '<html lang="es-MX"')
+    .replace(/<title>[^<]*<\/title>/, `<title>MiColector · Precios de cartas TCG</title>${meta}`),
 );
 
 // Qué commit quedó publicado: el flujo "Publicar en Vercel" lo revisa después de cada merge.

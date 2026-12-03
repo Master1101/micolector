@@ -128,7 +128,7 @@ export default function ExploreScreen() {
           <SearchIcon color={t.muted} size={18} />
           <Text style={{ color: t.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>Busca cartas, sets o producto sellado…</Text>
         </Pressable>
-        <Pressable onPress={() => router.push("/escanear")} style={[s.searchBar, { paddingHorizontal: 12 }]} accessibilityLabel="Escanear carta con la cámara">
+        <Pressable onPress={() => router.push("/escanear")} style={[s.searchBar, { paddingHorizontal: 12 }]} accessibilityRole="button" accessibilityLabel="Escanear carta con la cámara">
           <CameraIcon color={t.accent} size={20} />
         </Pressable>
       </View>
@@ -162,7 +162,7 @@ export default function ExploreScreen() {
                     key={p.key}
                     onPress={() => setPeriod(p.key)}
                     accessibilityRole="tab"
-                    accessibilityState={{ selected: active }}
+                    aria-selected={active}
                     accessibilityLabel={lockedChip ? `${p.label}, plan Coleccionista` : p.label}
                     style={[s.period, !wide && { flexGrow: 1, paddingHorizontal: 6 }, active && s.periodActive]}
                   >

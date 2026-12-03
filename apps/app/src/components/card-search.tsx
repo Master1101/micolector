@@ -19,6 +19,7 @@ import { TargetButton } from "@/components/portfolio-picker";
 import { useMoney } from "@/lib/currency";
 import { WideItems, WidePage, WIDE, useWideGrid } from "@/components/wide-layout";
 import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
+import { pressed } from "@/lib/a11y";
 
 const SORT_OPTIONS: { value: Sort; label: string; needsText?: boolean; setOnly?: boolean }[] = [
   { value: "relevance", label: "Relevancia", needsText: true },
@@ -274,7 +275,7 @@ export function CardSearch({
               onPress={() => setMode(m)}
               style={[s.modeButton, mode === m && s.modeOn]}
               accessibilityRole="button"
-              accessibilityState={{ selected: mode === m }}
+              {...pressed(mode === m)}
             >
               <Text style={[s.modeText, mode === m && { color: t.accentText }]}>{m === "sets" ? "Juegos y sets" : "Cartas"}</Text>
             </Pressable>

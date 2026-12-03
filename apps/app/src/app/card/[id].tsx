@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { AddToPortfolio } from "@/components/add-to-portfolio";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PriceAlertBox } from "@/components/price-alerts";
 import { CardImage } from "@/components/card-image";
+import { LoadError } from "@/components/load-error";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { ChangeBadge } from "@/components/chip";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
@@ -18,14 +19,18 @@ export default function CardScreen() {
   const money = useMoney();
   const { currency, rate } = useCurrency();
   const [card, setCard] = useState<Card | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  // En celular la foto va sola en su renglón: el cuadro de PSA baja debajo del precio para no esconderlo.
+  const stacked = useWindowDimensions().width < 600;
 
   useEffect(() => {
     setCard(null);
-    api.card(Number(id)).then(setCard).catch(() => setError("No se pudo cargar la carta."));
-  }, [id]);
+    setError(null);
+    api.card(Number(id)).then(setCard).catch(setError);
+  }, [id, attempt]);
 
-  if (error) return <Text style={[s.muted, { padding: 24 }]}>{error}</Text>;
+  if (error) return <LoadError t={t} error={error} what="carta" onRetry={() => setAttempt((n) => n + 1)} />;
   if (!card) return <ActivityIndicator style={{ marginTop: 32 }} color={t.accent} />;
 
   // Las certificadas (PSA) van en su propio cuadro; el precio principal es el de la carta suelta.
@@ -44,8 +49,8 @@ export default function CardScreen() {
       ]} />
       <View style={s.top}>
         <View style={s.left}>
-          <CardImage url={card.image_url} style={s.image} large />
-          <GradedBox t={t} card={card} />
+          <CardImage url={card.image_url} style={s.image} large alt={card.name} />
+          {!stacked && <GradedBox t={t} card={card} />}
         </View>
         <View style={s.info}>
           <Text style={s.title}>{card.name}</Text>
@@ -74,6 +79,7 @@ export default function CardScreen() {
               {JP_GAMES.has(card.game_id) && <EbayBox t={t} card={card} lang="jp" />}
             </>
           )}
+          {stacked && <GradedBox t={t} card={card} />}
           <AddToPortfolio t={t} productId={card.id} prices={raw} defaultSubType={main?.sub_type} />
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={main?.market} />
           {card.extended?.jp_name && <Text style={s.small}>Nombre japonés: {card.extended.jp_name}</Text>}
