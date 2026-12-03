@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { AddToPortfolio } from "@/components/add-to-portfolio";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PriceAlertBox } from "@/components/price-alerts";
 import { CardImage } from "@/components/card-image";
 import { LoadError } from "@/components/load-error";
+import { CardSkeleton } from "@/components/skeleton";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { ChangeBadge } from "@/components/chip";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
@@ -31,7 +32,7 @@ export default function CardScreen() {
   }, [id, attempt]);
 
   if (error) return <LoadError t={t} error={error} what="carta" onRetry={() => setAttempt((n) => n + 1)} />;
-  if (!card) return <ActivityIndicator style={{ marginTop: 32 }} color={t.accent} />;
+  if (!card) return <CardSkeleton t={t} />;
 
   // Las certificadas (PSA) van en su propio cuadro; el precio principal es el de la carta suelta.
   const raw = card.prices.filter((p) => !isGraded(p.sub_type));

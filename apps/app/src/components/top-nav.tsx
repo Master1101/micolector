@@ -90,10 +90,12 @@ export function TopNav() {
 
 /** Botón de cuenta: entrar / crear cuenta, o el nombre con un menú (portafolio, salir). */
 export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boolean; hideLogin?: boolean }) {
-  const { user, logout } = useAuth();
+  const { user, logout, ready } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
+  // Mientras se revisa la sesión guardada no se muestra "Entrar": antes parpadeaba aunque ya tuvieras sesión.
+  if (!ready) return <View style={{ width: compact ? 64 : 150, marginRight: compact ? 12 : 0 }} />;
   if (!user) {
     return (
       <View style={{ flexDirection: "row", gap: 8, marginRight: compact ? 12 : 0 }}>

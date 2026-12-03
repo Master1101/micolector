@@ -13,6 +13,7 @@ import { api, ApiError, pct, type Explore, type ExploreCard, type ExploreHistory
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
+import { ExploreSkeleton } from "@/components/skeleton";
 
 type CardList = "gainers" | "losers" | "momentum" | "dips" | "blue_chips" | "volatile" | "valuable";
 
@@ -144,7 +145,7 @@ export default function ExploreScreen() {
           <Text style={s.error}>{error} Toca para reintentar.</Text>
         </Pressable>
       )}
-      {loading && !data && <ActivityIndicator style={{ margin: 32 }} color={t.accent} />}
+      {loading && !data && !error && <ExploreSkeleton t={t} />}
 
       {data && (
         <View style={{ gap: 16, opacity: loading ? 0.5 : 1 }}>
