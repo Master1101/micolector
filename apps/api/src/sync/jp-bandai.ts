@@ -3,6 +3,7 @@
 // El nombre en inglés sale de la carta con el mismo número en TCGplayer; si aún no sale en inglés, queda el japonés.
 // Lectura pública y lenta; si el sitio bloquea o pide verificación, nos detenemos: no se evade.
 import { pool } from "../db.js";
+import { romanize } from "./romaji.js";
 import { Blocked, decode, englishNames, fetchLoader, numberKey, type Loader, type OfficialCard, type Series, SET_OFFSET, setName, sleep, text, upsertCards } from "./jp-onepiece.js";
 
 export interface BandaiSource {
@@ -150,8 +151,8 @@ export async function syncBandaiJapan(src: BandaiSource, opts: { load?: Loader; 
       // Si el código no coincide (o el juego no los tiene comparables): el set en inglés de la mayoría de sus cartas.
       // Solo para sets con código: las promos juntan cartas de muchos sets.
       const byCards = code ? mostCommon(cards.map((c) => enSetByNumber.get(numberKey(c.number))), cards.length / 2) : null;
-      const name = (code && enSets.get(setKey(code))) || byCards || raw.replace(/^[^\x00-\x7F]+[\s\u3000]+(?=[A-Za-z0-9])/, "")
-        .replace(/^(ブースターパック|エクストラブースター|スタートデッキ|スターターデッキ|テーマブースター|アドバンスドデッキ|プレミアムブースター)[\s\u3000]+/, "").trim() || raw;
+      const name = (code && enSets.get(setKey(code))) || byCards || await romanize( raw.replace(/^[^\x00-\x7F]+[\s\u3000]+(?=[A-Za-z0-9])/, "")
+        .replace(/^(ブースターパック|エクストラブースター|スタートデッキ|スターターデッキ|テーマブースター|アドバンスドデッキ|プレミアムブースター)[\s\u3000]+/, "").trim() || raw);
       const setId = SET_OFFSET + s.id;
       await pool.query(
         `insert into sets (id, game_id, name, abbreviation) values ($1, $2, $3, $4)

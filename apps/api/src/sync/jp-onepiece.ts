@@ -3,6 +3,7 @@
 // Es una lectura pública y lenta (una página por serie, con pausa). Si el sitio responde con bloqueo o verificación,
 // nos detenemos: no se evade.
 import { pool } from "../db.js";
+import { romanize } from "./romaji.js";
 
 export const OP_JP_GAME = 1068;
 export const OP_EN_GAME = 68;
@@ -131,7 +132,8 @@ export async function syncOnePieceJapan(opts: { load?: Loader; delayMs?: number;
       for (const c of asia) if (!asiaByNumber.has(c.number.toUpperCase())) asiaByNumber.set(c.number.toUpperCase(), c.name);
       const cards = parseCards(jpHtml, JP).filter((c) => !seen.has(c.key));
       cards.forEach((c) => seen.add(c.key));
-      const { name, code } = setName(asiaSeries?.name ?? s.name);
+      const { name: rawSet, code } = setName(asiaSeries?.name ?? s.name);
+      const name = await romanize(rawSet);
       const setId = SET_OFFSET + s.id;
       // Fecha de venta en Japón (una vez por set): de la página del producto que liga la lista.
       let published: string | null = null;
@@ -206,14 +208,16 @@ export async function upsertCards(source: string, game: number, cards: OfficialC
     [keys, source],
   );
   const idByKey = new Map(ids.rows.map((r) => [r.card_key, r.product_id]));
-  const rows = cards.map((c) => {
-    const name = variantName(baseName(c), c.key);
-    return {
+  const rows = [];
+  for (const c of cards) {
+    // Sin nombre en inglés: el japonés en letras latinas.
+    const name = variantName(await romanize(baseName(c)), c.key);
+    rows.push({
       id: idByKey.get(c.key), game_id: game, set_id: setId, name, clean_name: name, number: c.number,
       rarity: c.rarity || null, is_card: true, image_url: c.image || null, tcgplayer_url: null,
       extended: { jp_name: c.name, card_key: c.key, type: c.type || undefined, source_url: sourceUrl },
-    };
-  });
+    });
+  }
   await pool.query(
     `insert into products (id, game_id, set_id, name, clean_name, number, rarity, is_card, image_url, tcgplayer_url, extended, updated_at)
      select id, game_id, set_id, name, clean_name, number, rarity, is_card, image_url, tcgplayer_url, extended, now()

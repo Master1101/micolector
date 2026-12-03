@@ -55,8 +55,8 @@ test("guarda el juego japonés con nombres de carta y set en inglés", async () 
   assert.deepEqual(rows.map((r) => [r.name, r.number, r.set_name]), [
     ["Gundam", "GD01-001", "Newtype Rising"],
     ["Gundam (Alternate Art)", "GD01-001", "Newtype Rising"],
-    ["ザク", "GD01-999", "Newtype Rising"], // aún sin versión en inglés
-    ["Gundam (Alternate Art 3)", "GD01-001", "プロモーションカード"],
+    ["Zaku", "GD01-999", "Newtype Rising"], // aún sin versión en inglés
+    ["Gundam (Alternate Art 3)", "GD01-001", "Promotion Card"],
   ]);
   assert.equal(rows[0].image_url, "https://www.gundam-gcg.com/jp/images/cards/card/GD01-001.webp?1");
   const { buildApp } = await import("../src/app.js");
