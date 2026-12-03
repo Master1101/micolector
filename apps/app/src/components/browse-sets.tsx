@@ -1,0 +1,187 @@
+// Vista para explorar en Buscar sin texto: primero los juegos y, al elegir uno, todos sus sets con su imagen.
+// Cada set abre su página (/set/[id]).
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Link } from "expo-router";
+import { Image } from "expo-image";
+import { ChangeBadge } from "@/components/chip";
+import { api, type Game, type GameSet } from "@/lib/api";
+import { useMoney } from "@/lib/currency";
+import { type Theme } from "@/theme";
+
+/** En web, Pressable también avisa si el mouse está encima. */
+const hovered = (st: object) => !!(st as { hovered?: boolean }).hovered;
+
+/** Columnas y ancho de mosaico para un ancho disponible. */
+function grid(inner: number, min: number, max: number) {
+  const cols = Math.max(2, Math.min(max, Math.floor(inner / min)));
+  return { cols, width: Math.floor((inner - 10 * (cols - 1)) / cols) };
+}
+
+export function GamesGrid({ t, games, inner, onPick }: { t: Theme; games: Game[]; inner: number; onPick: (id: number) => void }) {
+  const s = styles(t);
+  const { width } = grid(inner, 200, 4);
+  if (!games.length) return <ActivityIndicator style={{ margin: 24 }} color={t.accent} />;
+  return (
+    <View style={s.wrap}>
+      {games.map((g) => (
+        <Pressable
+          key={g.id}
+          onPress={() => onPick(g.id)}
+          style={(st) => [s.gameTile, { width }, hovered(st) && s.hover]}
+          accessibilityRole="button"
+          accessibilityLabel={`${g.name}, ${g.sets ?? 0} sets`}
+        >
+          <View style={s.fan}>
+            {(g.images ?? []).slice(0, 3).map((url, i, all) => {
+              const mid = (all.length - 1) / 2;
+              return (
+                <Image
+                  key={url}
+                  source={url}
+                  contentFit="cover"
+                  style={[
+                    s.fanCard,
+                    { zIndex: i === Math.round(mid) ? 3 : 1, transform: [{ translateX: (i - mid) * 34 }, { rotate: `${(i - mid) * 9}deg` }] },
+                  ]}
+                />
+              );
+            })}
+          </View>
+          <Text style={s.gameName} numberOfLines={2}>{g.name}</Text>
+          <Text style={s.muted}>{g.sets ?? 0} sets · {g.products.toLocaleString("es-MX")} productos</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+// Los sets de un juego no cambian en la semana: se guardan mientras la app esté abierta.
+const cache = new Map<number, GameSet[]>();
+
+export function GameSets({ t, game, gameName, inner, onBack }: {
+  t: Theme; game: number; gameName?: string; inner: number; onBack: () => void;
+}) {
+  const s = styles(t);
+  const money = useMoney();
+  const [sets, setSets] = useState<GameSet[] | null>(cache.get(game) ?? null);
+  const [error, setError] = useState(false);
+  const [filter, setFilter] = useState("");
+  const { width } = grid(inner, 160, 5);
+
+  useEffect(() => {
+    setFilter("");
+    if (cache.has(game)) { setSets(cache.get(game)!); return; }
+    setSets(null);
+    setError(false);
+    let live = true;
+    api.gameSets(game)
+      .then((r) => { cache.set(game, r); if (live) setSets(r); })
+      .catch(() => live && setError(true));
+    return () => { live = false; };
+  }, [game]);
+
+  // Agrupados por año de salida, del más nuevo al más viejo.
+  const groups = useMemo(() => {
+    const words = filter.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/\s+/).filter(Boolean);
+    const out: { year: string; sets: GameSet[] }[] = [];
+    for (const x of sets ?? []) {
+      const doc = `${x.name} ${x.code ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+      if (!words.every((w) => doc.includes(w))) continue;
+      const year = x.published_on?.slice(0, 4) ?? "Sin fecha";
+      if (out.at(-1)?.year !== year) out.push({ year, sets: [] });
+      out.at(-1)!.sets.push(x);
+    }
+    return out;
+  }, [sets, filter]);
+
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={s.headRow}>
+        <Pressable onPress={onBack} hitSlop={8}><Text style={s.link}>‹ Todos los juegos</Text></Pressable>
+      </View>
+      <View style={s.headRow}>
+        <Text style={s.h2}>Sets de {gameName ?? "este juego"}{sets ? ` (${sets.length})` : ""}</Text>
+        <TextInput
+          style={s.filter}
+          placeholder="Filtrar sets…"
+          placeholderTextColor={t.muted}
+          value={filter}
+          onChangeText={setFilter}
+          autoCorrect={false}
+        />
+      </View>
+      {error && <Text style={{ color: t.down }}>No se pudieron cargar los sets.</Text>}
+      {!sets && !error && <ActivityIndicator style={{ margin: 24 }} color={t.accent} />}
+      {sets && !groups.length && <Text style={s.empty}>Ningún set coincide con “{filter.trim()}”.</Text>}
+      {groups.map((g) => (
+        <View key={g.year} style={{ gap: 8 }}>
+          <Text style={s.year}>{g.year}</Text>
+          <View style={s.wrap}>
+            {g.sets.map((x) => (
+              <Link key={x.id} href={`/set/${x.id}`} asChild>
+                <Pressable style={StyleSheet.flatten([s.setTile, { width }])}>
+                  <View style={s.setImageBox}>
+                    {x.image_url
+                      ? <Image source={x.image_url} style={s.setImage} contentFit="contain" transition={150} />
+                      : <Text style={s.code}>{x.code ?? x.name.slice(0, 3)}</Text>}
+                  </View>
+                  <Text style={s.setName} numberOfLines={2}>{x.name}</Text>
+                  <Text style={s.small} numberOfLines={1}>
+                    {[x.code, x.published_on ? fecha(x.published_on) : null, `${x.cards || x.products} ${x.cards ? "cartas" : "productos"}`]
+                      .filter(Boolean).join(" · ")}
+                  </Text>
+                  {x.value != null && (
+                    <View style={s.valueRow}>
+                      <Text style={s.value}>{money(x.value)}</Text>
+                      <ChangeBadge t={t} value={x.change_pct} />
+                    </View>
+                  )}
+                </Pressable>
+              </Link>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+function fecha(iso: string) {
+  return `${MESES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+}
+
+const styles = (t: Theme) =>
+  StyleSheet.create({
+    wrap: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+    hover: { borderColor: t.accent },
+    gameTile: {
+      backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 14,
+      padding: 12, gap: 4, overflow: "hidden",
+    },
+    fan: {
+      height: 132, marginBottom: 6, borderRadius: 10, backgroundColor: t.raised,
+      alignItems: "center", justifyContent: "center", overflow: "hidden",
+    },
+    fanCard: { position: "absolute", width: 74, height: 103, borderRadius: 5 },
+    gameName: { color: t.text, fontFamily: t.display, fontSize: 15, fontWeight: "700" },
+    muted: { color: t.muted, fontSize: 12 },
+    small: { color: t.muted, fontSize: 11 },
+    link: { color: t.accent, fontSize: 13 },
+    headRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" },
+    h2: { color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "700" },
+    filter: {
+      minWidth: 180, flexGrow: 1, maxWidth: 320, backgroundColor: t.card, color: t.text,
+      borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14,
+    },
+    year: { color: t.muted, fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
+    setTile: { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 8, gap: 3 },
+    setImageBox: { height: 120, borderRadius: 8, backgroundColor: t.raised, alignItems: "center", justifyContent: "center", marginBottom: 4 },
+    setImage: { width: "100%", height: "100%" },
+    code: { color: t.accent, fontFamily: t.display, fontSize: 22, fontWeight: "700" },
+    setName: { color: t.text, fontSize: 13, fontWeight: "600", minHeight: 34 },
+    valueRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, flexWrap: "wrap" },
+    value: { color: t.text, fontSize: 13, fontWeight: "700" },
+    empty: { color: t.muted, textAlign: "center", marginTop: 12 },
+  });

@@ -40,6 +40,16 @@ export function cardName(name: string, number: string | null): string {
 }
 
 /** Convierte un producto de TCGCSV a fila de la tabla products. */
+/**
+ * Fecha de salida de un set. Los sets reales llegan a medianoche ("2025-11-14T00:00:00"); los grupos
+ * sin fecha (promos, kits, misceláneos) traen la hora en que TCGplayer generó los datos, así que se
+ * toman como sin fecha para que no aparezcan como sets nuevos.
+ */
+export function groupDate(publishedOn: string | null): string | null {
+  if (!publishedOn || !/^\d{4}-\d{2}-\d{2}(T00:00:00(\.0+)?Z?)?$/.test(publishedOn)) return null;
+  return publishedOn.slice(0, 10);
+}
+
 export function toProductRow(p: TcgcsvProduct): ProductRow {
   const extended: Record<string, string> = {};
   // Solo datos cortos (tipo, HP, color...). El texto largo de la carta ocupa ~1/3 de la BD y no lo usamos.

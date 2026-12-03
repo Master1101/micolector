@@ -8,7 +8,7 @@ import { pool } from "../db.js";
 import { refreshExploreStats } from "./explore-stats.js";
 import { migrate } from "../migrate.js";
 import { HISTORY_MIN_MARKET, fillPrevFromHistory, refreshMainPrices } from "./derived.js";
-import { tcgcsv, toPriceRow, toProductRow, weekStart, type TcgcsvGroup } from "./tcgcsv.js";
+import { groupDate, tcgcsv, toPriceRow, toProductRow, weekStart, type TcgcsvGroup } from "./tcgcsv.js";
 
 const CONCURRENCY = Number(process.env.SYNC_CONCURRENCY ?? 4);
 
@@ -72,7 +72,7 @@ async function syncGroup(g: TcgcsvGroup, week: string, full: boolean, stats: Sta
      values ($1, $2, $3, $4, $5, now())
      on conflict (id) do update set name = excluded.name, abbreviation = excluded.abbreviation,
        published_on = excluded.published_on, updated_at = now()`,
-    [g.groupId, g.categoryId, g.name, g.abbreviation, g.publishedOn?.slice(0, 10) ?? null],
+    [g.groupId, g.categoryId, g.name, g.abbreviation, groupDate(g.publishedOn)],
   );
 
   if (changed) {

@@ -206,13 +206,60 @@ export async function getCard(id: number) {
   return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null };
 }
 
+/**
+ * Juegos con productos. Para la vista de juegos en Buscar trae cuántos sets tiene y las imágenes
+ * de sus 3 cartas más caras de sets recientes (del último año; si no hay, de cualquier set).
+ */
 export async function listGames() {
   const { rows } = await pool.query(
-    `select g.id, g.display_name as name, count(p.id)::int as products
-     from games g left join products p on p.game_id = g.id
-     where g.enabled group by g.id
-     having count(p.id) > 0
-     order by count(p.id) desc, g.display_name`,
+    `select g.id, g.display_name as name, c.products, c.sets,
+            coalesce(
+              (select array_agg(x.image_url) from (
+                 select p.image_url from products p join sets s on s.id = p.set_id
+                 where p.game_id = g.id and p.is_card and p.image_url is not null and p.main_market is not null
+                   and s.published_on between current_date - 365 and current_date
+                 order by p.main_market desc limit 3) x),
+              (select array_agg(x.image_url) from (
+                 select p.image_url from products p
+                 where p.game_id = g.id and p.is_card and p.image_url is not null and p.main_market is not null
+                 order by p.main_market desc limit 3) x),
+              '{}') as images
+     from games g
+     join lateral (
+       select count(*)::int as products, count(distinct p.set_id)::int as sets from products p where p.game_id = g.id
+     ) c on c.products > 0
+     where g.enabled
+     order by c.products desc, g.display_name`,
+  );
+  return rows;
+}
+
+/**
+ * Todos los sets de un juego, del más nuevo al más viejo, con su imagen de TCGplayer: la caja o sobre
+ * del set si existe; si no, el producto sellado más caro; si no hay sellado, su carta más cara.
+ */
+export async function listGameSets(game: number) {
+  const { rows } = await pool.query(
+    `select s.id, s.name, s.abbreviation as code, s.published_on, c.products, c.cards,
+            ss.value, ss.change_pct, img.image_url
+     from sets s
+     join lateral (
+       select count(*)::int as products, count(*) filter (where p.is_card)::int as cards from products p where p.set_id = s.id
+     ) c on c.products > 0
+     left join set_stats ss on ss.set_id = s.id
+     left join lateral (
+       select p.image_url from products p
+       where p.set_id = s.id and p.image_url is not null
+       order by p.is_card,
+                case when p.is_card then 0
+                     when p.name ~* 'booster (box|display)' and p.name !~* 'case' then 0
+                     when p.name ~* 'booster pack' then 1 else 2 end,
+                p.main_market desc nulls last
+       limit 1
+     ) img on true
+     where s.game_id = $1
+     order by s.published_on desc nulls last, s.name`,
+    [game],
   );
   return rows;
 }
