@@ -33,8 +33,10 @@ function AuthForm({ t }: { t: Theme }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showPass, setShowPass] = useState(false);
 
   const submit = async () => {
+    if (!email.trim() || !password) { setError("Escribe tu correo y tu contraseña."); return; }
     setBusy(true);
     setError(null);
     try {
@@ -48,7 +50,7 @@ function AuthForm({ t }: { t: Theme }) {
   };
 
   return (
-    <View style={s.screen}>
+    <View style={[s.screen, { paddingHorizontal: 16 }]}>
       <View style={s.authCard}>
         <Text style={s.title}>{mode === "register" ? "Crea tu cuenta" : "Inicia sesión"}</Text>
         <Text style={s.muted}>Guarda tus cartas y producto sellado, y mira cuánto vale tu colección cada semana.</Text>
@@ -59,11 +61,16 @@ function AuthForm({ t }: { t: Theme }) {
           style={s.input} placeholder="Correo" placeholderTextColor={t.muted} value={email} onChangeText={setEmail}
           autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" inputMode="email"
         />
-        <TextInput
-          style={s.input} placeholder={mode === "register" ? "Contraseña (mínimo 8 caracteres)" : "Contraseña"}
-          placeholderTextColor={t.muted} value={password} onChangeText={setPassword} secureTextEntry
-          autoComplete={mode === "register" ? "new-password" : "current-password"} onSubmitEditing={submit}
-        />
+        <View>
+          <TextInput
+            style={[s.input, { paddingRight: 84 }]} placeholder={mode === "register" ? "Contraseña (8 o más caracteres)" : "Contraseña"}
+            placeholderTextColor={t.muted} value={password} onChangeText={setPassword} secureTextEntry={!showPass}
+            autoComplete={mode === "register" ? "new-password" : "current-password"} onSubmitEditing={submit}
+          />
+          <Pressable onPress={() => setShowPass((v) => !v)} hitSlop={8} style={s.showPass} accessibilityLabel={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}>
+            <Text style={{ color: t.accent, fontSize: 13, fontWeight: "600" }}>{showPass ? "Ocultar" : "Mostrar"}</Text>
+          </Pressable>
+        </View>
         {error && <Text style={{ color: t.down }}>{error}</Text>}
         {mode === "register" && (
           <Text style={[s.muted, { fontSize: 12 }]}>
@@ -357,7 +364,7 @@ const styles = (t: Theme) =>
     screen: { flex: 1, backgroundColor: t.screen },
     list: { paddingHorizontal: 16, paddingBottom: 32, gap: 8, maxWidth: 900, width: "100%", alignSelf: "center" },
     authCard: {
-      margin: 16, padding: 20, gap: 12, maxWidth: 420, width: "100%", alignSelf: "center",
+      marginVertical: 16, padding: 20, gap: 12, maxWidth: 420, width: "100%", alignSelf: "center",
       backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border,
     },
     title: { color: t.text, fontFamily: t.display, fontSize: 22, fontWeight: "700" },
@@ -366,6 +373,7 @@ const styles = (t: Theme) =>
       color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10,
       paddingHorizontal: 12, paddingVertical: 11, fontSize: 16,
     },
+    showPass: { position: "absolute", right: 12, top: 0, bottom: 0, justifyContent: "center" },
     primary: { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
     primaryText: { color: t.accentText, fontWeight: "700", fontSize: 15 },
     link: { color: t.accent, fontSize: 14, textAlign: "center" },
