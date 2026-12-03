@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { Link } from "expo-router";
 import { Image } from "expo-image";
 import { ChangeBadge } from "@/components/chip";
+import { SetBanner } from "@/components/set-banner";
 import { api, type Game, type GameSet } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { type Theme } from "@/theme";
@@ -121,11 +122,7 @@ export function GameSets({ t, game, gameName, inner, onBack }: {
             {g.sets.map((x) => (
               <Link key={x.id} href={`/set/${x.id}`} asChild>
                 <Pressable style={StyleSheet.flatten([s.setTile, { width }])}>
-                  <View style={s.setImageBox}>
-                    {x.image_url
-                      ? <Image source={x.image_url} style={s.setImage} contentFit="contain" transition={150} />
-                      : <Text style={s.code}>{x.code ?? x.name.slice(0, 3)}</Text>}
-                  </View>
+                  <SetBanner t={t} banner={x.banner_url} fallback={x.image_url} code={x.code ?? x.name.slice(0, 3)} codeSize={22} style={s.setImageBox} />
                   <Text style={s.setName} numberOfLines={2}>{x.name}</Text>
                   <Text style={s.small} numberOfLines={1}>
                     {[x.code, x.published_on ? fecha(x.published_on) : null, `${x.cards || x.products} ${x.cards ? "cartas" : "productos"}`]
@@ -177,8 +174,8 @@ const styles = (t: Theme) =>
     },
     year: { color: t.muted, fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.8 },
     setTile: { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 8, gap: 3 },
-    setImageBox: { height: 120, borderRadius: 8, backgroundColor: t.raised, alignItems: "center", justifyContent: "center", marginBottom: 4 },
-    setImage: { width: "100%", height: "100%" },
+    // Las portadas de TCGplayer son 3:2.
+    setImageBox: { width: "100%", aspectRatio: 3 / 2, borderRadius: 8, marginBottom: 4 },
     code: { color: t.accent, fontFamily: t.display, fontSize: 22, fontWeight: "700" },
     setName: { color: t.text, fontSize: 13, fontWeight: "600", minHeight: 34 },
     valueRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, flexWrap: "wrap" },

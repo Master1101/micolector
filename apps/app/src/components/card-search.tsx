@@ -11,6 +11,7 @@ import { GameSets, GamesGrid } from "@/components/browse-sets";
 import {
   ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode,
 } from "@/components/product-views";
+import { SetBanner } from "@/components/set-banner";
 import { api, PAGE_SIZE, type Game, type Kind, type SearchFilters, type SearchResult, type SetHit, type Sort } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
@@ -312,6 +313,7 @@ export function CardSearch({
           {(allSets ? setHits : setHits.slice(0, 3)).map((x) => (
             <Link key={x.id} href={`/set/${x.id}`} asChild>
               <Pressable style={s.setRow}>
+                <SetBanner t={t} banner={x.banner_url} code={x.code ?? undefined} codeSize={10} style={s.setThumb} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.name} numberOfLines={1}>{x.name}</Text>
                   <Text style={s.muted} numberOfLines={1}>
@@ -463,6 +465,7 @@ const styles = (t: Theme) =>
     notice: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 10, borderWidth: 1, borderColor: t.accent, backgroundColor: t.card },
     setBox: { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
     setBoxTitle: { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
+    setThumb: { width: 54, aspectRatio: 3 / 2, borderRadius: 6 },
     setRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
     bar: {
       position: "absolute", left: 16, right: 16, bottom: 16, maxWidth: 760, marginHorizontal: "auto",

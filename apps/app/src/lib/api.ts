@@ -25,6 +25,8 @@ export interface Game {
 export interface GameSet {
   id: number; name: string; code: string | null; published_on: string | null; products: number; cards: number;
   value: number | null; change_pct: number | null; image_url: string | null;
+  /** Portada del set en TCGplayer; puede no existir (la app cae a image_url). */
+  banner_url: string | null;
 }
 
 export interface SearchResult {
@@ -183,11 +185,13 @@ export interface Portfolio {
 
 export interface SetHit {
   id: number; name: string; code: string | null; published_on: string | null; game_name: string; products: number;
+  banner_url: string | null;
 }
 
 export interface SetInfo {
   id: number; name: string; code: string | null; published_on: string | null; game_id: number; game_name: string;
   products: number; cards: number; value: number | null; change_pct: number | null;
+  banner_url: string | null;
 }
 
 export interface ExploreCard {
