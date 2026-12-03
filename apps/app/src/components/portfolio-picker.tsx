@@ -125,7 +125,7 @@ export function PortfolioPicker({ t, visible, onClose, heading, message, current
                 key={p.id}
                 onPress={() => { onPick(p); onClose(); }}
                 accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
+                aria-checked={on}
                 style={{
                   flexDirection: "row", alignItems: "center", gap: 12, padding: 12, borderRadius: 12, borderWidth: on ? 2 : 1,
                   borderColor: on ? t.accent : t.border, backgroundColor: on ? t.accentSoft : t.bg,

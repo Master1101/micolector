@@ -138,6 +138,7 @@ export function AreaChart({
                 onResponderGrant={at}
                 onResponderMove={at}
                 onResponderRelease={() => setHover(null)}
+                role="img"
                 accessibilityLabel={`Gráfica: de ${format(values[0])} el ${points[0].label} a ${format(values.at(-1)!)} el ${points.at(-1)!.label}`}
               />
               {h !== null && (

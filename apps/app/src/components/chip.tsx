@@ -1,12 +1,13 @@
 import { Pressable, Text } from "react-native";
 import type { Theme } from "@/theme";
+import { pressed } from "@/lib/a11y";
 
 export function Chip({ t, label, active, onPress }: { t: Theme; label: string; active: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      {...pressed(active)}
       style={{
         paddingHorizontal: 12,
         paddingVertical: 6,

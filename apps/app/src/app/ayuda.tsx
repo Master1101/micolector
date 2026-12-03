@@ -54,7 +54,7 @@ function Faq({ t, q, a, first }: { t: Theme; q: string; a: string; first: boolea
   const [open, setOpen] = useState(false);
   return (
     <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: t.border }}>
-      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" aria-expanded={open}
         style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 14 }}>
         <Text style={{ color: t.text, fontSize: 15, fontWeight: "600", flex: 1 }}>{q}</Text>
         <Text style={{ color: t.accent, fontSize: 18, fontWeight: "700" }}>{open ? "−" : "+"}</Text>
@@ -118,7 +118,7 @@ function ContactForm({ t }: { t: Theme }) {
           <Notice t={t} msg={msg} />
           <Button t={t} label="Enviar mensaje" onPress={send} busy={busy} />
           <Text style={{ color: t.muted, fontSize: 12 }}>
-            Usamos tu correo solo para responderte. Más en el <Link href="/privacidad" style={{ color: t.accent }}>Aviso de privacidad</Link>.
+            Usamos tu correo solo para responderte. Más en el <Link href="/privacidad" style={{ color: t.accent, textDecorationLine: "underline" }}>Aviso de privacidad</Link>.
           </Text>
         </>
       )}
