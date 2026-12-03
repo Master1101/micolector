@@ -7,6 +7,15 @@ const API_URL = (
   process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "web" ? "http://localhost:3001" : "https://micolector.vercel.app/api")
 ).replace(/\/$/, "");
 
+/** Analítica anónima: cuenta una visita a este tipo de página. Nunca falla ni espera. */
+export function trackView(path: string) {
+  try {
+    fetch(`${API_URL}/events/view`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }), keepalive: true,
+    }).catch(() => {});
+  } catch {}
+}
+
 export interface Game { id: number; name: string; products: number }
 
 export interface SearchResult {

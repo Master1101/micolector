@@ -13,7 +13,8 @@
     "backfill": "tsx src/sync/backfill.ts",
     "stats": "tsx src/sync/stats-run.ts",
     "ebay": "tsx src/sync/ebay-run.ts",
-    "ebay:pc": "node --env-file-if-exists=.env --import tsx src/sync/ebay-pc.ts"
+    "ebay:pc": "node --env-file-if-exists=.env --import tsx src/sync/ebay-pc.ts",
+    "resumen": "tsx src/sync/resumen-run.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

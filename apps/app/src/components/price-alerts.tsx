@@ -1,7 +1,7 @@
 // Alertas de precio: caja en la ficha ("avísame si baja de / sube de") y lista en el Portafolio.
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { useRouter } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { Chip } from "@/components/chip";
 import { api, type Alerts, type PriceAlert } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -71,6 +71,7 @@ export function PriceAlertBox({ t, productId, subType, market }: { t: Theme; pro
       {mine.length === 0 && (full ? (
         <Text style={{ color: t.muted, fontSize: 13 }}>
           Ya usas tu{data!.limit === 1 ? " alerta gratis" : `s ${data!.limit} alertas`}. Bórrala desde tu Portafolio para poner una aquí.
+          {data!.limit === 1 && <Text> <Link href="/planes" style={{ color: t.accent }}>Ver plan Coleccionista</Link></Text>}
         </Text>
       ) : (
         <>
@@ -119,7 +120,7 @@ export function AlertsList({ t, refreshKey }: { t: Theme; refreshKey?: number })
         <Text style={{ color: t.text, fontWeight: "700", flex: 1 }}>
           Tus alertas {data.unseen ? <Text style={{ color: t.up }}>· {data.unseen} nueva{data.unseen > 1 ? "s" : ""}</Text> : null}
         </Text>
-        <Text style={{ color: t.muted, fontSize: 12 }}>{data.alerts.length} de {data.limit}</Text>
+        <Link href="/planes" style={{ color: t.muted, fontSize: 12 }}>{data.alerts.length} de {data.limit}</Link>
       </View>
       {data.alerts.length === 0 && (
         <Text style={{ color: t.muted, fontSize: 13 }}>Abre la ficha de una carta y crea una alerta para saber cuándo baja o sube de precio.</Text>

@@ -31,6 +31,17 @@ export function searchTerms(q: string): string[] {
 /** Para ordenar por cambio se ignoran cartas baratas (un +300% en una carta de 50¢ no dice nada). */
 export const CHANGE_MIN_PRICE = 5;
 
+/**
+ * Precio "de mercado" creíble para listas de subidas/bajadas. TCGplayer calcula el market con ventas
+ * recientes; en cartas que casi no se venden, una sola venta cara lo deja arriba de TODOS los
+ * listados actuales (market > alto) o muy lejos del precio medio. Esos saltos no son tendencia.
+ * `p` es el alias de products.
+ */
+export const STEADY_PRICE = `not exists (
+  select 1 from prices_current pc
+  where pc.product_id = p.id and pc.sub_type = p.main_sub_type and pc.source = 'tcgplayer'
+    and ((pc.high is not null and pc.market > pc.high * 1.05) or (pc.mid is not null and pc.market > pc.mid * 2)))`;
+
 export async function searchProducts(p: SearchParams) {
   const terms = searchTerms(p.q ?? "");
   const sort: Sort = p.sort ?? (terms.length ? "relevance" : "price_desc");
@@ -54,6 +65,7 @@ export async function searchProducts(p: SearchParams) {
   if (p.maxPrice !== undefined) where.push(`p.main_market <= ${add(p.maxPrice)}`);
   if (sort === "change_desc" || sort === "change_asc") {
     where.push("p.main_change_pct is not null");
+    where.push(STEADY_PRICE);
     // Como en Explorar: la semana pasada también debía valer US$5+, así no salen saltos de centavos a dólares.
     if (p.minPrice === undefined) {
       where.push(`p.main_market >= ${CHANGE_MIN_PRICE}`);

@@ -8,6 +8,7 @@ import { CameraIcon, SearchIcon } from "@/components/icons";
 import { LegalLinks } from "@/components/legal-page";
 import { AreaChart, Sparkline, weekLabel } from "@/components/charts";
 import { Chip } from "@/components/chip";
+import { ChipRail } from "@/components/chip-rail";
 import { api, pct, type Explore, type ExploreCard, type ExploreSet } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
@@ -73,12 +74,12 @@ export default function ExploreScreen() {
           <CameraIcon color={t.accent} size={20} />
         </Pressable>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+      <ChipRail t={t}>
         <Chip t={t} label="Todos" active={!game} onPress={() => setGame(0)} />
         {(data?.markets ?? []).map((m) => (
           <Chip key={m.id} t={t} label={m.name} active={game === m.id} onPress={() => setGame(m.id)} />
         ))}
-      </ScrollView>
+      </ChipRail>
 
       {error && (
         <Pressable onPress={() => setReload((n) => n + 1)}>
