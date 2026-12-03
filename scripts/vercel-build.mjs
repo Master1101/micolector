@@ -24,6 +24,8 @@ const meta = [
   '<meta property="og:type" content="website">',
   '<meta name="theme-color" content="#0A0812">',
   // Web instalable en el celular (PWA).
+  // Las fotos de cartas vienen del CDN de TCGplayer: abrir la conexión desde el inicio adelanta la foto principal.
+  '<link rel="preconnect" href="https://tcgplayer-cdn.tcgplayer.com">',
   '<link rel="manifest" href="/manifest.webmanifest">',
   '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
   '<meta name="apple-mobile-web-app-capable" content="yes">',
