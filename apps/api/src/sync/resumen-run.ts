@@ -4,10 +4,12 @@ import { pool } from "../db.js";
 import { migrate } from "../migrate.js";
 import { viewSummary } from "../analytics.js";
 import { pendingSupport } from "../support.js";
+import { errorSummary } from "../errors.js";
 
 await migrate();
 const s = await viewSummary(7);
 const msgs = await pendingSupport();
+const errs = await errorSummary(7);
 const cell = (v: string) => v.replace(/\s+/g, " ").replace(/\|/g, "/").slice(0, 300);
 const total = s.routes.reduce((a, r) => a + r.views, 0);
 const lines = [
@@ -31,6 +33,16 @@ const lines = [
     "| # | Fecha | Correo | Tema | Mensaje |",
     "| ---: | :--- | :--- | :--- | :--- |",
     ...msgs.map((m) => `| ${m.id} | ${m.created} | ${cell(m.email)} | ${m.topic} | ${cell(m.message)} |`),
+  ] : []),
+  "",
+  `## Errores de la semana: ${errs.length ? errs.reduce((a, e) => a + e.count, 0) + " en " + errs.length + " tipos" : "ninguno 🎉"}`,
+  ...(errs.length ? [
+    "",
+    "Los de la API (servidor) importan más. \"Nuevo\" = apareció esta semana. Pásale esta tabla a Claude para arreglarlos.",
+    "",
+    "| # | Dónde | Veces | Última vez | Nuevo | Página o ruta | Mensaje |",
+    "| ---: | :--- | ---: | :--- | :--- | :--- | :--- |",
+    ...errs.map((e) => `| ${e.id} | ${e.source} | ${e.count} | ${e.last_seen} | ${e.nuevo ? "sí" : ""} | ${cell(e.route ?? "")} | ${cell(e.message)} |`),
   ] : []),
 ];
 console.log(lines.join("\n"));

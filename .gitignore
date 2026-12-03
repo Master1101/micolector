@@ -9,3 +9,4 @@ apps/app/android/
 apps/app/web-build/
 .DS_Store
 .vercel/
+e2e/fallas/

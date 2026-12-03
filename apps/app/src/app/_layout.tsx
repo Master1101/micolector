@@ -3,11 +3,11 @@ import { DarkTheme, Stack, ThemeProvider, usePathname } from "expo-router";
 import Head from "expo-router/head";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
-import { Platform } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import { InstallBanner } from "@/components/install-banner";
 import { TopNav, useIsWide } from "@/components/top-nav";
-import { trackView } from "@/lib/api";
+import { reportError, trackView, watchErrors } from "@/lib/api";
 import { AuthProvider } from "@/lib/auth";
 import { CurrencyProvider } from "@/lib/currency";
 import { registerServiceWorker } from "@/lib/pwa";
@@ -23,12 +23,42 @@ export default function RootLayout() {
   );
 }
 
+/**
+ * Si una pantalla truena, Expo Router muestra esto en vez de una página en blanco, y el error se reporta.
+ * https://docs.expo.dev/router/error-handling/
+ */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  const t = useTheme();
+  useEffect(() => reportError(error), [error]);
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg, alignItems: "center", justifyContent: "center", padding: 24, gap: 14 }}>
+      <Text style={{ color: t.text, fontSize: 20, fontWeight: "700", textAlign: "center" }}>Algo salió mal</Text>
+      <Text style={{ color: t.muted, fontSize: 15, textAlign: "center", maxWidth: 420 }}>
+        Ya nos llegó el aviso del error. Intenta de nuevo; si sigue pasando, escríbenos desde Ayuda.
+      </Text>
+      <Pressable
+        onPress={() => { retry(); }}
+        accessibilityRole="button"
+        style={{ backgroundColor: t.accent, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 }}
+      >
+        <Text style={{ color: t.accentText, fontWeight: "700" }}>Reintentar</Text>
+      </Pressable>
+      {Platform.OS === "web" ? (
+        <Pressable onPress={() => { if (typeof location !== "undefined") location.href = "/"; }} accessibilityRole="link">
+          <Text style={{ color: t.accent }}>Ir al inicio</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 function RootStack() {
   const t = useTheme();
   const wide = useIsWide();
   // En la web ancha todas las pantallas comparten el menú superior; en celular, encabezado normal y pestañas abajo.
   const nav = wide ? { header: () => <TopNav /> } : {};
   useEffect(registerServiceWorker, []);
+  useEffect(watchErrors, []);
   // La fuente de títulos se carga en segundo plano: el texto aparece de inmediato y cambia al estar lista.
   useFonts({ SpaceGrotesk_700Bold });
   useEffect(() => injectWebStyles(t), [t]);

@@ -5,6 +5,7 @@ import {
 } from "./auth.js";
 import { createSupportMessage } from "./support.js";
 import { recordView } from "./analytics.js";
+import { emailErrorDigest, recordError } from "./errors.js";
 import { cardMeta, pageTemplate, renderPage, setMeta, sitemap } from "./seo.js";
 import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, emailTriggeredAlerts, listAlerts, markAlertsSeen } from "./alerts.js";
@@ -69,6 +70,16 @@ export async function buildApp() {
     return reply.code(204).send();
   });
 
+  // Errores de la web (pantallas que truenan, promesas sin atrapar). Pocos por minuto, para que nadie llene la tabla.
+  let errMinute = 0, errHits = 0;
+  app.post<{ Body: { message?: unknown; stack?: unknown; path?: unknown } }>("/events/error", async (req, reply) => {
+    const minute = Math.floor(Date.now() / 60000);
+    if (minute !== errMinute) { errMinute = minute; errHits = 0; }
+    const hits = ++errHits;
+    if (hits <= 60) await recordError("web", req.body?.message, req.body?.stack, req.body?.path).catch(() => {});
+    return reply.code(204).send();
+  });
+
   // Los precios cambian una vez por semana: las consultas públicas se guardan 10 min en el CDN de Vercel
   // y se sirven viejas mientras se refrescan. Lo de la sesión (portafolio, alertas, cuenta) nunca.
   const PUBLIC = /^\/(search|cards\/\d+$|sets|filters|games)/;
@@ -81,11 +92,12 @@ export async function buildApp() {
   });
 
   // Errores esperados (datos inválidos, sin sesión) salen con su código y un mensaje en español.
-  app.setErrorHandler((err, _req, reply) => {
+  app.setErrorHandler(async (err, _req, reply) => {
     if (err instanceof AuthError) return reply.code(err.status).send({ error: err.message });
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status < 500) return reply.code(status).send({ error: (err as Error).message });
     app.log.error(err);
+    await recordError("api", (err as Error).message, (err as Error).stack, `${_req.method} ${_req.routeOptions?.url ?? _req.url}`).catch(() => {});
     return reply.code(500).send({ error: "Error del servidor" });
   });
 
@@ -173,7 +185,8 @@ export async function buildApp() {
     const secret = process.env.CRON_SECRET;
     if (secret && req.headers.authorization !== `Bearer ${secret}`) return reply.code(401).send({ error: "No autorizado." });
     if (!emailEnabled()) return { sent: 0, pending: 0, email: false };
-    return emailTriggeredAlerts();
+    const errors = await emailErrorDigest().catch(() => 0);
+    return { ...(await emailTriggeredAlerts()), errors };
   });
 
   app.get("/alerts", async (req, reply) => listAlerts((await requireUser(req, reply)).id));

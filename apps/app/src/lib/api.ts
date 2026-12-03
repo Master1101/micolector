@@ -22,6 +22,48 @@ export function trackView(path: string) {
   } catch {}
 }
 
+/**
+ * Monitoreo de errores propio: manda a nuestra API los errores de la web (máx. 5 por visita, sin repetir).
+ * No manda datos de la cuenta; la API además borra correos y tokens del texto.
+ */
+const reported = new Set<string>();
+export function reportError(error: unknown, path?: string) {
+  try {
+    const e = error instanceof Error ? error : new Error(typeof error === "string" ? error : JSON.stringify(error));
+    const key = e.message.slice(0, 200);
+    if (reported.size >= 5 || reported.has(key)) return;
+    reported.add(key);
+    const where = path ?? (typeof location !== "undefined" ? location.pathname : "");
+    fetch(`${API_URL}/events/error`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message: e.message, stack: e.stack?.slice(0, 2000), path: where }), keepalive: true,
+    }).catch(() => {});
+  } catch {}
+}
+
+/** En la web: atrapa errores sueltos y promesas rechazadas sin atrapar. */
+export function watchErrors() {
+  if (Platform.OS !== "web" || typeof window === "undefined") return;
+  const onError = (ev: ErrorEvent) => {
+    // Errores de scripts de otros dominios (extensiones del navegador) llegan sin datos: no sirven.
+    if (!ev.error && /^Script error/.test(ev.message)) return;
+    reportError(ev.error ?? ev.message);
+  };
+  const onRejection = (ev: PromiseRejectionEvent) => {
+    const r = ev.reason;
+    // Fallas de red (sin internet) no son errores de la app.
+    if (r instanceof TypeError && /fetch|network|load failed/i.test(r.message)) return;
+    if (r?.name === "AbortError") return;
+    reportError(r);
+  };
+  window.addEventListener("error", onError);
+  window.addEventListener("unhandledrejection", onRejection);
+  return () => {
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onRejection);
+  };
+}
+
 export interface Game {
   id: number; name: string; products: number;
   /** Para la vista de juegos en Buscar: cuántos sets tiene e imágenes de sus cartas más caras recientes. */

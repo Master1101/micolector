@@ -6,7 +6,21 @@ import { pool } from "./db.js";
 const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
 
 export async function migrate() {
-  await pool.query(`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`);
+  // Crear la tabla de control también bajo el candado: dos procesos en una base nueva chocaban aquí.
+  {
+    const client = await pool.connect();
+    try {
+      await client.query("begin");
+      await client.query("select pg_advisory_xact_lock(727001)");
+      await client.query(`create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())`);
+      await client.query("commit");
+    } catch (e) {
+      await client.query("rollback");
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
   const done = new Set((await pool.query<{ name: string }>("select name from schema_migrations")).rows.map((r) => r.name));
   const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
   for (const f of files) {
