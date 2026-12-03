@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
-import { api, setSessionToken, type User } from "@/lib/api";
+import { api, ApiError, setSessionToken, type User } from "@/lib/api";
 
 const KEY = "micolector.session";
 
@@ -55,13 +55,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     readToken().then(async (token) => {
       if (token) {
         setSessionToken(token);
-        try {
-          const me = await api.me();
-          if (alive) setUser(me);
-        } catch {
-          // token vencido o inválido
-          setSessionToken(null);
-          await writeToken(null);
+        // Solo un 401 significa sesión vencida. Si falla la red o el servidor, se reintenta y la sesión se conserva.
+        for (let attempt = 0; attempt < 3 && alive; attempt++) {
+          try {
+            const me = await api.me();
+            if (alive) setUser(me);
+            break;
+          } catch (e) {
+            if (e instanceof ApiError && e.status === 401) {
+              setSessionToken(null);
+              await writeToken(null);
+              break;
+            }
+            await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          }
         }
       }
       if (alive) setReady(true);
