@@ -1,7 +1,7 @@
 // Lector de la página de vendidas de eBay con HTML de muestra (mismo acomodo que la página real, diseño s-card y s-item).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { average, ebayQuery, isChallenge, keepSale, langFor, parseMxn, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
+import { average, cleanName, ebayQuery, hasNumber, isChallenge, keepSale, langFor, parseMxn, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
 
 const card = (title: string, price: string, sold: string) => `
 <li class="s-card s-card--horizontal s-card--pagination-below" id="item1"><div><div class="s-card__caption"><span class="su-styled-text positive default">${sold}</span></div>
@@ -88,4 +88,25 @@ test("pesos de una cuenta en México, \"Vendido\" y reimpresiones", () => {
   assert.equal(keepSale("Luffy Wanted Poster Alternate Art SP OP05-119 Japanese", "jp", "Monkey.D.Luffy (SP)", "x"), false);
   assert.equal(keepSale("Luffy OP05-119 TAG 9 Japanese", "jp"), false);
   assert.equal(keepSale("NM 10 Card Luffy OP05-119 Japanese", "jp"), false);
+});
+
+test("limpia nombres raros de TCGplayer para buscar", () => {
+  assert.equal(cleanName("Goku Black - FB01-037 (Alternate Art (Parallel 01))", "FB01-037"), "Goku Black");
+  assert.equal(cleanName("Alolan Exeggutor - 002/103", "002/103"), "Alolan Exeggutor");
+  assert.equal(cleanName("Monkey.D.Luffy (Alternate Art)", "OP05-119"), "Monkey.D.Luffy");
+  assert.equal(cleanName("Spider-Man", "1"), "Spider-Man");
+  assert.equal(cleanName("Booster Box", null), "Booster Box");
+});
+
+test("la venta debe traer el número de la carta y no ser reimpresión ni varias copias", () => {
+  assert.equal(hasNumber("FB01-037 Goku Black (R) Awakened Pulse", "FB01-037"), true);
+  assert.equal(hasNumber("GOKU BLACK FB01 037 R", "FB01-037"), true);
+  assert.equal(hasNumber("2024 Fusion World-Awakened Pulse-[FB01]-Blue", "FB01-037"), false);
+  assert.equal(hasNumber("Alolan Exeggutor 2/103 Japanese", "002/103"), true);
+  assert.equal(hasNumber("Charizard 4/102 Holo", "4/102"), true);
+  assert.equal(hasNumber("Charizard 14/102 Holo", "4/102"), false);
+  const base = (t: string) => keepSale(t, "en", "Charizard", "Base Set", "4/102");
+  assert.equal(base("Pokémon TCG Charizard Base Set 4/102 Holo Unlimited"), true);
+  assert.equal(base("Charizard Classic Collection 4/102 30th Celebration Holo"), false);
+  assert.equal(keepSale("FB01-037 Goku Black Awakened Pulse X3", "en", "Goku Black", "Awakened Pulse", "FB01-037"), false);
 });
