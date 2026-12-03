@@ -1,4 +1,5 @@
 import { pool } from "./db.js";
+import { setBanner, withBanner } from "./set-banner.js";
 
 export const SORTS = ["relevance", "price_desc", "price_asc", "change_desc", "change_asc", "name", "newest", "number"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -149,7 +150,7 @@ export async function getSet(id: number) {
      where s.id = $1`,
     [id],
   );
-  return rows[0] ?? null;
+  return rows[0] ? { ...rows[0], banner_url: setBanner(rows[0].id, rows[0].name) } : null;
 }
 
 /** Sets cuyo nombre o código coincide con el texto (sin acentos); los más nuevos primero entre iguales. */
@@ -174,7 +175,7 @@ export async function searchSets(q: string, game?: number, limit = 6) {
      limit ${add(limit)}`,
     params,
   );
-  return rows;
+  return withBanner(rows);
 }
 
 export async function getCard(id: number) {
@@ -289,7 +290,7 @@ export async function listGameSets(game: number) {
      order by s.published_on desc nulls last, s.name`,
     [game],
   );
-  return rows;
+  return withBanner(rows);
 }
 
 export async function lastSync() {

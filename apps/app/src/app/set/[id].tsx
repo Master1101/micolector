@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
+import { Image } from "expo-image";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CardSearch } from "@/components/card-search";
 import { SetProgressBox } from "@/components/set-progress";
@@ -34,6 +35,8 @@ export default function SetScreen() {
 
 function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
   const money = useMoney();
+  // Portada de TCGplayer junto al nombre; si el set no tiene, solo va el texto.
+  const [bannerFailed, setBannerFailed] = useState(false);
   const released = set.published_on
     ? new Date(set.published_on.slice(0, 10) + "T12:00:00Z").toLocaleDateString("es-MX", { dateStyle: "medium", timeZone: "UTC" })
     : null;
@@ -47,11 +50,21 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
         { label: set.game_name, href: `/buscar?game=${set.game_id}` },
         { label: set.name },
       ]} />
-      <View style={{ gap: 2 }}>
-        <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>{set.name}</Text>
-        <Text style={{ color: t.muted, fontSize: 14 }}>
-          {set.game_name}{set.code ? ` · ${set.code}` : ""}{released ? ` · ${released}` : ""}
-        </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        {set.banner_url && !bannerFailed && (
+          <Image
+            source={set.banner_url}
+            style={{ width: 120, aspectRatio: 3 / 2, borderRadius: 8, backgroundColor: t.raised }}
+            contentFit="cover"
+            onError={() => setBannerFailed(true)}
+          />
+        )}
+        <View style={{ gap: 2, flex: 1, minWidth: 0 }}>
+          <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>{set.name}</Text>
+          <Text style={{ color: t.muted, fontSize: 14 }}>
+            {set.game_name}{set.code ? ` · ${set.code}` : ""}{released ? ` · ${released}` : ""}
+          </Text>
+        </View>
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <View style={box}>
