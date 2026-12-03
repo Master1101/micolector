@@ -22,7 +22,7 @@ const meta = [
   '<meta property="og:title" content="MiColector · Precios de cartas TCG">',
   '<meta property="og:description" content="Consulta precios de cartas coleccionables y sigue el valor de tu colección.">',
   '<meta property="og:type" content="website">',
-  '<meta name="theme-color" content="#111318">',
+  '<meta name="theme-color" content="#0A0812">',
   // Web instalable en el celular (PWA).
   '<link rel="manifest" href="/manifest.webmanifest">',
   '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',

@@ -39,7 +39,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
     : null;
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 12, flexGrow: 1, minWidth: 140, gap: 2 } as const;
   const label = { color: t.muted, fontSize: 12 } as const;
-  const value = { color: t.text, fontSize: 18, fontWeight: "700" } as const;
+  const value = { color: t.text, fontFamily: t.display, fontSize: 18, fontWeight: "700" } as const;
   return (
     <View style={{ gap: 10 }}>
       <Breadcrumbs t={t} items={[
@@ -48,7 +48,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
         { label: set.name },
       ]} />
       <View style={{ gap: 2 }}>
-        <Text style={{ color: t.text, fontSize: 24, fontWeight: "800" }}>{set.name}</Text>
+        <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>{set.name}</Text>
         <Text style={{ color: t.muted, fontSize: 14 }}>
           {set.game_name}{set.code ? ` · ${set.code}` : ""}{released ? ` · ${released}` : ""}
         </Text>

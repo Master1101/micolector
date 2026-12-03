@@ -9,7 +9,7 @@ import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, Vi
 import { api, pct, type Portfolio, type PortfolioHistory, type PortfolioItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
-import { useTheme, type Theme } from "@/theme";
+import { useTheme, type Theme, holoFill } from "@/theme";
 
 export default function PortfolioScreen() {
   const t = useTheme();
@@ -240,29 +240,29 @@ function downloadCsv(items: PortfolioItem[]) {
 
 const styles = (t: Theme) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg },
+    screen: { flex: 1, backgroundColor: t.screen },
     list: { paddingHorizontal: 16, paddingBottom: 32, gap: 8, maxWidth: 900, width: "100%", alignSelf: "center" },
     authCard: {
       margin: 16, padding: 20, gap: 12, maxWidth: 420, width: "100%", alignSelf: "center",
       backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border,
     },
-    title: { color: t.text, fontSize: 22, fontWeight: "800" },
+    title: { color: t.text, fontFamily: t.display, fontSize: 22, fontWeight: "700" },
     muted: { color: t.muted, fontSize: 13, textAlign: "left" },
     input: {
       color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10,
       paddingHorizontal: 12, paddingVertical: 11, fontSize: 16,
     },
-    primary: { backgroundColor: t.accent, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
+    primary: { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
     primaryText: { color: t.accentText, fontWeight: "700", fontSize: 15 },
     link: { color: t.accent, fontSize: 14, textAlign: "center" },
     summary: { backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 16, gap: 4 },
     kicker: { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
-    big: { color: t.text, fontSize: 32, fontWeight: "800" },
+    big: { color: t.text, fontFamily: t.display, fontSize: 32, fontWeight: "700" },
     toolbar: { flexDirection: "row", alignItems: "center", gap: 8 },
     button: { borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: t.card },
     buttonOn: { backgroundColor: t.accent, borderColor: t.accent },
     buttonText: { color: t.text, fontSize: 13, fontWeight: "600" },
     stepper: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
     step: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: t.border, alignItems: "center", justifyContent: "center" },
-    stepText: { color: t.text, fontSize: 16, fontWeight: "700" },
+    stepText: { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" },
   });

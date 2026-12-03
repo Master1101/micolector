@@ -2,7 +2,7 @@
 import { Modal, Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { PortfolioIcon } from "@/components/icons";
-import type { Theme } from "@/theme";
+import { type Theme, holoFill } from "@/theme";
 
 export function AuthPrompt({ t, visible, onClose, message }: { t: Theme; visible: boolean; onClose: () => void; message?: string }) {
   const router = useRouter();
@@ -20,11 +20,11 @@ export function AuthPrompt({ t, visible, onClose, message }: { t: Theme; visible
           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.bg, alignItems: "center", justifyContent: "center" }}>
             <PortfolioIcon color={t.accent} />
           </View>
-          <Text style={{ color: t.text, fontSize: 20, fontWeight: "800" }}>Crea tu cuenta gratis</Text>
+          <Text style={{ color: t.text, fontFamily: t.display, fontSize: 20, fontWeight: "700" }}>Crea tu cuenta gratis</Text>
           <Text style={{ color: t.muted, fontSize: 14 }}>
             {message ?? "Para guardar cartas en tu portafolio necesitas una cuenta. Así ves cuánto vale tu colección cada semana."}
           </Text>
-          <Pressable onPress={() => go("registro")} style={{ backgroundColor: t.accent, borderRadius: 10, paddingVertical: 12, alignItems: "center" }}>
+          <Pressable onPress={() => go("registro")} style={{ ...holoFill(), borderRadius: 10, paddingVertical: 12, alignItems: "center" }}>
             <Text style={{ color: t.accentText, fontWeight: "700", fontSize: 15 }}>Crear cuenta</Text>
           </Pressable>
           <Pressable onPress={() => go("entrar")} style={{ borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingVertical: 12, alignItems: "center" }}>
