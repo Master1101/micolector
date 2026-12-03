@@ -83,21 +83,15 @@ export default function CardScreen() {
 
       {raw.length > 0 && (
         <View style={s.section}>
-          <Text style={s.h2}>Precios por variante</Text>
+          <Text style={s.h2}>Precio por variante</Text>
           <View style={[s.tr, s.th]}>
             <Text style={[s.td, s.tdName, s.thText]}>Variante</Text>
             <Text style={[s.td, s.thText]}>Mercado</Text>
-            <Text style={[s.td, s.thText]}>Bajo</Text>
-            <Text style={[s.td, s.thText]}>Medio</Text>
-            <Text style={[s.td, s.thText]}>Alto</Text>
           </View>
           {raw.map((p) => (
             <View key={p.sub_type + p.source} style={s.tr}>
               <Text style={[s.td, s.tdName]}>{p.sub_type}</Text>
               <Text style={[s.td, { fontWeight: "700" }]}>{money(p.market)}</Text>
-              <Text style={s.td}>{money(p.low)}</Text>
-              <Text style={s.td}>{money(p.mid)}</Text>
-              <Text style={s.td}>{money(p.high)}</Text>
             </View>
           ))}
         </View>
