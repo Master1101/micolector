@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Chip } from "@/components/chip";
+import { ChipRail } from "@/components/chip-rail";
 import { api, type FilterOptions, type SearchFilters } from "@/lib/api";
 import { useCurrency } from "@/lib/currency";
 import type { Theme } from "@/theme";
@@ -11,12 +12,15 @@ export function FilterPanel({
   filters,
   onChange,
   lockedSet,
+  sidebar,
 }: {
   t: Theme;
   filters: SearchFilters;
   onChange: (patch: Partial<SearchFilters>) => void;
   /** Dentro de la página de un set: opciones solo de ese set y sin selector de set. */
   lockedSet?: boolean;
+  /** En la barra lateral: sin marco propio y los chips bajan de renglón en vez de deslizarse. */
+  sidebar?: boolean;
 }) {
   const s = useMemo(() => styles(t), [t]);
   const [options, setOptions] = useState<FilterOptions | null>(null);
@@ -51,9 +55,12 @@ export function FilterPanel({
     return (term ? all.filter((x) => x.name.toLowerCase().includes(term)) : all).slice(0, 30);
   }, [options, setQuery]);
   const selectedSet = options?.sets.find((x) => x.id === filters.set);
+  // Función (no componente) para que la fila no se vuelva a montar y conserve su desplazamiento.
+  const row = (children: ReactNode) =>
+    sidebar ? <View style={s.wrapChips}>{children}</View> : <ChipRail t={t}>{children}</ChipRail>;
 
   return (
-    <View style={s.panel}>
+    <View style={sidebar ? s.bare : s.panel}>
       <Text style={s.label}>Precio ({fx === 1 ? "USD" : "MXN"})</Text>
       <View style={s.row}>
         <TextInput
@@ -87,20 +94,20 @@ export function FilterPanel({
       ) : (
         <>
           <Text style={s.label}>Rareza</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+          {row(<>
             <Chip t={t} label="Todas" active={!filters.rarity} onPress={() => onChange({ rarity: undefined })} />
             {options.rarities.map((r) => (
               <Chip key={r.value} t={t} label={r.value} active={filters.rarity === r.value} onPress={() => onChange({ rarity: r.value })} />
             ))}
-          </ScrollView>
+          </>)}
 
           <Text style={s.label}>Variante</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+          {row(<>
             <Chip t={t} label="Todas" active={!filters.variant} onPress={() => onChange({ variant: undefined })} />
             {options.variants.map((v) => (
               <Chip key={v.value} t={t} label={v.value} active={filters.variant === v.value} onPress={() => onChange({ variant: v.value })} />
             ))}
-          </ScrollView>
+          </>)}
 
           {lockedSet ? null : <Text style={s.label}>Set</Text>}
           {lockedSet ? null : selectedSet ? (
@@ -134,6 +141,8 @@ export function FilterPanel({
 
 const styles = (t: Theme) =>
   StyleSheet.create({
+    bare: { gap: 8 },
+    wrapChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     panel: { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
     label: { color: t.text, fontWeight: "600", fontSize: 13, marginTop: 4 },
     muted: { color: t.muted, fontSize: 13 },
