@@ -1,7 +1,7 @@
 import Fastify from "fastify";
 import cors from "@fastify/cors";
 import {
-  AuthError, changePassword, deleteAccount, login, logout, logoutOthers, register, updateProfile, userFromHeader, type User,
+  AuthError, changePassword, deleteAccount, login, logout, logoutOthers, register, resetPassword, updateProfile, userFromHeader, type User,
 } from "./auth.js";
 import { createSupportMessage } from "./support.js";
 import { recordView } from "./analytics.js";
@@ -107,6 +107,12 @@ export async function buildApp() {
     reply.header("cache-control", "no-store");
     await logout(req.headers.authorization);
     return { ok: true };
+  });
+
+  // Restablecer contraseña con el link (token de un solo uso).
+  app.post<{ Body: { token?: unknown; password?: unknown } }>("/auth/reset", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    return resetPassword(req.body ?? {});
   });
 
   app.get("/me", async (req, reply) => ({ user: await requireUser(req, reply) }));

@@ -75,6 +75,9 @@ function AuthForm({ t }: { t: Theme }) {
           </Pressable>
         </View>
         {error && <Text style={{ color: t.down }}>{error}</Text>}
+        {mode === "login" && (
+          <Link href="/ayuda" style={[s.muted, { color: t.accent, fontSize: 13 }]}>¿Olvidaste tu contraseña?</Link>
+        )}
         {mode === "register" && (
           <Text style={[s.muted, { fontSize: 12 }]}>
             Al crear tu cuenta aceptas los <Link href="/terminos" style={{ color: t.accent }}>Términos de uso</Link> y el{" "}

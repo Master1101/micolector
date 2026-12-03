@@ -158,3 +158,48 @@ export async function deleteAccount(userId: number, body: { password?: unknown }
   }
   return { ok: true };
 }
+
+const RESET_HOURS = 24;
+
+/** Crea un link para restablecer la contraseña (24 h, un solo uso). null si no hay cuenta con ese correo. */
+export async function createResetToken(email: unknown): Promise<string | null> {
+  const e = normalizeEmail(email);
+  if (!e) return null;
+  const { rows } = await pool.query<{ id: number }>("select id::int from users where lower(email) = $1", [e]);
+  if (!rows[0]) return null;
+  const token = randomBytes(32).toString("base64url");
+  await pool.query(
+    `insert into password_resets (token_hash, user_id, expires_at) values ($1, $2, now() + interval '${RESET_HOURS} hours')`,
+    [sha256(token), rows[0].id],
+  );
+  return token;
+}
+
+/** Cambia la contraseña con el token del link, cierra todas las sesiones y abre una nueva. */
+export async function resetPassword(body: { token?: unknown; password?: unknown }) {
+  const password = checkPassword(body.password);
+  const token = typeof body.token === "string" ? body.token : "";
+  const hash = await hashPassword(password);
+  const client = await pool.connect();
+  let userId: number;
+  try {
+    await client.query("begin");
+    const { rows } = await client.query<{ user_id: number }>(
+      `update password_resets set used_at = now()
+       where token_hash = $1 and used_at is null and expires_at > now() returning user_id::int`,
+      [sha256(token)],
+    );
+    if (!rows[0]) throw new AuthError(400, "El link ya se usó o venció. Pide uno nuevo desde Ayuda.");
+    userId = rows[0].user_id;
+    await client.query("update users set password_hash = $2 where id = $1", [userId, hash]);
+    await client.query("delete from sessions where user_id = $1", [userId]);
+    await client.query("commit");
+  } catch (e) {
+    await client.query("rollback");
+    throw e;
+  } finally {
+    client.release();
+  }
+  const { rows } = await pool.query<User>("select id::int, email, name, plan from users where id = $1", [userId]);
+  return { token: await newSession(userId), user: rows[0] };
+}

@@ -5,6 +5,7 @@ import { pool } from "../src/db.js";
 import { migrate } from "../src/migrate.js";
 import { buildApp } from "../src/app.js";
 import { pendingSupport } from "../src/support.js";
+import { createResetToken } from "../src/auth.js";
 
 process.env.NODE_ENV = "test";
 const EMAIL = "cuenta-prueba@micolector.test";
@@ -75,4 +76,25 @@ test("Ayuda: guarda el mensaje, valida, frena spam e ignora bots", async () => {
   const mine = (await pendingSupport()).filter((m) => m.email === email);
   assert.equal(mine.length, 3);
   assert.equal(mine[0].topic, "precio");
+});
+
+test("restablecer contraseña con link de un solo uso", async () => {
+  const email = "olvido@micolector.test";
+  const reg = (await app.inject({ method: "POST", url: "/auth/register", payload: { email, password: "contrasena-olvidada" } })).json();
+  assert.equal(await createResetToken("nadie@micolector.test"), null);
+  const token = await createResetToken(email.toUpperCase());
+  assert.ok(token);
+  const short = await app.inject({ method: "POST", url: "/auth/reset", payload: { token, password: "corta" } });
+  assert.equal(short.statusCode, 400);
+  const ok = await app.inject({ method: "POST", url: "/auth/reset", payload: { token, password: "contrasena-recuperada" } });
+  assert.equal(ok.statusCode, 200);
+  assert.equal(ok.json().user.email, email);
+  // La sesión vieja se cierra, la nueva sirve y el link no se puede reusar.
+  assert.equal((await app.inject({ method: "GET", url: "/me", headers: auth(reg.token) })).statusCode, 401);
+  assert.equal((await app.inject({ method: "GET", url: "/me", headers: auth(ok.json().token) })).statusCode, 200);
+  const again = await app.inject({ method: "POST", url: "/auth/reset", payload: { token, password: "otra-contrasena" } });
+  assert.equal(again.statusCode, 400);
+  const bad = await app.inject({ method: "POST", url: "/auth/reset", payload: { token: "inventado", password: "otra-contrasena" } });
+  assert.equal(bad.statusCode, 400);
+  assert.equal((await app.inject({ method: "POST", url: "/auth/login", payload: { email, password: "contrasena-recuperada" } })).statusCode, 200);
 });

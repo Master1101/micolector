@@ -19,7 +19,7 @@ const FAQ: { q: string; a: string }[] = [
   { q: "¿Cómo funcionan las alertas de precio?", a: "En la página de cada carta eliges un precio objetivo y si te avisamos cuando baje o cuando suba. Revisamos las alertas cada semana con los precios nuevos y las verás marcadas en la app. El plan Gratis incluye 1 alerta y el Coleccionista 10." },
   { q: "¿Puedo instalarla en mi celular?", a: "Sí. En Android abre la página y toca \"Instalar\". En iPhone abre la página en Safari, toca Compartir y luego \"Agregar a inicio\"." },
   { q: "¿Cómo descargo o borro mis datos?", a: "En tu portafolio está el botón CSV para descargar tu colección. En Mi cuenta puedes cambiar tu nombre y contraseña, o borrar tu cuenta con todo lo que guardaste." },
-  { q: "Olvidé mi contraseña", a: "Por ahora escríbenos con el formulario de abajo usando el correo de tu cuenta y te ayudamos a recuperarla." },
+  { q: "Olvidé mi contraseña", a: "Escríbenos con el formulario de abajo, tema \"Mi cuenta\", usando el correo de tu cuenta. Te mandamos a ese correo un link para elegir una nueva (sirve una vez y vence en 24 horas)." },
 ];
 
 const TOPICS = [

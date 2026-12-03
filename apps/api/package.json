@@ -16,7 +16,8 @@
     "ebay:pc": "node --env-file-if-exists=.env --import tsx src/sync/ebay-pc.ts",
     "resumen": "tsx src/sync/resumen-run.ts",
     "jp": "tsx src/sync/jp-run.ts",
-    "respaldo": "tsx src/respaldo.ts"
+    "respaldo": "tsx src/respaldo.ts",
+    "restablecer": "tsx src/sync/reset-run.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
