@@ -7,11 +7,13 @@ import { LegalLinks } from "@/components/legal-page";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 type Msg = { ok: boolean; text: string } | null;
 const fail = (e: unknown) => ({ ok: false, text: (e as Error).message || "No se pudo guardar." });
 
 export default function Cuenta() {
+  usePageTitle("Mi cuenta");
   const t = useTheme();
   const router = useRouter();
   const { user, ready, updateUser, logout, forget } = useAuth();

@@ -6,8 +6,10 @@ import { Link, Stack, useLocalSearchParams } from "expo-router";
 import { Button, Field, Notice, Section } from "@/components/form";
 import { api } from "@/lib/api";
 import { useTheme } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 export default function Olvide() {
+  usePageTitle("Olvidé mi contraseña");
   const t = useTheme();
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(typeof params.email === "string" ? params.email : "");

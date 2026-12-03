@@ -12,6 +12,7 @@ import { Link, Stack, useLocalSearchParams } from "expo-router";
 import { api, type EbaySales, type Graded, isGraded, JP_GAMES, JP_ONLY_GAMES, pct, type Card, type HistoryPoint } from "@/lib/api";
 import { useCurrency, useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 export default function CardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -24,6 +25,7 @@ export default function CardScreen() {
   const [attempt, setAttempt] = useState(0);
   // En celular la foto va sola en su renglón: el cuadro de PSA baja debajo del precio para no esconderlo.
   const stacked = useWindowDimensions().width < 600;
+  usePageTitle(card ? `${card.name}${card.number ? ` ${card.number}` : ""} · ${card.set_name}` : null);
 
   useEffect(() => {
     setCard(null);

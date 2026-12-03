@@ -3,8 +3,10 @@ import { Text, View } from "react-native";
 import { Link, Stack } from "expo-router";
 import Head from "expo-router/head";
 import { holoFill, useTheme } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 export default function NotFound() {
+  usePageTitle("Página no encontrada");
   const t = useTheme();
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 14 }}>

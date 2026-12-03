@@ -9,6 +9,7 @@ import { LegalLinks } from "@/components/legal-page";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTheme, type Theme } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 const FAQ: { q: string; a: string }[] = [
   { q: "¿De dónde salen los precios?", a: "El precio actual es el precio de mercado de TCGplayer (Estados Unidos), que actualizamos cada semana, el lunes en la mañana. En las cartas que lo tienen también mostramos la mediana de las últimas 3 ventas en eBay." },
@@ -33,6 +34,7 @@ const TOPICS = [
 ];
 
 export default function Ayuda() {
+  usePageTitle("Ayuda");
   const t = useTheme();
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14, maxWidth: 760, width: "100%", alignSelf: "center" }}>

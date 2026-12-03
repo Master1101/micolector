@@ -18,8 +18,10 @@ import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { usePortfolios } from "@/lib/portfolios";
 import { useTheme, type Theme, holoFill } from "@/theme";
+import { usePageTitle } from "@/lib/page-title";
 
 export default function PortfolioScreen() {
+  usePageTitle("Mi portafolio");
   const t = useTheme();
   const { user, ready } = useAuth();
   if (!ready) return <ActivityIndicator style={{ marginTop: 32 }} color={t.accent} />;

@@ -1,9 +1,11 @@
 import { LegalPage } from "@/components/legal-page";
 import { contactoTexto, responsableTexto } from "@/components/legal-info";
+import { usePageTitle } from "@/lib/page-title";
 
 // Aviso de privacidad integral conforme a la Ley Federal de Protección de Datos Personales en Posesión de los
 // Particulares publicada en el DOF el 20 de marzo de 2025. Preparado sin abogado: ver docs/legal.md con los puntos a confirmar.
 export default function Privacidad() {
+  usePageTitle("Aviso de privacidad");
   return (
     <LegalPage
       title="Aviso de privacidad"

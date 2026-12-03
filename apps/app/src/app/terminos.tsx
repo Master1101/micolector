@@ -1,11 +1,13 @@
 import { LegalPage } from "@/components/legal-page";
 import { contactoTexto, RESPONSABLE } from "@/components/legal-info";
+import { usePageTitle } from "@/lib/page-title";
 
 // Términos de uso conforme a la Ley Federal de Protección al Consumidor (incluida la reforma al art. 76 Bis
 // del 12 de diciembre de 2025 sobre cobros recurrentes y cancelación). Preparado sin abogado: ver docs/legal.md.
 const quien = RESPONSABLE.nombre ? `${RESPONSABLE.nombre}, persona física que opera MiColector` : "la persona física que opera MiColector";
 
 export default function Terminos() {
+  usePageTitle("Términos de uso");
   return (
     <LegalPage
       title="Términos de uso"
