@@ -41,3 +41,23 @@ test("guarda solo ventas japonesas sueltas y se detiene al pedir sesión", async
   const { rows } = await pool.query("select product_id, status, avg_price::float8 as avg from ebay_sales where product_id in (990681, 990682) order by 1");
   assert.deepEqual(rows, [{ product_id: 990681, status: "ok", avg: 11 }, { product_id: 990682, status: "blocked", avg: null }]);
 });
+
+test("API: fila pública y resultados del navegador con token", async () => {
+  const { buildApp } = await import("../src/app.js");
+  const app = await buildApp();
+  process.env.EBAY_INGEST_TOKEN = "secreto-de-prueba";
+  await pool.query("update ebay_sales set fetched_at = null, status = 'pending', requested_at = now() + interval '3 days' where product_id = 990682");
+  const q = (await app.inject("/ebay/queue?limit=1")).json();
+  assert.equal(q.items[0].product_id, 990682);
+  assert.match(q.items[0].url, /LH_Sold=1/);
+  const cards = [["Nami OP01-016 Japanese NM", "MXN $200.00", "Vendido  1 dic 2026"], ["Nami OP01-016 English", "$9.00", "Sold  Dec 1, 2026"], ["Shop on eBay", "$20.00", ""]];
+  const send = (token: string) => app.inject({ method: "POST", url: "/ebay/results", headers: { "content-type": "text/plain" }, payload: JSON.stringify({ token, results: [{ product_id: 990682, lang: "jp", cards }] }) });
+  assert.equal((await send("malo")).statusCode, 401);
+  const ok = await send("secreto-de-prueba");
+  assert.deepEqual(ok.json(), { saved: { ok: 1 } });
+  const { rows } = await pool.query("select status, sales from ebay_sales where product_id = 990682 and lang = 'jp'");
+  assert.equal(rows[0].status, "ok");
+  assert.equal(rows[0].sales.length, 1);
+  assert.equal(rows[0].sales[0].date, "1 dic 2026");
+  await app.close();
+});

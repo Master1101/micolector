@@ -105,21 +105,30 @@ export function isChallenge(html: string, finalUrl = "") {
   return /splashui\/challenge|Pardon Our Interruption|captcha/i.test(html) && !/srp-results/.test(html);
 }
 
+/** Una venta a partir del texto de su tarjeta (título, precio, leyenda "Sold/Vendido ..."), en dólares, o null. */
+export function saleFromParts(rawTitle: string, priceText: string, caption: string, mxnPerUsd?: number | null): Sale | null {
+  const title = rawTitle.replace(/^New Listing\s*/i, "").replace(/(Opens in a new window or tab|Se abre en una ventana nueva)$/i, "").replace(/\s+/g, " ").trim();
+  if (!title || /^Shop on eBay$/i.test(title)) return null;
+  const mxn = mxnPerUsd ? parseMxn(priceText.trim()) : null;
+  const price = parseUsd(priceText.trim()) ?? (mxn != null ? Math.round((mxn / mxnPerUsd!) * 100) / 100 : null);
+  if (price == null) return null;
+  const d = caption.trim().match(/(?:Sold|Vendido)\s+(.+)$/i);
+  return { price, date: d ? d[1].trim() : null, title: title.slice(0, 160) };
+}
+
 /** Lee las ventas de la página de vendidas (diseños s-card y s-item), en el orden en que aparecen, en dólares.
  *  Con la cuenta en México eBay muestra pesos y "Vendido": con mxnPerUsd se convierten; sin él se ignoran. */
 export function parseSold(html: string, mxnPerUsd?: number | null): Sale[] {
   const chunks = html.split(/<li\b(?=[^>]*class="[^"]*\bs-(?:card|item)\b)/i).slice(1);
   const out: Sale[] = [];
   for (const chunk of chunks) {
-    const title = textOf(chunk, ["s-card__title", "s-item__title"]).replace(/^New Listing\s*/i, "").replace(/(Opens in a new window or tab|Se abre en una ventana nueva)$/i, "").trim();
-    if (!title || /^Shop on eBay$/i.test(title)) continue;
-    const priceText = textOf(chunk, ["s-card__price", "s-item__price"]);
-    const mxn = mxnPerUsd ? parseMxn(priceText) : null;
-    const price = parseUsd(priceText) ?? (mxn != null ? Math.round((mxn / mxnPerUsd!) * 100) / 100 : null);
-    if (price == null) continue;
-    const caption = textOf(chunk, ["s-card__caption", "s-item__caption", "s-item__title--tag", "POSITIVE"]);
-    const d = caption.match(/(?:Sold|Vendido)\s+(.+)$/i);
-    out.push({ price, date: d ? d[1].trim() : null, title: title.slice(0, 160) });
+    const sale = saleFromParts(
+      textOf(chunk, ["s-card__title", "s-item__title"]),
+      textOf(chunk, ["s-card__price", "s-item__price"]),
+      textOf(chunk, ["s-card__caption", "s-item__caption", "s-item__title--tag", "POSITIVE"]),
+      mxnPerUsd,
+    );
+    if (sale) out.push(sale);
   }
   return out;
 }
