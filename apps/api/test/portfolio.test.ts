@@ -199,3 +199,62 @@ test("avance por set: cartas que tienes, total y valor de las que faltan", async
   assert.equal(r.sets[0].missing_value, 7.5);
   assert.equal((await app.inject({ url: "/portfolio/sets" })).statusCode, 401);
 });
+
+test("varios portafolios: crear, agregar a uno, mover, copiar, borrar en lote y total de todos", async () => {
+  const reg = await app.inject({ method: "POST", url: "/auth/register", payload: { email: "multi@micolector.test", password: "secreto123" } });
+  const h = auth(reg.json().token);
+  assert.equal((await app.inject({ url: "/portfolios" })).statusCode, 401);
+
+  // Una cuenta nueva tiene un portafolio desde el principio.
+  let list = (await app.inject({ url: "/portfolios", headers: h })).json().portfolios;
+  assert.equal(list.length, 1);
+  const main = list[0].id;
+  assert.equal((await app.inject({ method: "POST", url: "/portfolios", headers: h, payload: { name: "  " } })).statusCode, 400);
+  const venta = (await app.inject({ method: "POST", url: "/portfolios", headers: h, payload: { name: "Para vender" } })).json();
+  assert.equal(venta.name, "Para vender");
+  assert.equal((await app.inject({ method: "POST", url: "/portfolios", headers: h, payload: { name: "para VENDER" } })).statusCode, 409);
+
+  // Sin portafolio va al primero; con portafolio, a ese.
+  await app.inject({ method: "POST", url: "/portfolio/items", headers: h, payload: { items: [{ product_id: 990101 }, { product_id: 990102 }] } });
+  await app.inject({ method: "POST", url: "/portfolio/items", headers: h, payload: { portfolio_id: venta.id, items: [{ product_id: 990101, quantity: 3 }] } });
+  // Repetida en la misma petición: se suma en una sola fila.
+  await app.inject({ method: "POST", url: "/portfolio/items", headers: h, payload: { portfolio_id: venta.id, items: [{ product_id: 990102 }, { product_id: 990102 }] } });
+  const one = (await app.inject({ url: `/portfolio?p=${main}`, headers: h })).json();
+  assert.equal(one.summary.cards, 2);
+  const sell = (await app.inject({ url: `/portfolio?p=${venta.id}`, headers: h })).json();
+  assert.equal(sell.summary.cards, 5);
+  assert.equal(sell.items.find((i: { product_id: number }) => i.product_id === 990102).quantity, 2);
+  const all = (await app.inject({ url: "/portfolio?p=all", headers: h })).json();
+  assert.equal(all.summary.cards, 7);
+  assert.equal(all.items[0].portfolio_name.length > 0, true);
+  // El historial de todos junta la misma carta de dos portafolios.
+  const hist = (await app.inject({ url: "/portfolio/history?weeks=8&p=all", headers: h })).json();
+  assert.equal(hist.points.at(-1).value, 40);
+
+  // Portafolio ajeno: 404.
+  assert.equal((await app.inject({ url: `/portfolio?p=${venta.id}` , headers: auth((await app.inject({ method: "POST", url: "/auth/login", payload: { email: EMAIL, password: "secreto123" } })).json().token) })).statusCode, 404);
+
+  // Copiar la carta del principal a "Para vender" suma; mover la caja la quita del principal.
+  const carta = one.items.find((i: { product_id: number }) => i.product_id === 990101).id;
+  const caja = one.items.find((i: { product_id: number }) => i.product_id === 990102).id;
+  await app.inject({ method: "POST", url: "/portfolio/items/move", headers: h, payload: { ids: [carta], portfolio_id: venta.id, copy: true } });
+  await app.inject({ method: "POST", url: "/portfolio/items/move", headers: h, payload: { ids: [caja], portfolio_id: venta.id } });
+  assert.equal((await app.inject({ url: `/portfolio?p=${main}`, headers: h })).json().summary.cards, 1);
+  const after = (await app.inject({ url: `/portfolio?p=${venta.id}`, headers: h })).json();
+  assert.equal(after.items.find((i: { product_id: number }) => i.product_id === 990101).quantity, 4);
+  assert.equal(after.items.find((i: { product_id: number }) => i.product_id === 990102).quantity, 3);
+
+  list = (await app.inject({ url: "/portfolios", headers: h })).json().portfolios;
+  assert.deepEqual(list.map((p: { cards: number }) => p.cards), [1, 7]);
+  assert.equal((await app.inject({ method: "PATCH", url: `/portfolios/${venta.id}`, headers: h, payload: { name: "Venta" } })).statusCode, 200);
+
+  // Borrar en lote.
+  const del = await app.inject({ method: "POST", url: "/portfolio/items/delete", headers: h, payload: { ids: after.items.map((i: { id: number }) => i.id) } });
+  assert.equal(del.json().removed, 2);
+
+  // Borrar un portafolio pasando sus cartas a otro; el último no se puede borrar.
+  await app.inject({ method: "POST", url: "/portfolio/items", headers: h, payload: { portfolio_id: venta.id, items: [{ product_id: 990101 }] } });
+  assert.equal((await app.inject({ method: "DELETE", url: `/portfolios/${venta.id}?move_to=${main}`, headers: h })).statusCode, 200);
+  assert.equal((await app.inject({ url: `/portfolio?p=${main}`, headers: h })).json().items[0].quantity, 2);
+  assert.equal((await app.inject({ method: "DELETE", url: `/portfolios/${main}`, headers: h })).statusCode, 400);
+});

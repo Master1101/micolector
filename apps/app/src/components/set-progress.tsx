@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link } from "expo-router";
-import { api, type SetProgress } from "@/lib/api";
+import { api, type PortfolioKey, type SetProgress } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { type Theme, holoFill } from "@/theme";
@@ -71,13 +71,15 @@ function SetRow({ t, r }: { t: Theme; r: Row }) {
  * Lista "Tus sets" en el portafolio, del más avanzado al menos.
  * `panel`: recuadro que llena su columna (junto al valor del portafolio) y se recorre por dentro con todos los sets.
  */
-export function SetProgressList({ t, refreshKey, panel }: { t: Theme; refreshKey: number; panel?: boolean }) {
+export function SetProgressList({ t, refreshKey, panel, portfolio = "all" }: {
+  t: Theme; refreshKey: number; panel?: boolean; portfolio?: PortfolioKey;
+}) {
   const [rows, setRows] = useState<Row[]>([]);
   const [all, setAll] = useState(false);
 
   useEffect(() => {
-    api.portfolioSets().then((r) => setRows(r.sets)).catch(() => setRows([]));
-  }, [refreshKey]);
+    api.portfolioSets(undefined, portfolio).then((r) => setRows(r.sets)).catch(() => setRows([]));
+  }, [refreshKey, portfolio]);
 
   const title = { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 } as const;
   const sorted = [...rows].sort((a, b) => b.owned / b.total - a.owned / a.total);

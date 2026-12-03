@@ -1,19 +1,22 @@
 // Portafolio: sin sesión muestra entrar / crear cuenta; con sesión, el valor total y las cartas guardadas.
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { AlertsList } from "@/components/price-alerts";
 import { SetProgressList } from "@/components/set-progress";
 import { ChipRail } from "@/components/chip-rail";
+import { Chip } from "@/components/chip";
+import { ConfirmDialog, NameDialog, PortfolioPicker } from "@/components/portfolio-picker";
 import {
   activeCount, applyPortfolioFilter, KindChips, PortfolioFilterPanel, SortChips, type PortfolioFilter,
 } from "@/components/portfolio-filters";
 import { WideItems, WidePage, WIDE, useWideGrid } from "@/components/wide-layout";
 import { ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode } from "@/components/product-views";
-import { api, pct, type Portfolio, type PortfolioHistory, type PortfolioItem } from "@/lib/api";
+import { api, pct, type Portfolio, type PortfolioHistory, type PortfolioItem, type PortfolioKey, type PortfolioSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
+import { usePortfolios } from "@/lib/portfolios";
 import { useTheme, type Theme, holoFill } from "@/theme";
 
 export default function PortfolioScreen() {
@@ -93,37 +96,63 @@ function PortfolioView({ t }: { t: Theme }) {
   const s = useMemo(() => styles(t), [t]);
   const money = useMoney();
   const router = useRouter();
-  const { user } = useAuth();
   const { width } = useWindowDimensions();
   // En pantallas anchas: valor y gráfica a la mitad, tus sets a la otra mitad, y filtros a la derecha de las cartas.
   const wide = width >= WIDE;
   const narrowGrid = useGridColumns();
   const wideGrid = useWideGrid();
   const { cols, tileWidth } = wide ? wideGrid : narrowGrid;
+  const { list: portfolios, view: current, setView, refresh: refreshList } = usePortfolios();
   const [filter, setFilter] = useState<PortfolioFilter>({});
   const [showFilters, setShowFilters] = useState(false);
   const update = (p: Partial<PortfolioFilter>) => setFilter((f) => ({ ...f, ...p }));
   const [data, setData] = useState<Portfolio | null>(null);
   const [history, setHistory] = useState<PortfolioHistory | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [view, setView] = useState<ViewMode>(readViewMode);
-  const [editing, setEditing] = useState(false);
+  const [view, setViewMode] = useState<ViewMode>(readViewMode);
+  // Modo selección: tocar marca/desmarca (se pinta de lavanda) y abajo aparecen mover, copiar y quitar.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [dialog, setDialog] = useState<null | "new" | "rename" | "delete" | "move" | "copy" | "remove">(null);
+  const [moveTo, setMoveTo] = useState<number | null>(null);
   const [loads, setLoads] = useState(0);
+  const request = useRef(0);
+
+  const several = (portfolios?.length ?? 0) > 1;
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const active = current === "all" ? null : portfolios?.find((p) => p.id === current) ?? null;
 
   const load = useCallback(() => {
+    const id = ++request.current;
     setRefreshing(true);
     setLoads((n) => n + 1);
-    api.portfolio()
-      .then((d) => { setData(d); setError(null); })
-      .catch((e) => setError((e as Error).message))
-      .finally(() => setRefreshing(false));
+    refreshList();
+    api.portfolio(current)
+      .then((d) => { if (id === request.current) { setData(d); setError(null); } })
+      .catch((e) => { if (id === request.current) setError((e as Error).message); })
+      .finally(() => { if (id === request.current) setRefreshing(false); });
     // La gráfica es extra: si falla, el resto del portafolio sigue funcionando.
-    api.portfolioHistory(26).then(setHistory).catch(() => setHistory(null));
-  }, []);
+    api.portfolioHistory(26, current).then((h) => { if (id === request.current) setHistory(h); }).catch(() => setHistory(null));
+  }, [current, refreshList]);
 
-  // Se recarga cada vez que se abre la pestaña (por si se agregaron cartas desde Buscar o una ficha).
+  // Se recarga cada vez que se abre la pestaña (por si se agregaron cartas desde Buscar o una ficha) y al cambiar de portafolio.
   useFocusEffect(load);
+
+  const switchTo = (key: PortfolioKey) => {
+    if (key === current) return;
+    setData(null);
+    setHistory(null);
+    setSelected(new Set());
+    setSelecting(false);
+    setNotice(null);
+    setView(key);
+  };
 
   const changeQty = async (item: PortfolioItem, qty: number) => {
     try {
@@ -145,10 +174,72 @@ function PortfolioView({ t }: { t: Theme }) {
     <Pressable onPress={clear}><Text style={[s.link, { fontSize: 13 }]}>Limpiar filtros</Text></Pressable>
   );
 
+  const toggle = (id: number) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const startSelecting = (id?: number) => {
+    setSelecting(true);
+    setNotice(null);
+    if (id) toggle(id);
+  };
+  const stopSelecting = () => { setSelecting(false); setSelected(new Set()); };
+  const allShown = items.length > 0 && items.every((i) => selected.has(i.id));
+  const selectAll = () => setSelected(allShown ? new Set() : new Set(items.map((i) => i.id)));
+  const chosen = all.filter((i) => selected.has(i.id));
+  const chosenPieces = chosen.reduce((a, i) => a + i.quantity, 0);
+  const plural = (n: number) => (n === 1 ? "1 carta" : `${n} cartas`);
+
+  const afterBulk = (msg: string) => {
+    stopSelecting();
+    setNotice(msg);
+    load();
+  };
+  const moveOrCopy = async (target: PortfolioSummary, copy: boolean) => {
+    try {
+      await api.moveItems([...selected], target.id, copy);
+      afterBulk(`${copy ? "Copiaste" : "Moviste"} ${plural(chosen.length)} a ${target.name}.`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const title = current === "all"
+    ? several ? "Valor de todos tus portafolios" : "Valor de tu portafolio"
+    : `Valor de ${active?.name ?? "este portafolio"}`;
+
+  // Selector de portafolio: "Todos" + uno por portafolio + crear. Con uno solo, solo se ofrece crear otro.
+  const switcher = portfolios ? (
+    <View style={{ gap: 8 }}>
+      <ChipRail t={t}>
+        {several && (
+          <PortfolioChip t={t} label="Todos" sub={money(portfolios.reduce((a, p) => a + p.value, 0), { compact: true })}
+            active={current === "all"} onPress={() => switchTo("all")} />
+        )}
+        {portfolios.map((p) => (
+          <PortfolioChip key={p.id} t={t} label={p.name} sub={`${p.cards} · ${money(p.value, { compact: true })}`}
+            active={current === p.id || (!several && current === "all")} onPress={() => switchTo(p.id)} />
+        ))}
+        <Pressable onPress={() => setDialog("new")} style={s.newChip} accessibilityLabel="Crear portafolio nuevo">
+          <Text style={{ color: t.accent, fontWeight: "700", fontSize: 13 }}>＋ Nuevo portafolio</Text>
+        </Pressable>
+      </ChipRail>
+      {active && (
+        <View style={{ flexDirection: "row", gap: 16 }}>
+          <Pressable onPress={() => setDialog("rename")}><Text style={s.smallLink}>Cambiar nombre</Text></Pressable>
+          {several && <Pressable onPress={() => { setMoveTo(portfolios.find((p) => p.id !== active.id)?.id ?? null); setDialog("delete"); }}>
+            <Text style={[s.smallLink, { color: t.down }]}>Borrar portafolio</Text>
+          </Pressable>}
+        </View>
+      )}
+    </View>
+  ) : null;
+
   const summary = (
     <View style={[s.summary, wide && { flex: 1 }]}>
       <View style={[s.shine, holoFill()]} />
-      <Text style={s.kicker}>Valor de tu portafolio</Text>
+      <Text style={s.kicker} numberOfLines={1}>{title}</Text>
       <Text style={s.big}>{sum ? money(sum.value) : "—"}</Text>
       <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
         <Text style={{ color: sum?.change_pct == null ? t.muted : sum.change_pct >= 0 ? t.up : t.down, fontWeight: "600" }}>
@@ -185,17 +276,17 @@ function PortfolioView({ t }: { t: Theme }) {
   const buttons = (
     <>
       {!!data?.items.length && (
-        <Pressable onPress={() => setEditing((v) => !v)} style={[s.button, editing && s.buttonOn]}>
-          <Text style={[s.buttonText, editing && { color: t.accentText }]}>{editing ? "Listo" : "Editar"}</Text>
+        <Pressable onPress={() => (selecting ? stopSelecting() : startSelecting())} style={[s.button, selecting && s.buttonOn]}>
+          <Text style={[s.buttonText, selecting && { color: t.accentText }]}>{selecting ? "Terminar" : "Seleccionar"}</Text>
         </Pressable>
       )}
       {Platform.OS === "web" && !!data?.items.length && (
-        <Pressable onPress={() => downloadCsv(all)} style={s.button} accessibilityLabel="Descargar portafolio en CSV">
+        <Pressable onPress={() => downloadCsv(all, active?.name)} style={s.button} accessibilityLabel="Descargar portafolio en CSV">
           <Text style={s.buttonText}>CSV</Text>
         </Pressable>
       )}
       <Pressable onPress={() => router.push("/lote")} style={s.button}><Text style={s.buttonText}>＋ En lote</Text></Pressable>
-      <ViewToggle t={t} view={view} onChange={(v) => { setView(v); saveViewMode(v); }} />
+      <ViewToggle t={t} view={view} onChange={(v) => { setViewMode(v); saveViewMode(v); }} />
     </>
   );
 
@@ -205,28 +296,40 @@ function PortfolioView({ t }: { t: Theme }) {
     </Text>
   ) : null;
 
+  const messages = (
+    <>
+      {error && <Text style={{ color: t.down }}>{error}</Text>}
+      {selecting && (
+        <Text style={s.hint}>
+          Toca las cartas para elegirlas (se pintan de lavanda). Con − y + cambias cuántas tienes. Abajo: mover, copiar o quitar.
+        </Text>
+      )}
+    </>
+  );
+
   const header = wide ? (
     <View style={{ gap: 12, paddingVertical: 16 }}>
+      {switcher}
       <View style={{ flexDirection: "row", gap: 16, alignItems: "stretch" }}>
         <View style={{ flex: 1.2, minWidth: 0 }}>{summary}</View>
-        <View style={{ flex: 1, minWidth: 0 }}><SetProgressList t={t} refreshKey={loads} panel /></View>
+        <View style={{ flex: 1, minWidth: 0 }}><SetProgressList t={t} refreshKey={loads} portfolio={current} panel /></View>
       </View>
       <AlertsList t={t} refreshKey={loads} hideEmpty />
-      {error && <Text style={{ color: t.down }}>{error}</Text>}
       {!!data?.items.length && (
         <View style={s.toolbar}>
           <View style={{ flex: 1, minWidth: 240 }}>{search}</View>
           {buttons}
         </View>
       )}
+      {messages}
       {count}
     </View>
   ) : (
     <View style={{ gap: 12, paddingVertical: 16 }}>
+      {switcher}
       {summary}
-      {error && <Text style={{ color: t.down }}>{error}</Text>}
       <AlertsList t={t} refreshKey={loads} hideEmpty />
-      <SetProgressList t={t} refreshKey={loads} />
+      <SetProgressList t={t} refreshKey={loads} portfolio={current} />
       {!!data?.items.length && <>
         {search}
         <ChipRail t={t} label="Tipo:"><KindChips t={t} f={filter} onChange={update} /></ChipRail>
@@ -243,6 +346,7 @@ function PortfolioView({ t }: { t: Theme }) {
         {buttons}
       </View>
       {showFilters && !!data?.items.length && <PortfolioFilterPanel t={t} items={all} f={filter} onChange={update} />}
+      {messages}
       {count}
     </View>
   );
@@ -264,8 +368,8 @@ function PortfolioView({ t }: { t: Theme }) {
 
   const stepper = (item: PortfolioItem) => (
     <View style={s.stepper}>
-      <Pressable onPress={() => changeQty(item, item.quantity - 1)} style={s.step} accessibilityLabel="Quitar uno">
-        <Text style={s.stepText}>{item.quantity === 1 ? "✕" : "−"}</Text>
+      <Pressable onPress={() => changeQty(item, item.quantity - 1)} style={s.step} accessibilityLabel={item.quantity === 1 ? "Quitar del portafolio" : "Quitar uno"}>
+        <Text style={[s.stepText, item.quantity === 1 && { color: t.down }]}>{item.quantity === 1 ? "✕" : "−"}</Text>
       </Pressable>
       <Text style={{ color: t.text, fontWeight: "700", minWidth: 24, textAlign: "center" }}>{item.quantity}</Text>
       <Pressable onPress={() => changeQty(item, item.quantity + 1)} style={s.step} accessibilityLabel="Agregar uno">
@@ -280,11 +384,16 @@ function PortfolioView({ t }: { t: Theme }) {
     image: item.image_url,
     title: item.name,
     line1: `${item.set_name}${item.number ? ` · ${item.number}` : ""}`,
-    line2: `${item.game_name} · ${item.sub_type}`,
+    // Viendo todos juntos, cada carta dice en qué portafolio está.
+    line2: `${current === "all" && several ? `${item.portfolio_name} · ` : ""}${item.game_name} · ${item.sub_type}`,
     price: item.market == null ? "Sin precio" : money(item.market * item.quantity),
     change: item.change_pct,
     note: item.quantity > 1 && item.market != null ? `${item.quantity} × ${money(item.market)}` : null,
-    footer: editing ? stepper(item) : undefined,
+    selecting,
+    selected: selected.has(item.id),
+    onToggle: () => toggle(item.id),
+    onLongPress: () => (selecting ? toggle(item.id) : startSelecting(item.id)),
+    footer: selecting ? stepper(item) : undefined,
   });
 
   const empty = !data ? (
@@ -296,42 +405,181 @@ function PortfolioView({ t }: { t: Theme }) {
     </View>
   ) : (
     <View style={{ alignItems: "center", gap: 10, marginTop: 24 }}>
-      <Text style={s.muted}>Tu portafolio está vacío.</Text>
-      <Text style={s.muted}>En Buscar o Explorar, toca "Seleccionar", elige varias y agrégalas; o usa el botón de la ficha de cada carta.</Text>
+      <Text style={s.muted}>{active && several ? `${active.name} está vacío.` : "Tu portafolio está vacío."}</Text>
+      <Text style={[s.muted, { textAlign: "center" }]}>En Buscar o Explorar, toca "Seleccionar", elige varias y agrégalas; o usa el botón de la ficha de cada carta.</Text>
       <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>Buscar cartas</Text></Pressable>
       <Pressable onPress={() => router.push("/lote")}><Text style={s.link}>o pega tu lista y agrégalas en lote</Text></Pressable>
     </View>
   );
 
+  // Barra fija abajo mientras eliges: cuántas, todas/ninguna y qué hacer con ellas.
+  // Al terminar algo (mover, copiar, quitar, crear) el aviso sale en el mismo lugar unos segundos.
+  const bar = selecting ? (
+    <View style={s.barWrap} pointerEvents="box-none"><View style={s.bar}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }}>
+          {selected.size === 0 ? "Elige cartas" : `${selected.size} ${selected.size === 1 ? "seleccionada" : "seleccionadas"}`}
+        </Text>
+        <Pressable onPress={selectAll}><Text style={s.smallLink}>{allShown ? "Ninguna" : `Todas (${items.length})`}</Text></Pressable>
+        <View style={{ flex: 1 }} />
+        <Pressable onPress={stopSelecting} accessibilityLabel="Cancelar selección"><Text style={{ color: t.muted, fontSize: 13 }}>Cancelar</Text></Pressable>
+      </View>
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        <BarButton t={t} label="Mover a…" disabled={!selected.size} onPress={() => setDialog("move")} />
+        <BarButton t={t} label="Copiar a…" disabled={!selected.size} onPress={() => setDialog("copy")} />
+        <BarButton t={t} label={selected.size ? `Quitar ${selected.size}` : "Quitar"} danger disabled={!selected.size} onPress={() => setDialog("remove")} />
+      </View>
+    </View></View>
+  ) : notice ? (
+    <View style={s.barWrap} pointerEvents="box-none">
+      <View style={[s.bar, { flexDirection: "row", alignItems: "center", gap: 12 }]} accessibilityLiveRegion="polite">
+        <Text style={{ color: t.text, flex: 1, fontWeight: "600" }}>{notice}</Text>
+        <Pressable onPress={() => setNotice(null)} accessibilityLabel="Cerrar aviso" hitSlop={8}><Text style={{ color: t.muted }}>✕</Text></Pressable>
+      </View>
+    </View>
+  ) : null;
+
+  const dialogs = (
+    <>
+      <NameDialog
+        t={t} visible={dialog === "new"} onClose={() => setDialog(null)} heading="Nuevo portafolio" action="Crear"
+        onSubmit={async (name) => {
+          const p = await api.createPortfolio(name);
+          await refreshList();
+          switchTo(p.id);
+          setNotice(`Listo: ${p.name}. Desde Buscar, la ficha o el lote eliges a qué portafolio agregar.`);
+        }}
+      />
+      <NameDialog
+        t={t} visible={dialog === "rename"} onClose={() => setDialog(null)} heading="Cambiar nombre" action="Guardar"
+        initial={active?.name ?? ""}
+        onSubmit={async (name) => {
+          if (!active) return;
+          await api.renamePortfolio(active.id, name);
+          await refreshList();
+          load();
+        }}
+      />
+      <ConfirmDialog
+        t={t} visible={dialog === "delete"} onClose={() => setDialog(null)}
+        heading={`¿Borrar ${active?.name ?? "este portafolio"}?`}
+        message={active?.items
+          ? moveTo ? "Sus cartas pasan al portafolio que elijas y este se borra." : `Se borra con sus ${active.cards} piezas. No se puede deshacer.`
+          : "Está vacío. No se puede deshacer."}
+        action={moveTo && active?.items ? "Pasar cartas y borrar" : "Borrar"}
+        extra={active?.items ? (
+          <View style={{ gap: 6 }}>
+            <Text style={s.sideLabel}>¿Qué pasa con sus cartas?</Text>
+            <View style={s.wrap}>
+              {portfolios?.filter((p) => p.id !== active.id).map((p) => (
+                <Chip key={p.id} t={t} label={`Pasar a ${p.name}`} active={moveTo === p.id} onPress={() => setMoveTo(p.id)} />
+              ))}
+              <Chip t={t} label="Borrarlas también" active={moveTo === null} onPress={() => setMoveTo(null)} />
+            </View>
+          </View>
+        ) : undefined}
+        onConfirm={async () => {
+          if (!active) return;
+          const name = active.name;
+          await api.deletePortfolio(active.id, moveTo ?? undefined);
+          switchTo(moveTo ?? "all");
+          await refreshList();
+          setNotice(`Se borró ${name}.`);
+        }}
+      />
+      <PortfolioPicker
+        t={t} visible={dialog === "move" || dialog === "copy"} onClose={() => setDialog(null)}
+        heading={dialog === "copy" ? `Copiar ${plural(chosen.length)} a…` : `Mover ${plural(chosen.length)} a…`}
+        message={dialog === "copy" ? "Quedan aquí y también en el otro portafolio." : "Salen de aquí y pasan al otro portafolio. Si ya estaban allá, se suman."}
+        exclude={current === "all" ? null : current}
+        onPick={(p) => moveOrCopy(p, dialog === "copy")}
+      />
+      <ConfirmDialog
+        t={t} visible={dialog === "remove"} onClose={() => setDialog(null)}
+        heading={`¿Quitar ${plural(chosen.length)}?`}
+        message={`Se quitan ${chosenPieces} ${chosenPieces === 1 ? "pieza" : "piezas"} de ${current === "all" && several ? "tus portafolios" : active?.name ?? "tu portafolio"}. No se puede deshacer.`}
+        action="Quitar"
+        onConfirm={async () => {
+          const r = await api.removeItems([...selected]);
+          afterBulk(`Quitaste ${plural(r.removed)}.`);
+        }}
+      />
+    </>
+  );
+
   if (wide) {
     return (
-      <WidePage t={t} header={header} sidebar={sidebar}>
-        <WideItems
-          items={items}
-          grid={view === "grid"}
-          empty={empty}
-          render={(item) => (view === "grid"
-            ? <ProductTile key={item.id} {...props(item)} width={tileWidth} />
-            : <ProductRow key={item.id} {...props(item)} />)}
-        />
-      </WidePage>
+      <View style={{ flex: 1 }}>
+        <WidePage t={t} header={header} sidebar={sidebar} footer={selecting ? <View style={{ height: 120 }} /> : undefined}>
+          <WideItems
+            items={items}
+            grid={view === "grid"}
+            empty={empty}
+            render={(item) => (view === "grid"
+              ? <ProductTile key={item.id} {...props(item)} width={tileWidth} />
+              : <ProductRow key={item.id} {...props(item)} />)}
+          />
+        </WidePage>
+        {bar}
+        {dialogs}
+      </View>
     );
   }
 
   return (
-    <FlatList
-      key={view === "grid" ? `grid-${cols}` : "list"}
-      style={s.screen}
-      contentContainerStyle={s.list}
-      data={items}
-      numColumns={view === "grid" ? cols : 1}
-      columnWrapperStyle={view === "grid" ? { gap: 8 } : undefined}
-      keyExtractor={(i) => String(i.id)}
-      ListHeaderComponent={header}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}
-      ListEmptyComponent={empty}
-      renderItem={({ item }) => (view === "grid" ? <ProductTile {...props(item)} width={tileWidth} /> : <ProductRow {...props(item)} />)}
-    />
+    <View style={{ flex: 1 }}>
+      <FlatList
+        key={view === "grid" ? `grid-${cols}` : "list"}
+        style={s.screen}
+        contentContainerStyle={[s.list, selecting && { paddingBottom: 140 }]}
+        data={items}
+        extraData={[selecting, selected]}
+        numColumns={view === "grid" ? cols : 1}
+        columnWrapperStyle={view === "grid" ? { gap: 8 } : undefined}
+        keyExtractor={(i) => String(i.id)}
+        ListHeaderComponent={header}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={load} />}
+        ListEmptyComponent={empty}
+        renderItem={({ item }) => (view === "grid" ? <ProductTile {...props(item)} width={tileWidth} /> : <ProductRow {...props(item)} />)}
+      />
+      {bar}
+      {dialogs}
+    </View>
+  );
+}
+
+function PortfolioChip({ t, label, sub, active, onPress }: { t: Theme; label: string; sub: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      style={{
+        paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, borderWidth: 1, maxWidth: 220,
+        borderColor: active ? t.accent : t.border, backgroundColor: active ? t.accent : t.card,
+      }}
+    >
+      <Text style={{ color: active ? t.accentText : t.text, fontWeight: "700", fontSize: 14 }} numberOfLines={1}>{label}</Text>
+      <Text style={{ color: active ? t.accentText : t.muted, fontSize: 11, opacity: active ? 0.8 : 1 }} numberOfLines={1}>{sub}</Text>
+    </Pressable>
+  );
+}
+
+function BarButton({ t, label, onPress, danger, disabled }: { t: Theme; label: string; onPress: () => void; danger?: boolean; disabled?: boolean }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={[
+        { flexGrow: 1, flexBasis: 90, alignItems: "center", borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, borderWidth: 1 },
+        danger ? { backgroundColor: t.down, borderColor: t.down } : { backgroundColor: t.raised, borderColor: t.accent },
+        disabled && { opacity: 0.4 },
+      ]}
+    >
+      <Text style={{ color: danger ? "#1A0710" : t.text, fontWeight: "700", fontSize: 14 }}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -341,20 +589,21 @@ function portfolioCsv(items: PortfolioItem[]) {
     const x = v == null ? "" : String(v);
     return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
   };
-  const head = ["Nombre", "Juego", "Set", "Número", "Rareza", "Variante", "Cantidad", "Precio USD", "Total USD", "Cambio semanal %"];
+  const head = ["Portafolio", "Nombre", "Juego", "Set", "Número", "Rareza", "Variante", "Cantidad", "Precio USD", "Total USD", "Cambio semanal %"];
   const rows = items.map((i) => [
-    i.name, i.game_name, i.set_name, i.number, i.rarity, i.sub_type, i.quantity,
+    i.portfolio_name, i.name, i.game_name, i.set_name, i.number, i.rarity, i.sub_type, i.quantity,
     i.market?.toFixed(2), i.market == null ? null : (i.market * i.quantity).toFixed(2), i.change_pct?.toFixed(1),
   ]);
   return [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
 }
 
-function downloadCsv(items: PortfolioItem[]) {
+function downloadCsv(items: PortfolioItem[], name?: string) {
   const blob = new Blob(["\ufeff" + portfolioCsv(items)], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `micolector-portafolio-${new Date().toISOString().slice(0, 10)}.csv`;
+  const slug = name ? `-${name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : "";
+  a.download = `micolector-portafolio${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -396,4 +645,13 @@ const styles = (t: Theme) =>
     stepper: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
     step: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: t.border, alignItems: "center", justifyContent: "center" },
     stepText: { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" },
+    smallLink: { color: t.accent, fontSize: 13, fontWeight: "600" },
+    hint: { color: t.text, fontSize: 13, backgroundColor: t.accentSoft, borderRadius: 10, padding: 10 },
+    newChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 12, borderWidth: 1, borderStyle: "dashed", borderColor: t.accent, justifyContent: "center" },
+    barWrap: { position: "absolute", left: 12, right: 12, bottom: 12, alignItems: "center" },
+    bar: {
+      width: "100%", maxWidth: 760, gap: 10,
+      padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.accent, backgroundColor: t.card,
+      shadowColor: "#000", shadowOpacity: 0.35, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8,
+    },
   });

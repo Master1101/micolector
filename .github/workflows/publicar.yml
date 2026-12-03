@@ -19,6 +19,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # Antes de publicar: respaldo de cuentas y portafolios, y migraciones nuevas de la base
+      # (la API en Vercel no migra sola). Si algo falla aquí, no se publica.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace api --include-workspace-root
+      - name: Respaldar cuentas y portafolios
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run respaldo -w api -- "$GITHUB_WORKSPACE/respaldo.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: respaldo-${{ github.sha }}
+          path: respaldo.json
+          retention-days: 90
+      - name: Aplicar migraciones nuevas
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run migrate -w api
+
       - name: Pedir despliegue a Vercel
         env:
           HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
