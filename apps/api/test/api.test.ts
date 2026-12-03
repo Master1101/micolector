@@ -172,3 +172,17 @@ test("eBay: pide la carta por idioma y rechaza japonés en juegos sin versión j
   assert.equal((await app.inject("/cards/990001/ebay?lang=jp")).statusCode, 404);
   assert.equal((await app.inject("/cards/999999999/ebay")).statusCode, 404);
 });
+
+test("sets de un juego con su imagen: prefiere el sobre o caja sellada", async () => {
+  await pool.query(`update products set image_url = 'https://img/' || id || '.jpg' where id in (990001, 990002)`);
+  const { sets } = (await app.inject(`/games/${GAME}/sets`)).json();
+  assert.equal(sets.length, 1);
+  assert.equal(sets[0].name, "Set Prueba");
+  assert.equal(sets[0].products, 3);
+  assert.equal(sets[0].cards, 2);
+  assert.equal(sets[0].image_url, "https://img/990002.jpg");
+  const game = (await app.inject("/games")).json().games.find((g: { id: number }) => g.id === GAME);
+  assert.equal(game.sets, 1);
+  assert.deepEqual(game.images, ["https://img/990001.jpg"]);
+  assert.equal((await app.inject("/games/x/sets")).statusCode, 400);
+});

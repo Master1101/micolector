@@ -7,6 +7,7 @@ import { Chip } from "@/components/chip";
 import { ChipRail } from "@/components/chip-rail";
 import { AuthPrompt } from "@/components/auth-prompt";
 import { FilterPanel } from "@/components/filter-panel";
+import { GameSets, GamesGrid } from "@/components/browse-sets";
 import {
   ProductRow, ProductTile, readViewMode, saveViewMode, useGridColumns, ViewToggle, type ViewMode,
 } from "@/components/product-views";
@@ -68,6 +69,8 @@ export function CardSearch({
   const base: SearchFilters = locked ? { game: locked.game, set: locked.set } : {};
   const [filters, setFilters] = useState<SearchFilters>(initialGame ? { ...base, game: initialGame } : base);
   const [askAccount, setAskAccount] = useState(false);
+  // Sin texto, Buscar abre en "Sets" (juegos y luego sus sets); "Cartas" lista cartas con filtros y orden.
+  const [mode, setMode] = useState<"sets" | "cards">("sets");
   const [setHits, setSetHits] = useState<SetHit[]>([]);
   // Solo 3 sets a la vista para que las cartas aparezcan sin bajar tanto.
   const [allSets, setAllSets] = useState(false);
@@ -95,8 +98,15 @@ export function CardSearch({
   // Sin tipo elegido: con texto se busca todo (cartas y sellado); sin texto, solo cartas.
   const kind: Kind = filters.kind ?? (term ? "all" : "cards");
   const query = useMemo<SearchFilters>(() => ({ ...filters, q: term, sort, kind }), [filters, term, sort, kind]);
+  const browsing = !locked && !term && mode === "sets";
+  // Ancho útil de la lista para los mosaicos de juegos y sets (sin barra de filtros mientras se ven sets).
+  const inner = Math.min(width, wide ? 900 + SIDEBAR + 16 : 900) - 32;
 
-  const update = (patch: Partial<SearchFilters>) => setFilters((f) => ({ ...f, ...patch }));
+  // Cambiar tipo, orden u otro filtro es pedir cartas: se sale de la vista de sets.
+  const update = (patch: Partial<SearchFilters>) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    if (Object.keys(patch).some((k) => k !== "game")) setMode("cards");
+  };
   const changeGame = (game?: number) => setFilters((f) => ({ ...f, game, set: undefined, rarity: undefined, variant: undefined }));
   const changeView = (v: ViewMode) => { setView(v); saveViewMode(v); };
 
@@ -113,6 +123,7 @@ export function CardSearch({
   // Búsqueda con pequeño retraso mientras se escribe; cada cambio reinicia la lista.
   useEffect(() => {
     const id = ++request.current;
+    if (browsing) { setResults([]); setHasMore(false); setLoading(false); return; }
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       setLoading(true);
@@ -128,7 +139,7 @@ export function CardSearch({
         .finally(() => { if (id === request.current) setLoading(false); });
     }, 250);
     return () => { clearTimeout(timer); ctrl.abort(); };
-  }, [query]);
+  }, [query, browsing]);
 
   const loadMore = useCallback(() => {
     if (loading || !hasMore) return;
@@ -184,7 +195,7 @@ export function CardSearch({
   };
 
   const extras = activeExtras(filters, !!locked);
-  const title = term || locked ? null : SORT_OPTIONS.find((o) => o.value === sort)?.label;
+  const title = term || locked || browsing ? null : SORT_OPTIONS.find((o) => o.value === sort)?.label;
 
   const kindChips = KINDS.map((k) => (
     <Chip key={k.value} t={t} label={k.label} active={kind === k.value} onPress={() => update({ kind: k.value })} />
@@ -199,7 +210,7 @@ export function CardSearch({
     </Pressable>
   );
 
-  const sidebar = wide ? (
+  const sidebar = wide && !browsing ? (
     <ScrollView style={s.sidebar} contentContainerStyle={s.sidebarInner}>
       <View style={s.sideHead}>
         <Text style={s.sideTitle}>Filtros{extras ? ` (${extras})` : ""}</Text>
@@ -242,9 +253,24 @@ export function CardSearch({
           ))}
         </ChipRail>
       )}
-      {!wide && <ChipRail t={t} label="Tipo:">{kindChips}</ChipRail>}
-      {!wide && <ChipRail t={t} label="Ordenar:">{sortChips}</ChipRail>}
-      <View style={s.toolbar}>
+      {!locked && !term && (
+        <View style={s.modeRow}>
+          {(["sets", "cards"] as const).map((m) => (
+            <Pressable
+              key={m}
+              onPress={() => setMode(m)}
+              style={[s.modeButton, mode === m && s.modeOn]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: mode === m }}
+            >
+              <Text style={[s.modeText, mode === m && { color: t.accentText }]}>{m === "sets" ? "Juegos y sets" : "Cartas"}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      {!wide && !browsing && <ChipRail t={t} label="Tipo:">{kindChips}</ChipRail>}
+      {!wide && !browsing && <ChipRail t={t} label="Ordenar:">{sortChips}</ChipRail>}
+      {!browsing && <View style={s.toolbar}>
         {!wide && (
           <Pressable onPress={() => setShowFilters((v) => !v)} style={s.filterButton}>
             <Text style={s.filterButtonText}>
@@ -258,7 +284,7 @@ export function CardSearch({
         {!wide && canClear && clearButton}
         <View style={{ flex: 1 }} />
         <ViewToggle t={t} view={view} onChange={changeView} />
-      </View>
+      </View>}
       {!wide && showFilters && <FilterPanel t={t} filters={filters} onChange={update} lockedSet={!!locked} />}
       {selecting && <Text style={s.muted}>Toca las cartas o productos que quieras agregar a tu portafolio.</Text>}
       {notice && (
@@ -293,6 +319,9 @@ export function CardSearch({
         </View>
       )}
       {term && setHits.length > 0 && <Text style={s.h2}>{kind === "cards" ? "Cartas" : "Cartas y productos"}</Text>}
+      {browsing && (filters.game
+        ? <GameSets t={t} game={filters.game} gameName={games.find((g) => g.id === filters.game)?.name} inner={inner} onBack={() => changeGame(undefined)} />
+        : <GamesGrid t={t} games={games} inner={inner} onPick={(id) => changeGame(id)} />)}
       {title && <Text style={s.h2}>{title}{filters.game ? ` · ${games.find((g) => g.id === filters.game)?.name ?? ""}` : ""}</Text>}
     </View>
   );
@@ -326,12 +355,12 @@ export function CardSearch({
         numColumns={view === "grid" ? cols : 1}
         columnWrapperStyle={view === "grid" ? { gap: 8 } : undefined}
         keyExtractor={(r) => String(r.id)}
-        contentContainerStyle={[s.list, wide && s.listWide, selecting && selected.size > 0 && { paddingBottom: 96 }]}
+        contentContainerStyle={[s.list, wide && (browsing ? s.listFull : s.listWide), selecting && selected.size > 0 && { paddingBottom: 96 }]}
         ListHeaderComponent={header}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         ListEmptyComponent={
-          loading ? undefined : <Text style={s.empty}>{term ? `Sin resultados para “${term}”.` : "Sin resultados con estos filtros."}</Text>
+          loading || browsing ? undefined : <Text style={s.empty}>{term ? `Sin resultados para “${term}”.` : "Sin resultados con estos filtros."}</Text>
         }
         ListFooterComponent={loading ? <ActivityIndicator style={{ margin: 16 }} color={t.accent} /> : undefined}
         renderItem={({ item }) =>
@@ -360,6 +389,7 @@ const styles = (t: Theme) =>
     body: { flex: 1, backgroundColor: t.screen },
     bodyWide: { flexDirection: "row", gap: 16, width: "100%", maxWidth: 900 + SIDEBAR + 16, alignSelf: "center" },
     listWide: { maxWidth: undefined, paddingRight: 0 },
+    listFull: { maxWidth: 900 + SIDEBAR + 16 },
     sidebar: { width: SIDEBAR, flexGrow: 0, flexShrink: 0 },
     sidebarInner: {
       marginTop: 16, marginRight: 16, marginBottom: 32, padding: 14, gap: 8,
@@ -385,6 +415,10 @@ const styles = (t: Theme) =>
     },
     chips: { gap: 8, alignItems: "center" },
     sortLabel: { color: t.muted, fontSize: 13 },
+    modeRow: { flexDirection: "row", alignSelf: "flex-start", borderWidth: 1, borderColor: t.border, borderRadius: 10, overflow: "hidden", backgroundColor: t.card },
+    modeButton: { paddingHorizontal: 14, paddingVertical: 7 },
+    modeOn: { ...holoFill() },
+    modeText: { color: t.text, fontSize: 13, fontWeight: "600" },
     toolbar: { flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" },
     filterButton: { borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: t.card },
     filterButtonOn: { backgroundColor: t.accent, borderColor: t.accent },

@@ -16,7 +16,16 @@ export function trackView(path: string) {
   } catch {}
 }
 
-export interface Game { id: number; name: string; products: number }
+export interface Game {
+  id: number; name: string; products: number;
+  /** Para la vista de juegos en Buscar: cuántos sets tiene e imágenes de sus cartas más caras recientes. */
+  sets?: number; images?: string[];
+}
+
+export interface GameSet {
+  id: number; name: string; code: string | null; published_on: string | null; products: number; cards: number;
+  value: number | null; change_pct: number | null; image_url: string | null;
+}
 
 export interface SearchResult {
   id: number; name: string; number: string | null; rarity: string | null; is_card: boolean;
@@ -95,6 +104,7 @@ export const PAGE_SIZE = 40;
 
 export const api = {
   games: () => get<{ games: Game[] }>("/games").then((r) => r.games),
+  gameSets: (game: number) => get<{ sets: GameSet[] }>(`/games/${game}/sets`).then((r) => r.sets),
   filters: (game: number, set?: number) => get<FilterOptions>(`/filters?game=${game}${set ? `&set=${set}` : ""}`),
   sets: (q: string, game?: number, signal?: AbortSignal) =>
     get<{ sets: SetHit[] }>(`/sets?q=${encodeURIComponent(q)}${game ? `&game=${game}` : ""}`, signal).then((r) => r.sets),

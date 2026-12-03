@@ -12,7 +12,7 @@ import { timingSafeEqual } from "node:crypto";
 import { getExplore, getIndexHistory } from "./explore.js";
 import { canUsePeriod, periodOf } from "./plans.js";
 import { addItems, getPortfolio, getPortfolioHistory, getSetProgress, removeItem, setQuantity } from "./portfolio.js";
-import { SORTS, getCard, getFilters, getSet, lastSync, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
+import { SORTS, getCard, getFilters, getSet, lastSync, listGameSets, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
 
 type SearchQuery = {
   q?: string; game?: string; set?: string; rarity?: string; variant?: string; cards?: string;
@@ -152,6 +152,13 @@ export async function buildApp() {
   });
 
   app.get("/games", async () => ({ games: await listGames() }));
+
+  // Todos los sets de un juego con su imagen (vista de sets en Buscar).
+  app.get<{ Params: { id: string } }>("/games/:id/sets", async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return reply.code(400).send({ error: "id inválido" });
+    return { sets: await listGameSets(id) };
+  });
 
   app.get<{ Querystring: { game?: string; set?: string } }>("/filters", async (req, reply) => {
     const game = num(req.query.game);

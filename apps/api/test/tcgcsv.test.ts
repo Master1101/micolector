@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardName, toPriceRow, toProductRow, weekStart } from "../src/sync/tcgcsv.js";
+import { cardName, groupDate, toPriceRow, toProductRow, weekStart } from "../src/sync/tcgcsv.js";
 import { searchTerms } from "../src/queries.js";
 
 test("toProductRow saca número, rareza y marca cartas sueltas", () => {
@@ -80,4 +80,10 @@ test("cardName quita el número pegado al nombre solo si coincide con el de la c
   assert.equal(cardName("Here Comes Team Rocket!", "15/82"), "Here Comes Team Rocket!");
   assert.equal(cardName("Pikachu - Full Art", "025/165"), "Pikachu - Full Art");
   assert.equal(cardName("Pikachu - 25", null), "Pikachu - 25");
+});
+
+test("groupDate ignora la fecha de generación en grupos sin fecha", () => {
+  assert.equal(groupDate("2027-02-06T00:00:00"), "2027-02-06");
+  assert.equal(groupDate("2026-12-02T20:00:06.8699317Z"), null);
+  assert.equal(groupDate(null), null);
 });
