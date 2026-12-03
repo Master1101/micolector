@@ -114,7 +114,7 @@ export const api = {
     return get<{ results: SearchResult[] }>(`/search?${params}`, signal).then((r) => r.results);
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
-  ebay: (id: number) => get<EbaySales>(`/cards/${id}/ebay`),
+  ebay: (id: number, lang: "en" | "jp" = "en") => get<EbaySales>(`/cards/${id}/ebay${lang === "jp" ? "?lang=jp" : ""}`),
   alerts: () => get<Alerts>("/alerts"),
   createAlert: (a: { product_id: number; sub_type?: string; direction: "below" | "above"; target: number }) =>
     request<{ id: number }>("POST", "/alerts", a),
@@ -206,11 +206,16 @@ export interface PortfolioHistory {
 
 /** Últimas ventas en eBay (precios en USD). pending = aún no se consultan; none = sin ventas; blocked/error = no se pudo. */
 export interface EbaySales {
+  lang: "en" | "jp";
   status: "pending" | "ok" | "none" | "blocked" | "error";
   avg: number | null;
   sales: { price: number; date: string | null; title: string }[];
   fetched_at: string | null;
 }
+
+/** Juegos con versión japonesa propia (igual que en la API). 85 = Pokémon (Japón), que solo es japonés. */
+export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86]);
+export const JP_ONLY_GAME = 85;
 
 /** Alerta de precio (precios en USD). triggered_at queda la primera vez que el precio cruza el objetivo. */
 export interface PriceAlert {

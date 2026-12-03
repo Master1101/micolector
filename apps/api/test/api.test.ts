@@ -163,3 +163,12 @@ test("dentro de un set: ordenar por número y opciones de filtro del set", async
   const f = (await app.inject(`/filters?game=${GAME}&set=${SET}`)).json();
   assert.deepEqual(f.rarities.map((x: { value: string }) => x.value).sort(), ["Common", "Rare"]);
 });
+
+test("eBay: pide la carta por idioma y rechaza japonés en juegos sin versión japonesa", async () => {
+  const en = await app.inject("/cards/990001/ebay");
+  assert.equal(en.statusCode, 200);
+  assert.equal(en.json().lang, "en");
+  assert.equal(en.json().status, "pending");
+  assert.equal((await app.inject("/cards/990001/ebay?lang=jp")).statusCode, 404);
+  assert.equal((await app.inject("/cards/999999999/ebay")).statusCode, 404);
+});

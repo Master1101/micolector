@@ -7,7 +7,7 @@ import { CardImage } from "@/components/card-image";
 import { AreaChart, weekLabel } from "@/components/charts";
 import { ChangeBadge } from "@/components/chip";
 import { Link, Stack, useLocalSearchParams } from "expo-router";
-import { api, type EbaySales, pct, type Card, type HistoryPoint } from "@/lib/api";
+import { api, type EbaySales, JP_GAMES, JP_ONLY_GAME, pct, type Card, type HistoryPoint } from "@/lib/api";
 import { useCurrency, useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
 
@@ -19,14 +19,10 @@ export default function CardScreen() {
   const { currency, rate } = useCurrency();
   const [card, setCard] = useState<Card | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ebay, setEbay] = useState<EbaySales | null>(null);
 
   useEffect(() => {
     setCard(null);
-    setEbay(null);
     api.card(Number(id)).then(setCard).catch(() => setError("No se pudo cargar la carta."));
-    // Las ventas de eBay son extra: si fallan, la ficha sigue igual.
-    api.ebay(Number(id)).then(setEbay).catch(() => setEbay(null));
   }, [id]);
 
   if (error) return <Text style={[s.muted, { padding: 24 }]}>{error}</Text>;
@@ -65,34 +61,14 @@ export default function CardScreen() {
               </View>
             )}
           </View>
-          <View style={s.priceBox}>
-            <Text style={s.label}>eBay: últimas {ebay?.sales.length || 3} ventas</Text>
-            {ebay?.status === "ok" && ebay.avg != null ? (
-              <>
-                <Text style={s.bigPrice}>{money(ebay.avg)}</Text>
-                <Text style={s.small}>Promedio de lo vendido{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
-                {ebay.sales.map((sale, i) => (
-                  <Text key={i} style={s.small} numberOfLines={1}>
-                    {money(sale.price)}{sale.date ? ` · ${sale.date}` : ""} · {sale.title}
-                  </Text>
-                ))}
-              </>
-            ) : (
-              <Text style={s.small}>
-                {ebay?.status === "none"
-                  ? "No encontramos ventas recientes de esta carta en eBay."
-                  : "Estamos juntando las ventas recientes de eBay de esta carta. Mientras, revisa la búsqueda:"}
-              </Text>
-            )}
-            <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
-              <Pressable onPress={() => Linking.openURL(ebayUrl(card, true))} style={s.outButton}>
-                <Text style={s.outText}>Vendidas en eBay ↗</Text>
-              </Pressable>
-              <Pressable onPress={() => Linking.openURL(ebayUrl(card, false))} style={s.outButton}>
-                <Text style={s.outText}>En venta en eBay ↗</Text>
-              </Pressable>
-            </View>
-          </View>
+          {card.game_id === JP_ONLY_GAME ? (
+            <EbayBox t={t} card={card} lang="jp" />
+          ) : (
+            <>
+              <EbayBox t={t} card={card} lang="en" />
+              {JP_GAMES.has(card.game_id) && <EbayBox t={t} card={card} lang="jp" />}
+            </>
+          )}
           <AddToPortfolio t={t} productId={card.id} prices={card.prices} defaultSubType={main?.sub_type} />
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={main?.market} />
           {updated && <Text style={s.small}>Actualizado: {updated} · precio de mercado en USD{currency === "MXN" && rate ? `, convertido a $${rate.toFixed(2)} MXN por dólar` : ""}</Text>}
@@ -132,9 +108,52 @@ export default function CardScreen() {
   );
 }
 
-/** Búsqueda de la carta en eBay: nombre + número (y el set si no tiene número). Vendidas = ventas terminadas. */
-function ebayUrl(card: Card, sold: boolean) {
-  const q = [card.name.replace(/\s*\(.*?\)\s*/g, " ").trim(), card.number ?? card.set_name].join(" ");
+/** Ventas de eBay de la carta en un idioma (en = versión en inglés, jp = versión japonesa). Si fallan, la ficha sigue igual. */
+function EbayBox({ t, card, lang }: { t: Theme; card: Card; lang: "en" | "jp" }) {
+  const s = useMemo(() => styles(t), [t]);
+  const money = useMoney();
+  const [ebay, setEbay] = useState<EbaySales | null>(null);
+  useEffect(() => {
+    setEbay(null);
+    api.ebay(card.id, lang).then(setEbay).catch(() => setEbay(null));
+  }, [card.id, lang]);
+  const jp = lang === "jp";
+  return (
+    <View style={s.priceBox}>
+      <Text style={s.label}>eBay{jp ? " versión japonesa" : ""}: últimas {ebay?.sales.length || 3} ventas</Text>
+      {ebay?.status === "ok" && ebay.avg != null ? (
+        <>
+          <Text style={s.bigPrice}>{money(ebay.avg)}</Text>
+          <Text style={s.small}>Precio medio de lo vendido, sin certificadas ni lotes{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
+          {ebay.sales.map((sale, i) => (
+            <Text key={i} style={s.small} numberOfLines={1}>
+              {money(sale.price)}{sale.date ? ` · ${sale.date}` : ""} · {sale.title}
+            </Text>
+          ))}
+        </>
+      ) : (
+        <Text style={s.small}>
+          {ebay?.status === "none"
+            ? `No encontramos ventas recientes de esta carta${jp ? " en japonés" : ""} en eBay.`
+            : "Estamos juntando las ventas recientes de eBay de esta carta. Mientras, revisa la búsqueda:"}
+        </Text>
+      )}
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+        <Pressable onPress={() => Linking.openURL(ebayUrl(card, true, lang))} style={s.outButton}>
+          <Text style={s.outText}>Vendidas en eBay ↗</Text>
+        </Pressable>
+        <Pressable onPress={() => Linking.openURL(ebayUrl(card, false, lang))} style={s.outButton}>
+          <Text style={s.outText}>En venta en eBay ↗</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+/** Búsqueda de la carta en eBay: nombre + número (y el set si no tiene número), "japanese" para la versión japonesa. Vendidas = ventas terminadas. */
+function ebayUrl(card: Card, sold: boolean, lang: "en" | "jp") {
+  const name = card.name.replace(/\s*\(.*?\)\s*/g, " ").replace(/\s+-\s+[\w/-]+$/, "").trim();
+  const q = [name, card.number ?? card.set_name, ...(lang === "jp" ? ["japanese"] : [])].join(" ");
   const params = new URLSearchParams({ _nkw: q });
   if (sold) { params.set("LH_Sold", "1"); params.set("LH_Complete", "1"); }
   return `https://www.ebay.com/sch/i.html?${params}`;
