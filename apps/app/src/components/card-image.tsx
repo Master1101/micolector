@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Image, type ImageStyle } from "expo-image";
 import type { StyleProp } from "react-native";
+import { imageSrc } from "@/lib/api";
 
 /**
  * Imagen de carta. La BD guarda la miniatura de 200px de TCGplayer; para la ficha pedimos la de 400px
@@ -11,7 +12,7 @@ export function CardImage({ url, style, large = false }: { url: string | null; s
   const [failed, setFailed] = useState(false);
   return (
     <Image
-      source={failed ? url : big}
+      source={imageSrc(failed ? url : big)}
       style={style}
       contentFit="contain"
       transition={150}
