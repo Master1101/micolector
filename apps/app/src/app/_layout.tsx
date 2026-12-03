@@ -58,6 +58,9 @@ function RootStack() {
           headerTitleStyle: { fontFamily: t.display },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: t.screen },
+          // En web las pantallas son transparentes (dejan ver el brillo del fondo): sin animación de cambio,
+          // así nunca quedan dos pantallas encimadas al dar clic rápido entre secciones.
+          ...(Platform.OS === "web" ? { animation: "none" as const } : {}),
           ...nav,
         }}
       >
