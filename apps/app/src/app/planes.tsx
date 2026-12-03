@@ -23,6 +23,7 @@ const PLANS = [
     features: [
       "Todo lo del plan Gratis",
       "10 alertas de precio",
+      "Gráficas de 6 y 12 meses en Explorar",
       "Pagas con tarjeta, OXXO o SPEI",
       "Cancelas cuando quieras",
     ],

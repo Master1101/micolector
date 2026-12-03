@@ -39,7 +39,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
     : null;
   const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 12, flexGrow: 1, flexBasis: 0, minWidth: 104, gap: 2 } as const;
   const label = { color: t.muted, fontSize: 12 } as const;
-  const value = { color: t.text, fontFamily: t.display, fontSize: 18, fontWeight: "700" } as const;
+  const value = { color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700" } as const;
   return (
     <View style={{ gap: 10 }}>
       <Breadcrumbs t={t} items={[
@@ -56,7 +56,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <View style={box}>
           <Text style={label}>Valor (1 de cada carta)</Text>
-          <Text style={value}>{set.value == null ? "Sin precio aún" : money(set.value, { compact: true })}</Text>
+          <Text style={value}>{set.value == null ? "Sin precio" : money(set.value, { compact: true })}</Text>
         </View>
         <View style={box}>
           <Text style={label}>Cambio en la semana</Text>
