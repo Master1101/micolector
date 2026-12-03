@@ -23,7 +23,7 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
 chrome.storage.onChanged.addListener(() => chrome.storage.local.get(DEFAULTS).then(render));
 
 async function save() {
-  const limit = Math.min(Math.max(Number($("limit").value) || 60, 1), 120);
+  const limit = Math.min(Math.max(Number($("limit").value) || 60, 1), 600);
   await chrome.storage.local.set({
     enabled: $("enabled").checked, token: $("token").value.trim(), day: Number($("day").value), hour: Number($("hour").value), limit,
   });

@@ -8,7 +8,7 @@ sin controlar el navegador desde fuera y sin saltarse nada.
 
 - Corre **una vez por semana** (día y hora que elijas). Si la PC estaba apagada, corre la siguiente vez que abras el navegador.
 - Nunca dos corridas en menos de 20 horas.
-- **60 cartas por semana** de inicio (máximo 120), una búsqueda cada **15 a 25 segundos** (unos 20 minutos en total).
+- **60 cartas por semana** de inicio (se puede subir hasta 600, pero más búsquedas = más riesgo), una búsqueda cada **15 a 25 segundos** (unos 20 minutos en total).
 - Solo busca cartas que alguien abrió y no tienen ventas recientes (la misma fila de MiColector de siempre).
 - Si eBay pide captcha o iniciar sesión, **se detiene y se apaga sola** (ícono con "!"). Tú la vuelves a encender cuando quieras.
 - Abre su propia pestaña de eBay fijada y en segundo plano, y la cierra al terminar.

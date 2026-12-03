@@ -13,17 +13,19 @@ export async function runInPage(API, token, limit) {
     st.sent += results.length;
   };
   try {
-    const q = await fetch(API + "/ebay/queue?limit=" + Math.min(Math.max(Number(limit) || 60, 1), 120));
+    const q = await fetch(API + "/ebay/queue?limit=" + Math.min(Math.max(Number(limit) || 60, 1), 600));
     const { items } = await q.json();
     st.total = items.length;
     report();
     let batch = [];
+    // Cada carta de la fila es opaca: se regresa tal cual lo que la identifica (product_id, lang y grade si viene).
+    const key = (it) => ({ product_id: it.product_id, lang: it.lang, ...(it.grade ? { grade: it.grade } : {}) });
     for (const [i, it] of items.entries()) {
       const r = await fetch(it.url, { credentials: "include" });
       const html = await r.text();
       const challenge = /captcha|splashui\/challenge|Pardon Our Interruption|Security Measure/i.test(html) && !/srp-results/.test(html);
       if (r.status === 403 || r.status === 429 || /signin\.ebay\.|splashui/.test(r.url) || challenge) {
-        batch.push({ product_id: it.product_id, lang: it.lang, blocked: true });
+        batch.push({ ...key(it), blocked: true });
         st.stopped = /signin/.test(r.url)
           ? "eBay pidió iniciar sesión. Entra a eBay en este navegador y vuelve a encender la extensión."
           : `eBay pidió verificación en la carta ${i + 1}. Me detuve; espera unos días antes de volver a encenderla.`;
@@ -36,7 +38,7 @@ export async function runInPage(API, token, limit) {
         txt(li, ".s-card__caption, .s-item__caption, .s-item__title--tag"),
       ]);
       if (cards.length) st.withSales++; else st.empty++;
-      batch.push({ product_id: it.product_id, lang: it.lang, cards });
+      batch.push({ ...key(it), cards });
       st.done = i + 1;
       report();
       if (batch.length >= 5) { await send(batch); batch = []; }
