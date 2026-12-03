@@ -243,9 +243,9 @@ export interface EbaySales {
   fetched_at: string | null;
 }
 
-/** Juegos con versión japonesa propia (igual que en la API). 85 = Pokémon (Japón) y 1068 = One Piece (Japón), solo japoneses. */
-export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86, 1068]);
-export const JP_ONLY_GAMES = new Set([85, 1068]);
+/** Juegos con versión japonesa propia (igual que en la API). 85 = Pokémon (Japón) y 10xx = juegos japoneses de lista oficial, solo japoneses. */
+export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86, 1063, 1068, 1080, 1081, 1086]);
+export const JP_ONLY_GAMES = new Set([85, 1063, 1068, 1080, 1081, 1086]);
 
 /** Alerta de precio (precios en USD). triggered_at queda la primera vez que el precio cruza el objetivo. */
 export interface PriceAlert {

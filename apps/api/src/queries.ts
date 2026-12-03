@@ -207,8 +207,10 @@ export async function getCard(id: number) {
   return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null, other_versions: versions };
 }
 
-/** Juego en inglés (TCGplayer) <-> su versión japonesa de la lista oficial: misma numeración de cartas. */
-const LANG_PAIRS: Record<number, { game: number; lang: "jp" | "en" }> = { 68: { game: 1068, lang: "jp" }, 1068: { game: 68, lang: "en" } };
+/** Juego en inglés (TCGplayer) <-> su versión japonesa de la lista oficial (id + 1000): misma numeración de cartas. */
+const LANG_PAIRS: Record<number, { game: number; lang: "jp" | "en" }> = Object.fromEntries(
+  [68, 63, 80, 81, 86].flatMap((en) => [[en, { game: 1000 + en, lang: "jp" }], [1000 + en, { game: en, lang: "en" }]]),
+);
 
 /** Las versiones de la misma carta (mismo número) en el otro idioma, con su foto y set. */
 async function otherVersions(gameId: number, number: string | null) {
@@ -219,7 +221,8 @@ async function otherVersions(gameId: number, number: string | null) {
      from products p join sets s on s.id = p.set_id
      left join lateral (select market from prices_current pc where pc.product_id = p.id and pc.market is not null
                         order by pc.market desc limit 1) m on true
-     where p.game_id = $1 and p.is_card and upper(p.number) = upper($2)
+     where p.game_id = $1 and p.is_card
+       and regexp_replace(split_part(upper(trim(p.number)), ' ', 1), '^[A-Z0-9]+/', '') = regexp_replace(split_part(upper(trim($2)), ' ', 1), '^[A-Z0-9]+/', '')
      order by p.set_id, p.id limit 12`,
     [pair.game, number],
   );

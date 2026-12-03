@@ -67,8 +67,8 @@ test("guarda sets y cartas japonesas, con nombre de Asia o de nuestra BD, y liga
     { name: "Monkey.D.Luffy", number: "OP18-001", set_name: "The Dominance Of God", abbreviation: "OP-18", published_on: "2026-11-21", jp: "ルフィ" },
     { name: "Monkey.D.Luffy (Alternate Art)", number: "OP18-001", set_name: "The Dominance Of God", abbreviation: "OP-18", published_on: "2026-11-21", jp: "ルフィ" },
     // Sin Asia: el nombre en inglés sale de nuestra BD por número. La versión _p9 se queda en ST-01 (serie más vieja).
-    { name: "Monkey.D.Luffy", number: "ST01-001", set_name: "スタートデッキ 麦わらの一味", abbreviation: "ST-01", published_on: null, jp: "モンキー・D・ルフィ" },
-    { name: "Monkey.D.Luffy (Alternate Art 9)", number: "ST01-001", set_name: "スタートデッキ 麦わらの一味", abbreviation: "ST-01", published_on: null, jp: "x" },
+    { name: "Monkey.D.Luffy", number: "ST01-001", set_name: "Starter Deck Mugiwara no Ichimi", abbreviation: "ST-01", published_on: null, jp: "モンキー・D・ルフィ" },
+    { name: "Monkey.D.Luffy (Alternate Art 9)", number: "ST01-001", set_name: "Starter Deck Mugiwara no Ichimi", abbreviation: "ST-01", published_on: null, jp: "x" },
   ]);
 
   const { buildApp } = await import("../src/app.js");

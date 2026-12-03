@@ -3,10 +3,11 @@
 // Es una lectura pública y lenta (una página por serie, con pausa). Si el sitio responde con bloqueo o verificación,
 // nos detenemos: no se evade.
 import { pool } from "../db.js";
+import { romanize } from "./romaji.js";
 
 export const OP_JP_GAME = 1068;
 export const OP_EN_GAME = 68;
-const SET_OFFSET = 1_400_000_000;
+export const SET_OFFSET = 1_400_000_000;
 const JP = "https://www.onepiece-cardgame.com";
 const ASIA = "https://asia-en.onepiece-cardgame.com";
 const UA = "MiColectorBot/1.0 (+https://micolector.vercel.app)";
@@ -21,7 +22,7 @@ export function decode(s: string) {
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m);
 }
-const text = (s: string) => decode(decode(s).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+export const text = (s: string) => decode(decode(s).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 
 /** Series del selector de la lista ("550118" = OP-18 en japonés, "556118" en Asia). */
 export function parseSeries(html: string): Series[] {
@@ -52,7 +53,7 @@ export function parseCards(html: string, base: string): OfficialCard[] {
 
 /** "BOOSTER PACK -The Dominance Of God- [OP-18]" -> { name: "The Dominance Of God", code: "OP-18" }. */
 export function setName(raw: string) {
-  const code = raw.match(/\[([A-Z]+-?\d+)\]|【([A-Z]+-?\d+)】/);
+  const code = raw.match(/\[([A-Z]+-?\d+[A-Z]*)\]|【([A-Z]+-?\d+[A-Z]*)】/);
   let name = raw.replace(/\[[^\]]*\]|【[^】]*】/g, "").trim();
   const inner = name.match(/-\s*(.+?)\s*-\s*$/);
   if (inner) name = inner[1];
@@ -93,7 +94,7 @@ export const fetchLoader: Loader = async (url) => {
   return html;
 };
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function syncOnePieceJapan(opts: { load?: Loader; delayMs?: number; maxSeries?: number } = {}) {
   const load = opts.load ?? fetchLoader;
@@ -106,13 +107,7 @@ export async function syncOnePieceJapan(opts: { load?: Loader; delayMs?: number;
   const stats = { series: 0, cards: 0, new: 0, blocked: false };
 
   // Nombres en inglés de nuestra BD (One Piece de TCGplayer) por número, por si Asia no trae la carta.
-  const en = await pool.query<{ number: string; name: string }>(
-    `select distinct on (upper(number)) upper(number) as number, name
-     from products where game_id = $1 and is_card and number is not null and name not ilike '%(%' and name not ilike '% - %'
-     order by upper(number), length(name), id`,
-    [OP_EN_GAME],
-  );
-  const enByNumber = new Map(en.rows.map((r) => [r.number, r.name]));
+  const enByNumber = await englishNames(OP_EN_GAME);
   const seen = new Set<string>();
   // Nombre en inglés de Asia por número, de cualquier serie: sirve a las versiones que Asia no trae (promos japonesas).
   const asiaByNumber = new Map<string, string>();
@@ -137,7 +132,8 @@ export async function syncOnePieceJapan(opts: { load?: Loader; delayMs?: number;
       for (const c of asia) if (!asiaByNumber.has(c.number.toUpperCase())) asiaByNumber.set(c.number.toUpperCase(), c.name);
       const cards = parseCards(jpHtml, JP).filter((c) => !seen.has(c.key));
       cards.forEach((c) => seen.add(c.key));
-      const { name, code } = setName(asiaSeries?.name ?? s.name);
+      const { name: rawSet, code } = setName(asiaSeries?.name ?? s.name);
+      const name = await romanize(rawSet);
       const setId = SET_OFFSET + s.id;
       // Fecha de venta en Japón (una vez por set): de la página del producto que liga la lista.
       let published: string | null = null;
@@ -157,7 +153,11 @@ export async function syncOnePieceJapan(opts: { load?: Loader; delayMs?: number;
            published_on = coalesce(sets.published_on, excluded.published_on), updated_at = now()`,
         [setId, OP_JP_GAME, name, code, published],
       );
-      if (cards.length) stats.new += await upsertCards(cards, setId, asiaByKey, asiaByNumber, enByNumber, `${JP}/cardlist/?series=${s.id}`);
+      const english = (c: OfficialCard) => {
+        const num = c.number.toUpperCase();
+        return asiaByKey.get(c.key)?.name ?? asiaByNumber.get(num) ?? enByNumber.get(numberKey(num)) ?? c.name;
+      };
+      if (cards.length) stats.new += await upsertCards("onepiece", OP_JP_GAME, cards, setId, english, `${JP}/cardlist/?series=${s.id}`);
       stats.series++;
       stats.cards += cards.length;
       console.log(`  ${name}${code ? ` [${code}]` : ""}: ${cards.length} cartas`);
@@ -173,29 +173,51 @@ export async function syncOnePieceJapan(opts: { load?: Loader; delayMs?: number;
   return stats;
 }
 
-async function upsertCards(cards: OfficialCard[], setId: number, asia: Map<string, OfficialCard>, asiaByNumber: Map<string, string>, enByNumber: Map<string, string>, sourceUrl: string) {
+/** Clave para comparar números entre idiomas: sin la rareza pegada ("BT1-010 R") ni el prefijo de set de
+ *  Union Arena ("UA01ST/CGH-1-001" y "UE01ST/CGH-1-001" -> "CGH-1-001"). Igual que en queries.ts. */
+export const numberKey = (n: string) => n.toUpperCase().trim().split(/\s+/)[0].replace(/^[A-Z0-9]+\//, "");
+
+/** Nombres en inglés de un juego de TCGplayer por número: el más simple, sin " - número" ni paréntesis. */
+export async function englishNames(game: number) {
+  const { rows } = await pool.query<{ number: string; name: string }>(
+    "select number, name from products where game_id = $1 and is_card and number is not null order by id",
+    [game],
+  );
+  const out = new Map<string, string>();
+  for (const r of rows) {
+    const name = r.name.replace(/\s*\(.*$/, "").replace(/\s+-\s+\S*\d\S*\s*$/, "").trim();
+    const key = numberKey(r.number);
+    const prev = out.get(key);
+    if (name && (!prev || name.length < prev.length)) out.set(key, name);
+  }
+  return out;
+}
+
+/** Guarda cartas oficiales como productos del juego japonés (ids propios, estables por carta). Regresa cuántas son nuevas. */
+export async function upsertCards(source: string, game: number, cards: OfficialCard[], setId: number,
+  baseName: (c: OfficialCard) => string, sourceUrl: string) {
   const keys = cards.map((c) => c.key);
   const ins = await pool.query(
     `insert into jp_products (source, card_key, product_id)
-     select 'onepiece', k, nextval('jp_product_ids') from unnest($1::text[]) k
+     select $2, k, nextval('jp_product_ids') from unnest($1::text[]) k
      on conflict do nothing returning card_key`,
-    [keys],
+    [keys, source],
   );
   const ids = await pool.query<{ card_key: string; product_id: number }>(
-    "select card_key, product_id from jp_products where source = 'onepiece' and card_key = any($1)",
-    [keys],
+    "select card_key, product_id from jp_products where source = $2 and card_key = any($1)",
+    [keys, source],
   );
   const idByKey = new Map(ids.rows.map((r) => [r.card_key, r.product_id]));
-  const rows = cards.map((c) => {
-    const num = c.number.toUpperCase();
-    const base = asia.get(c.key)?.name ?? asiaByNumber.get(num) ?? enByNumber.get(num) ?? c.name;
-    const name = variantName(base, c.key);
-    return {
-      id: idByKey.get(c.key), game_id: OP_JP_GAME, set_id: setId, name, clean_name: name, number: c.number,
+  const rows = [];
+  for (const c of cards) {
+    // Sin nombre en inglés: el japonés en letras latinas.
+    const name = variantName(await romanize(baseName(c)), c.key);
+    rows.push({
+      id: idByKey.get(c.key), game_id: game, set_id: setId, name, clean_name: name, number: c.number,
       rarity: c.rarity || null, is_card: true, image_url: c.image || null, tcgplayer_url: null,
-      extended: { jp_name: c.name, card_key: c.key, type: c.type, source_url: sourceUrl },
-    };
-  });
+      extended: { jp_name: c.name, card_key: c.key, type: c.type || undefined, source_url: sourceUrl },
+    });
+  }
   await pool.query(
     `insert into products (id, game_id, set_id, name, clean_name, number, rarity, is_card, image_url, tcgplayer_url, extended, updated_at)
      select id, game_id, set_id, name, clean_name, number, rarity, is_card, image_url, tcgplayer_url, extended, now()

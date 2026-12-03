@@ -9,10 +9,10 @@ export interface Sale { price: number; date: string | null; title: string }
 
 export type Lang = "en" | "jp";
 
-/** Pokémon (Japón) y One Piece (Japón): sus cartas siempre son la versión japonesa. */
-export const JP_ONLY_GAMES = new Set([85, 1068]);
+/** Pokémon (Japón) y los juegos japoneses de lista oficial (10xx): sus cartas siempre son la versión japonesa. */
+export const JP_ONLY_GAMES = new Set([85, 1063, 1068, 1080, 1081, 1086]);
 /** Juegos con versión japonesa propia: la ficha también muestra las ventas en eBay de la versión japonesa. */
-export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86, 1068]);
+export const JP_GAMES = new Set([1, 2, 16, 20, 27, 63, 68, 73, 80, 81, 85, 86, 1063, 1068, 1080, 1081, 1086]);
 
 /** Qué idioma de eBay toca a la carta de un juego, o null si ese juego no tiene versión japonesa. */
 export function langFor(gameId: number, wanted: Lang): Lang | null {
