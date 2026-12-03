@@ -1,5 +1,6 @@
+import { useEffect, useState, type ReactNode } from "react";
 import { Tabs } from "expo-router";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { CurrencyToggle } from "@/components/currency-toggle";
 import { AccountMenu, Logo, useIsWide } from "@/components/top-nav";
 import { ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
@@ -10,6 +11,7 @@ export default function TabsLayout() {
   const wide = useIsWide();
   return (
     <Tabs
+      screenLayout={Platform.OS === "web" ? ({ children, navigation }) => <FocusGate navigation={navigation}>{children}</FocusGate> : undefined}
       screenOptions={{
         // Web ancha: el menú superior reemplaza encabezado y pestañas.
         headerShown: !wide,
@@ -43,4 +45,21 @@ export default function TabsLayout() {
       />
     </Tabs>
   );
+}
+
+/**
+ * En web las pantallas son transparentes (dejan ver el brillo del fondo). Al cambiar rápido de sección,
+ * la pestaña anterior a veces no se oculta y quedaban dos o tres pantallas encimadas: aquí se oculta
+ * cualquier pestaña que no sea la activa.
+ */
+type FocusNav = { isFocused: () => boolean; addListener: (e: "focus" | "blur", cb: () => void) => () => void };
+function FocusGate({ navigation, children }: { navigation: FocusNav; children: ReactNode }) {
+  const [focused, setFocused] = useState(() => navigation.isFocused());
+  useEffect(() => {
+    const on = navigation.addListener("focus", () => setFocused(true));
+    const off = navigation.addListener("blur", () => setFocused(false));
+    setFocused(navigation.isFocused());
+    return () => { on(); off(); };
+  }, [navigation]);
+  return <View style={{ flex: 1, display: focused ? "flex" : "none" }}>{children}</View>;
 }

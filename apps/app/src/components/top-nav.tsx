@@ -44,7 +44,7 @@ export function TopNav() {
   return (
     <View style={[{ backgroundColor: "rgba(20, 17, 31, 0.78)", borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: tight ? 10 : 18, paddingHorizontal: tight ? 14 : 20, height: 60, maxWidth: 1240, width: "100%", alignSelf: "center" }}>
-        <Pressable onPress={() => router.push("/")} accessibilityRole="link" accessibilityLabel="MiColector, inicio">
+        <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel="MiColector, inicio">
           <Logo t={t} />
         </Pressable>
         <View style={{ flexDirection: "row", gap: 4 }}>
@@ -55,7 +55,7 @@ export function TopNav() {
               <Pressable
                 key={l.href}
                 accessibilityRole="link"
-                onPress={() => router.push(l.href)}
+                onPress={() => router.navigate(l.href)}
                 style={(st) => ({ 
                   flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8,
                   backgroundColor: active ? t.accentSoft : isHovered(st) ? t.raised : "transparent",
@@ -135,8 +135,8 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
           paddingVertical: 6, shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8, zIndex: 20,
         }}>
           <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 14, paddingVertical: 6 }} numberOfLines={1}>{user.email}</Text>
-          {item("Mi portafolio", () => router.push("/portafolio"))}
-          {item("Buscar cartas", () => router.push("/buscar"))}
+          {item("Mi portafolio", () => router.navigate("/portafolio"))}
+          {item("Buscar cartas", () => router.navigate("/buscar"))}
           {item("Planes", () => router.push("/planes"))}
           {item("Aviso de privacidad", () => router.push("/privacidad"))}
           {item("Cerrar sesión", () => { logout(); })}
