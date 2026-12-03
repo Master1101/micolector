@@ -46,6 +46,8 @@ test("API: fila pública y resultados del navegador con token", async () => {
   const { buildApp } = await import("../src/app.js");
   const app = await buildApp();
   process.env.EBAY_INGEST_TOKEN = "secreto-de-prueba";
+  const prevFx = (await pool.query("select rate from fx_rates where currency = 'MXN'")).rows[0]?.rate;
+  await pool.query("insert into fx_rates (currency, rate, updated_at) values ('MXN', 20, now()) on conflict (currency) do update set rate = 20");
   await pool.query("update ebay_sales set fetched_at = null, status = 'pending', requested_at = now() + interval '3 days' where product_id = 990682");
   const q = (await app.inject("/ebay/queue?limit=1")).json();
   assert.equal(q.items[0].product_id, 990682);
@@ -59,5 +61,8 @@ test("API: fila pública y resultados del navegador con token", async () => {
   assert.equal(rows[0].status, "ok");
   assert.equal(rows[0].sales.length, 1);
   assert.equal(rows[0].sales[0].date, "1 dic 2026");
+  assert.equal(rows[0].sales[0].price, 10);
+  if (prevFx == null) await pool.query("delete from fx_rates where currency = 'MXN'");
+  else await pool.query("update fx_rates set rate = $1 where currency = 'MXN'", [prevFx]);
   await app.close();
 });
