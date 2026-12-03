@@ -31,8 +31,16 @@ try {
       delayMs: () => 6000 + Math.floor(Math.random() * 4000),
       load: async (url) => {
         const res = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
-        await page.waitForTimeout(1500);
-        return { html: await page.content(), url: page.url(), status: res?.status() ?? 0 };
+        // eBay a veces redirige justo después de cargar: esperamos a que la página se asiente antes de leerla.
+        // Si donde termina es una verificación o el inicio de sesión, runQueue se detiene.
+        let html = "";
+        for (let i = 0; i < 5 && !html; i++) {
+          await page.waitForLoadState("load", { timeout: 30_000 }).catch(() => {});
+          await page.waitForTimeout(1500);
+          html = await page.content().catch(() => "");
+        }
+        if (!html) throw new Error("la página no terminó de cargar");
+        return { html, url: page.url(), status: page.url() === res?.url() ? (res?.status() ?? 0) : 200 };
       },
     });
     if (r.blocked) console.log("Si fue el inicio de sesión, corre otra vez con --login.");
