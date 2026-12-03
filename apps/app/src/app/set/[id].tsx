@@ -27,7 +27,7 @@ export default function SetScreen() {
   return (
     <>
       <Stack.Screen options={{ title: set.name }} />
-      <CardSearch key={set.id} locked={{ game: set.game_id, set: set.id }} top={<SetHeader t={t} set={set} />} />
+      <CardSearch key={set.id} locked={{ game: set.game_id, set: set.id }} defaultKind={set.cards === 0 ? "all" : undefined} top={<SetHeader t={t} set={set} />} />
     </>
   );
 }
@@ -37,7 +37,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
   const released = set.published_on
     ? new Date(set.published_on.slice(0, 10) + "T12:00:00Z").toLocaleDateString("es-MX", { dateStyle: "medium", timeZone: "UTC" })
     : null;
-  const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 12, flexGrow: 1, minWidth: 140, gap: 2 } as const;
+  const box = { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 12, flexGrow: 1, flexBasis: 0, minWidth: 104, gap: 2 } as const;
   const label = { color: t.muted, fontSize: 12 } as const;
   const value = { color: t.text, fontFamily: t.display, fontSize: 18, fontWeight: "700" } as const;
   return (
@@ -55,18 +55,21 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <View style={box}>
-          <Text style={label}>Valor del set (1 de cada carta)</Text>
-          <Text style={value}>{money(set.value, { compact: true })}</Text>
+          <Text style={label}>Valor (1 de cada carta)</Text>
+          <Text style={value}>{set.value == null ? "Sin precio aún" : money(set.value, { compact: true })}</Text>
         </View>
         <View style={box}>
-          <Text style={label}>Cambio vs. semana pasada</Text>
+          <Text style={label}>Cambio en la semana</Text>
           <Text style={[value, { color: set.change_pct == null ? t.muted : set.change_pct >= 0 ? t.up : t.down }]}>
             {pct(set.change_pct) ?? "—"}
           </Text>
         </View>
         <View style={box}>
-          <Text style={label}>Cartas · productos</Text>
-          <Text style={value}>{set.cards} · {set.products}</Text>
+          <Text style={label}>En el set</Text>
+          <Text style={value}>
+            {set.cards} {set.cards === 1 ? "carta" : "cartas"}
+            {set.products > set.cards ? ` · ${set.products - set.cards} sellado` : ""}
+          </Text>
         </View>
       </View>
       <SetProgressBox t={t} setId={set.id} />

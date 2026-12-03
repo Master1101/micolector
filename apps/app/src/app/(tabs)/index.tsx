@@ -299,19 +299,21 @@ function CardRow({
   t: Theme; s: ReturnType<typeof styles>; rank: number; c: ExploreCard; price: string;
   metric: number | null; metricLabel: string; showGame: boolean;
 }) {
+  // En celular la mini gráfica se quita para que se lea el nombre completo de la carta.
+  const narrow = useWindowDimensions().width < 480;
   return (
     <Link href={`/card/${c.id}`} asChild>
       <Pressable style={s.row}>
         <Text style={s.rank}>{rank}</Text>
         <CardImage url={c.image_url} style={s.thumb} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.name} numberOfLines={1}>{c.name}</Text>
+          <Text style={s.name} numberOfLines={narrow ? 2 : 1}>{c.name}</Text>
           <Text style={s.muted} numberOfLines={1}>
             {showGame ? `${c.game_name} · ` : ""}{c.set_name}
           </Text>
           {c.sub_type && c.sub_type !== "Normal" && <Text style={s.small} numberOfLines={1}>{c.sub_type}</Text>}
         </View>
-        <Sparkline t={t} values={c.spark} width={64} height={26} />
+        {!narrow && <Sparkline t={t} values={c.spark} width={64} height={26} />}
         <View style={s.priceCol}>
           <Text style={s.price}>{price}</Text>
           <Delta t={t} value={metric} suffix={` ${metricLabel}`} />
@@ -336,7 +338,7 @@ function SetSection({
         <Pressable style={s.row}>
           <CardImage url={st.top_image} style={s.thumb} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.name} numberOfLines={1}>{st.name}</Text>
+            <Text style={s.name} numberOfLines={2}>{st.name}</Text>
             <Text style={s.muted} numberOfLines={1}>
               {st.game_name} · {st.cards} cartas{showDate && st.published_on ? ` · ${weekLabel(st.published_on)} ${st.published_on.slice(0, 4)}` : ""}
             </Text>

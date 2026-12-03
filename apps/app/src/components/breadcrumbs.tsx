@@ -7,16 +7,19 @@ export function Breadcrumbs({ t, items }: { t: Theme; items: { label: string; hr
   const router = useRouter();
   const { width } = useWindowDimensions();
   // En pantallas angostas solo va el nivel de arriba (el set o el juego) junto a Volver, para que quepa en una línea.
-  const shown = width < 600 ? items.slice(-2, -1) : items;
+  const narrow = width < 600;
+  const shown = narrow ? items.slice(-2, -1) : items;
+  // En celular el encabezado ya trae la flecha de regreso cuando hay a dónde volver: no se repite el botón.
+  const showBack = !(narrow && router.canGoBack());
   return (
     <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-      <Pressable
+      {showBack && <Pressable
         onPress={() => (router.canGoBack() ? router.back() : router.push("/"))}
         style={{ borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginRight: 4, backgroundColor: t.card }}
         accessibilityLabel="Volver"
       >
         <Text style={{ color: t.text, fontSize: 13, fontWeight: "600" }}>‹ Volver</Text>
-      </Pressable>
+      </Pressable>}
       {shown.map((it, i) => (
         <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
           {i > 0 && <Text style={{ color: t.muted, fontSize: 13 }}>›</Text>}

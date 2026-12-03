@@ -41,8 +41,10 @@ function activeExtras(f: SearchFilters, locked: boolean) {
 }
 
 export function CardSearch({
-  locked, top, autoFocus, onCancel, initialQ, initialGame,
+  locked, top, autoFocus, onCancel, initialQ, initialGame, defaultKind,
 }: {
+  /** Tipo inicial sin texto (p. ej. "all" en un set que solo tiene producto sellado). */
+  defaultKind?: Kind;
   initialQ?: string;
   initialGame?: number;
   /** Búsqueda dentro de un set: sin selector de juego ni de set, orden por número. */
@@ -96,7 +98,7 @@ export function CardSearch({
   const fallback: Sort = locked ? "number" : "change_desc";
   const sort: Sort = filters.sort && (filters.sort !== "relevance" || term) ? filters.sort : term ? "relevance" : fallback;
   // Sin tipo elegido: con texto se busca todo (cartas y sellado); sin texto, solo cartas.
-  const kind: Kind = filters.kind ?? (term ? "all" : "cards");
+  const kind: Kind = filters.kind ?? (term ? "all" : defaultKind ?? "cards");
   const query = useMemo<SearchFilters>(() => ({ ...filters, q: term, sort, kind }), [filters, term, sort, kind]);
   const browsing = !locked && !term && mode === "sets";
   // Ancho útil de la lista para los mosaicos de juegos y sets (sin barra de filtros mientras se ven sets).
@@ -175,6 +177,10 @@ export function CardSearch({
     if (item) toggle(item);
   };
   const stopSelecting = () => { setSelecting(false); setSelected(new Map()); };
+  // "Seleccionar todas" toma lo que está cargado en la lista (con los filtros de ahora).
+  const allPicked = results.length > 0 && results.every((r) => selected.has(r.id));
+  const selectAll = () => setSelected((prev) => { const next = new Map(prev); results.forEach((r) => next.set(r.id, r)); return next; });
+  const clearPicked = () => setSelected(new Map());
 
   const addSelected = async () => {
     if (!user) {
@@ -279,7 +285,7 @@ export function CardSearch({
           </Pressable>
         )}
         <Pressable onPress={() => (selecting ? stopSelecting() : startSelecting())} style={[s.filterButton, selecting && s.filterButtonOn]}>
-          <Text style={[s.filterButtonText, selecting && { color: t.accentText }]}>{selecting ? "Terminar selección" : "＋ Seleccionar para portafolio"}</Text>
+          <Text style={[s.filterButtonText, selecting && { color: t.accentText }]}>{selecting ? "✕ Cancelar selección" : "＋ Seleccionar para portafolio"}</Text>
         </Pressable>
         {!wide && canClear && clearButton}
         <View style={{ flex: 1 }} />
@@ -352,7 +358,7 @@ export function CardSearch({
       <AuthPrompt t={t} visible={askAccount} onClose={() => setAskAccount(false)} />
       {wide ? (
         // Escritorio: buscador y encabezado a todo lo ancho; los filtros empiezan a la altura de las cartas.
-        <WidePage t={t} header={header} sidebar={sidebar} onEndReached={loadMore} footer={<>{spinner}{selecting && selected.size > 0 && <View style={{ height: 80 }} />}</>}>
+        <WidePage t={t} header={header} sidebar={sidebar} onEndReached={loadMore} footer={<>{spinner}{selecting && <View style={{ height: 96 }} />}</>}>
           <WideItems
             items={results}
             grid={view === "grid"}
@@ -371,7 +377,7 @@ export function CardSearch({
         numColumns={view === "grid" ? cols : 1}
         columnWrapperStyle={view === "grid" ? { gap: 8 } : undefined}
         keyExtractor={(r) => String(r.id)}
-        contentContainerStyle={[s.list, selecting && selected.size > 0 && { paddingBottom: 96 }]}
+        contentContainerStyle={[s.list, selecting && { paddingBottom: 110 }]}
         ListHeaderComponent={header}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
@@ -383,12 +389,22 @@ export function CardSearch({
       />
       </View>
       )}
-      {selecting && selected.size > 0 && (
+      {selecting && (
         <View style={s.bar}>
-          <Text style={{ color: t.text, fontWeight: "600" }}>
-            {selected.size} {selected.size === 1 ? "seleccionada" : "seleccionadas"}
-          </Text>
-          <Pressable onPress={addSelected} disabled={adding} style={s.primary}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Text style={{ color: t.text, fontWeight: "700" }}>
+              {selected.size === 0 ? "Elige cartas" : `${selected.size} ${selected.size === 1 ? "seleccionada" : "seleccionadas"}`}
+            </Text>
+            <View style={{ flexDirection: "row", gap: 14, flexWrap: "wrap" }}>
+              {results.length > 0 && (
+                <Pressable onPress={allPicked ? clearPicked : selectAll} hitSlop={6}>
+                  <Text style={s.link}>{allPicked ? "Ninguna" : "Todas"}</Text>
+                </Pressable>
+              )}
+              <Pressable onPress={stopSelecting} hitSlop={6}><Text style={[s.link, { color: t.muted }]}>Cancelar</Text></Pressable>
+            </View>
+          </View>
+          <Pressable onPress={addSelected} disabled={adding || selected.size === 0} style={[s.primary, (adding || selected.size === 0) && { opacity: 0.45 }]}>
             <Text style={s.primaryText}>{adding ? "Agregando…" : "Agregar al portafolio"}</Text>
           </Pressable>
         </View>
@@ -441,9 +457,9 @@ const styles = (t: Theme) =>
     setBoxTitle: { color: t.muted, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.5 },
     setRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
     bar: {
-      position: "absolute", left: 16, right: 16, bottom: 16, maxWidth: 868, alignSelf: "center",
+      position: "absolute", left: 16, right: 16, bottom: 16, maxWidth: 760, marginHorizontal: "auto",
       flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12,
-      padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.border, backgroundColor: t.card,
+      padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.accent, backgroundColor: t.raised,
       shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
     },
     primary: { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },

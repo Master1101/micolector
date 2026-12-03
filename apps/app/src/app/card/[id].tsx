@@ -46,7 +46,7 @@ export default function CardScreen() {
           <Text style={s.title}>{card.name}</Text>
           <Text style={s.muted}>{card.game_name}</Text>
           <Text style={s.muted}>
-            <Link href={`/set/${card.set_id}`} style={{ color: t.accent }}>{card.set_name} ›</Link>
+            <Link href={`/set/${card.set_id}`} style={{ color: t.accent }}>{card.set_name}</Link>
             {card.number ? ` · #${card.number}` : ""}{card.rarity ? ` · ${card.rarity}` : ""}
           </Text>
 
