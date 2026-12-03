@@ -76,6 +76,22 @@ export default function CardScreen() {
         </View>
       </View>
 
+      {card.prices.length > 0 && (
+        <View style={s.section}>
+          <Text style={s.h2}>Precio por variante</Text>
+          <View style={[s.tr, s.th]}>
+            <Text style={[s.td, s.tdName, s.thText]}>Variante</Text>
+            <Text style={[s.td, s.thText]}>Mercado</Text>
+          </View>
+          {card.prices.map((p) => (
+            <View key={p.sub_type + p.source} style={s.tr}>
+              <Text style={[s.td, s.tdName]}>{p.sub_type}</Text>
+              <Text style={[s.td, { fontWeight: "700" }]}>{money(p.market)}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
       <OtherVersions t={t} card={card} />
 
       <History t={t} card={card} subType={main?.sub_type} />
@@ -252,6 +268,11 @@ const styles = (t: Theme) =>
     bigPrice: { color: t.text, fontFamily: t.display, fontSize: 30, fontWeight: "700" },
     section: { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
     h2: { color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "700" },
+    tr: { flexDirection: "row", paddingVertical: 6, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: t.border },
+    th: { borderBottomWidth: 1 },
+    thText: { color: t.muted, fontWeight: "600" },
+    td: { flex: 1, color: t.text, fontSize: 14 },
+    tdName: { flex: 1.6 },
     stats: { flexDirection: "row", flexWrap: "wrap", rowGap: 12, columnGap: 16 },
     link: { alignSelf: "flex-start", paddingVertical: 8 },
     versions: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
