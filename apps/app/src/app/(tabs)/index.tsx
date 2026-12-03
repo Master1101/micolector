@@ -4,12 +4,13 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { Link, useRouter } from "expo-router";
 import { CardImage } from "@/components/card-image";
 import { CardSearch } from "@/components/card-search";
-import { CameraIcon, SearchIcon } from "@/components/icons";
+import { CameraIcon, LockIcon, SearchIcon } from "@/components/icons";
 import { LegalLinks } from "@/components/legal-page";
 import { AreaChart, Sparkline, weekLabel } from "@/components/charts";
 import { Chip } from "@/components/chip";
 import { ChipRail } from "@/components/chip-rail";
-import { api, pct, type Explore, type ExploreCard, type ExploreSet } from "@/lib/api";
+import { api, ApiError, pct, type Explore, type ExploreCard, type ExploreHistory, type ExplorePeriod, type ExploreSet } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme, holoFill } from "@/theme";
 
@@ -27,6 +28,28 @@ const CARD_SECTIONS: { key: CardList; title: string; hint: string; metric: (c: E
 
 const ROWS = 6;
 
+// Por si la API todavía no manda los periodos (versión vieja en caché).
+const DEFAULT_PERIODS: ExplorePeriod[] = [
+  { key: "week", label: "Semana", weeks: 1, pro: false },
+  { key: "month", label: "Mes", weeks: 4, pro: false },
+  { key: "6m", label: "6 meses", weeks: 26, pro: true },
+  { key: "12m", label: "12 meses", weeks: 52, pro: true },
+];
+/** "en la última semana", "en el último mes"… */
+const PHRASE: Record<string, string> = { week: "la última semana", month: "el último mes", "6m": "los últimos 6 meses", "12m": "los últimos 12 meses" };
+const SHORT: Record<string, string> = { week: "sem", month: "mes", "6m": "6 m", "12m": "12 m" };
+
+type Pt = { week: string; value: number };
+/** Últimas `weeks` semanas por fecha (más la semana inicial contra la que se compara). */
+function lastWeeks(series: Pt[], weeks: number) {
+  const last = series.at(-1);
+  if (!last) return [];
+  const from = new Date(Date.parse(String(last.week).slice(0, 10) + "T00:00:00Z") - weeks * 7 * 86400000).toISOString().slice(0, 10);
+  return series.filter((p) => String(p.week).slice(0, 10) >= from);
+}
+const changeOf = (v: number[]) => (v.length >= 2 && v[0] ? Math.round((v.at(-1)! / v[0] - 1) * 10000) / 100 : null);
+const signed = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}%`;
+
 export default function ExploreScreen() {
   const t = useTheme();
   const router = useRouter();
@@ -40,6 +63,10 @@ export default function ExploreScreen() {
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [searching, setSearching] = useState(false);
+  const { user } = useAuth();
+  const [period, setPeriod] = useState("month");
+  const [pro, setPro] = useState<{ key: string; game: number; data: ExploreHistory } | null>(null);
+  const [proLocked, setProLocked] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -52,9 +79,40 @@ export default function ExploreScreen() {
     return () => { alive = false; };
   }, [game, reload]);
 
+  const periods = data?.periods ?? DEFAULT_PERIODS;
+  const sel = periods.find((p) => p.key === period) ?? periods[1];
+  const unlocked = !sel.pro || !!data?.pro_open || user?.plan === "pro";
+
+  // 6 y 12 meses: se piden aparte; la API revisa el plan y responde 403 si no es Coleccionista.
+  useEffect(() => {
+    if (!sel.pro || !unlocked) return;
+    let alive = true;
+    setProLocked(false);
+    api
+      .exploreHistory(sel.key, game || undefined)
+      .then((d) => { if (alive) setPro({ key: sel.key, game, data: d }); })
+      .catch((e) => { if (alive && e instanceof ApiError && e.status === 403) setProLocked(true); });
+    return () => { alive = false; };
+  }, [sel.key, sel.pro, unlocked, game]);
+
+  const locked = sel.pro && (!unlocked || proLocked);
+  const proData = sel.pro && !locked && pro?.key === sel.key && pro.game === game ? pro.data : null;
+  // Si el periodo está bloqueado, todo lo de abajo se queda en el mes (gratis).
+  const shown = locked ? periods.find((p) => !p.pro && p.key === "month") ?? periods[1] : sel;
+
   const gameName = game ? data?.markets.find((m) => m.id === game)?.name : null;
-  const index = data?.index;
-  const points = (index?.series ?? []).map((p) => ({ label: weekLabel(p.week), value: Number(p.value) }));
+  const raw: Pt[] = proData ? proData.index.series : lastWeeks((data?.index.series ?? []).map((p) => ({ week: p.week, value: Number(p.value) })), shown.weeks);
+  // La gráfica arranca en 0% al inicio del periodo: cada punto es "cuánto cambió desde entonces".
+  const base = raw[0]?.value;
+  const points = raw.map((p) => ({ label: weekLabel(p.week), value: base ? (p.value / base) * 100 : 100 }));
+  const periodChange = changeOf(raw.map((p) => p.value));
+  const historyWeeks = proData?.history_weeks ?? data?.history_weeks ?? Math.max(0, (data?.index.series.length ?? 1) - 1);
+  const shortHistory = historyWeeks < shown.weeks;
+  const marketSeries = (m: Explore["markets"][number]) => {
+    const fromPro = proData?.markets.find((x) => x.id === m.id);
+    const s = fromPro ? fromPro.series : m.series.slice(-(shown.weeks + 1));
+    return { series: s, change: fromPro ? fromPro.change : changeOf(s) };
+  };
 
   // Al tocar la barra se abre el buscador completo (cartas, sets y sellado) en la misma pestaña.
   if (searching) return <CardSearch autoFocus onCancel={() => setSearching(false)} />;
@@ -93,41 +151,102 @@ export default function ExploreScreen() {
           {/* Índice del mercado */}
           <View style={[s.card, s.hero]}>
             <View style={[s.heroShine, holoFill()]} />
-            <Text style={s.kicker}>Índice MiColector{gameName ? ` · ${gameName}` : " · todos los juegos"}</Text>
-            <View style={s.heroRow}>
-              <Text style={s.heroValue}>{points.length ? points.at(-1)!.value.toFixed(1) : "—"}</Text>
-              <View style={s.pills}>
-                <Pill t={t} label="1 sem" value={index?.change_1w ?? null} />
-                <Pill t={t} label="4 sem" value={index?.change_4w ?? null} />
-                <Pill t={t} label="Periodo" value={index?.change_8w ?? null} />
-              </View>
+            <Text style={s.kicker}>Valor del mercado{gameName ? ` · ${gameName}` : " · todos los juegos"}</Text>
+
+            <View style={[s.periods, !wide && { alignSelf: "stretch" }]} accessibilityRole="tablist">
+              {periods.map((p) => {
+                const active = p.key === sel.key;
+                const lockedChip = p.pro && !data?.pro_open && user?.plan !== "pro";
+                return (
+                  <Pressable
+                    key={p.key}
+                    onPress={() => setPeriod(p.key)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={lockedChip ? `${p.label}, plan Coleccionista` : p.label}
+                    style={[s.period, !wide && { flexGrow: 1, paddingHorizontal: 6 }, active && s.periodActive]}
+                  >
+                    {lockedChip && <LockIcon color={active ? t.accentText : t.muted} />}
+                    <Text style={[s.periodText, active && { color: t.accentText, fontWeight: "700" }]}>{p.label}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
-            <AreaChart t={t} points={points} height={wide ? 200 : 150} format={(v) => v.toFixed(1)} />
+
+            {locked ? (
+              <View style={s.lockBox}>
+                <LockIcon color={t.accent} size={22} />
+                <Text style={{ color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700", textAlign: "center" }}>
+                  La gráfica de {sel.label} es del plan Coleccionista
+                </Text>
+                <Text style={{ color: t.muted, fontSize: 13, textAlign: "center" }}>
+                  Con el plan gratis ves la última semana y el último mes.
+                </Text>
+                <Link href="/planes" asChild>
+                  <Pressable style={s.lockBtn}><Text style={{ color: t.accentText, fontWeight: "700" }}>Ver plan Coleccionista</Text></Pressable>
+                </Link>
+              </View>
+            ) : sel.pro && !proData ? (
+              <ActivityIndicator style={{ margin: 32 }} color={t.accent} />
+            ) : (
+              <>
+                <View style={s.heroRow}>
+                  <Text style={[s.heroValue, periodChange !== null && { color: periodChange >= 0 ? t.up : t.down }]}>
+                    {periodChange !== null ? signed(periodChange) : "—"}
+                  </Text>
+                  <Text style={s.heroCaption}>
+                    {periodChange === null
+                      ? "Aún no hay suficientes semanas para medir el cambio."
+                      : `Del ${points[0].label} a hoy, el valor de las cartas ${periodChange >= 0 ? "subió" : "bajó"} ${Math.abs(periodChange).toFixed(1)}% (${PHRASE[shown.key] ?? shown.label}).`}
+                  </Text>
+                </View>
+                <AreaChart
+                  t={t}
+                  points={points}
+                  height={wide ? 200 : 150}
+                  format={(v) => signed(v - 100)}
+                  reference={points.length ? { value: 100, label: `${points[0].label} = 0%` } : undefined}
+                  unit={points.length ? `desde el ${points[0].label}` : undefined}
+                  showChange={false}
+                />
+                {shown.key === "week" && (
+                  <Text style={s.note}>Los precios se actualizan cada lunes, así que la semana compara este lunes contra el anterior.</Text>
+                )}
+                {shortHistory && shown.key !== "week" && (
+                  <Text style={s.note}>
+                    Por ahora hay {historyWeeks} {historyWeeks === 1 ? "semana" : "semanas"} de historial: la gráfica se va llenando sola cada lunes.
+                  </Text>
+                )}
+              </>
+            )}
             <Text style={s.hint}>
-              Valor total del mercado ponderado por precio, base 100 al inicio del periodo. Si sube, las cartas en conjunto valen más.
+              Cómo se calcula: sumamos el precio de mercado de las cartas y lo comparamos semana a semana con las mismas cartas, así un set nuevo no infla el número.{locked ? "" : " Pasa el mouse o toca la gráfica para ver cada semana."}
             </Text>
           </View>
 
           {/* Mercados por juego */}
           {!game && data.markets.length > 0 && (
             <View style={{ gap: 8 }}>
-              <SectionTitle t={t} title="Mercados" hint="Cómo va cada juego en el periodo. Toca uno para verlo a detalle." />
+              <SectionTitle t={t} title="Mercados" hint={`Cuánto cambió el valor de cada juego en ${PHRASE[shown.key] ?? shown.label}. Toca uno para verlo a detalle.`} />
               <View style={s.grid}>
-                {data.markets.map((m) => (
-                  <Pressable key={m.id} onPress={() => setGame(m.id)} style={[s.card, s.market, { flexBasis: wide ? "22%" : "44%" }]}>
-                    <Text style={s.marketName} numberOfLines={1}>{m.name}</Text>
-                    <Sparkline t={t} values={m.series} width={wide ? 180 : 130} height={34} />
-                    <View style={s.between}>
-                      <Delta t={t} value={m.change_1w} suffix=" sem" />
-                      <Delta t={t} value={m.change_8w} suffix=" total" />
-                    </View>
-                  </Pressable>
-                ))}
+                {data.markets.map((m) => {
+                  const ms = marketSeries(m);
+                  return (
+                    <Pressable key={m.id} onPress={() => setGame(m.id)} style={[s.card, s.market, { flexBasis: wide ? "22%" : "44%" }]}>
+                      <Text style={s.marketName} numberOfLines={1}>{m.name}</Text>
+                      <Sparkline t={t} values={ms.series} width={wide ? 180 : 130} height={34} />
+                      <Delta t={t} value={ms.change} suffix={` en ${SHORT[shown.key] === "sem" ? "la semana" : SHORT[shown.key] === "mes" ? "el mes" : shown.label}`} />
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
           )}
 
           {/* Listas de cartas */}
+          <Text style={s.legend}>
+            En cada carta: la línea es su precio de las últimas 8 semanas y el % es cuánto cambió (sem = contra la semana pasada, 4 sem = contra hace un mes, vs prom. = contra su promedio de 8 semanas).
+          </Text>
           <View style={[s.columns, wide && s.columnsWide]}>
             {CARD_SECTIONS.map((sec) => {
               const items = data[sec.key].slice(0, ROWS);
@@ -160,16 +279,6 @@ function SectionTitle({ t, title, hint }: { t: Theme; title: string; hint: strin
     <View style={{ gap: 2, marginBottom: 4 }}>
       <Text style={{ color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "700" }}>{title}</Text>
       <Text style={{ color: t.muted, fontSize: 12 }}>{hint}</Text>
-    </View>
-  );
-}
-
-function Pill({ t, label, value }: { t: Theme; label: string; value: number | null }) {
-  const color = value === null ? t.muted : value >= 0 ? t.up : t.down;
-  return (
-    <View style={{ borderRadius: 12, backgroundColor: t.raised, paddingHorizontal: 12, paddingVertical: 5, alignItems: "center" }}>
-      <Text style={{ color, fontSize: 13, fontWeight: "700" }}>{pct(value) ?? "—"}</Text>
-      <Text style={{ color: t.muted, fontSize: 10 }}>{label}</Text>
     </View>
   );
 }
@@ -259,7 +368,15 @@ const styles = (t: Theme) =>
     heroValue: { color: t.text, fontFamily: t.display, fontSize: 40, fontWeight: "700", letterSpacing: -1 },
     hero: { overflow: "hidden", paddingTop: 18, borderColor: "#3A3160" },
     heroShine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
-    pills: { flexDirection: "row", gap: 6 },
+    heroCaption: { color: t.muted, fontSize: 13, flex: 1, minWidth: 180 },
+    periods: { flexDirection: "row", gap: 4, backgroundColor: t.raised, borderRadius: 999, padding: 3, alignSelf: "flex-start" },
+    period: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+    periodActive: { backgroundColor: t.accent },
+    periodText: { color: t.text, fontSize: 13 },
+    lockBox: { alignItems: "center", gap: 8, paddingVertical: 28, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: t.border, borderStyle: "dashed" },
+    lockBtn: { backgroundColor: t.accent, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, marginTop: 4 },
+    note: { color: t.muted, fontSize: 12, fontStyle: "italic" },
+    legend: { color: t.muted, fontSize: 12, marginBottom: -8 },
     hint: { color: t.muted, fontSize: 12 },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
     market: { padding: 12, gap: 6, flexGrow: 1, minWidth: 0 },

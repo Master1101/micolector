@@ -1,6 +1,7 @@
 // Datos de la sección Explorar. Todo sale de tablas precalculadas en la sincronización, así que es rápido.
 import { pool } from "./db.js";
 import { STEADY_PRICE } from "./queries.js";
+import { FREE_WEEKS, PERIODS, proOpen } from "./plans.js";
 
 const LIST = 10;
 
@@ -19,21 +20,80 @@ async function cards(where: string, order: string, params: unknown[]) {
   return rows;
 }
 
+type Point = { week: string; value: number };
+
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
+/** Puntos de las últimas `weeks` semanas (por fecha, más la semana de inicio con la que se compara). */
+export function lastWeeks(series: Point[], weeks: number) {
+  const last = series.at(-1);
+  if (!last) return [];
+  const from = new Date(new Date(String(last.week).slice(0, 10) + "T00:00:00Z").getTime() - weeks * 7 * 86400000)
+    .toISOString().slice(0, 10);
+  return series.filter((p) => String(p.week).slice(0, 10) >= from);
+}
+
+/** Cambio en % del primer al último punto. */
+export function changeOf(series: Point[]) {
+  const a = series[0]?.value;
+  const b = series.at(-1)?.value;
+  return a && b !== undefined && series.length >= 2 ? round2((Number(b) / Number(a) - 1) * 100) : null;
+}
+
+const week = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10);
+
+/** Índice del juego (0 = todos) y de cada mercado, con todo el historial guardado (hasta un año). */
+async function loadIndex(game: number) {
+  const [index, markets] = await Promise.all([
+    pool.query(`select week, value from market_index where game_id = $1 order by week`, [game]),
+    pool.query(
+      `select g.id, g.display_name as name,
+              json_agg(json_build_object('week', mi.week, 'value', mi.value) order by mi.week) as series
+       from market_index mi join games g on g.id = mi.game_id
+       where g.enabled group by g.id
+       order by (select count(*) from products pr where pr.game_id = g.id) desc`,
+    ),
+  ]);
+  const series: Point[] = index.rows.map((r) => ({ week: week(r.week), value: Number(r.value) }));
+  return {
+    series,
+    markets: markets.rows.map((m) => ({
+      id: m.id as number,
+      name: m.name as string,
+      series: (m.series as Point[]).map((p) => ({ week: week(p.week), value: Number(p.value) })),
+    })),
+  };
+}
+
+/** Semanas de historial que hay realmente (puede ser menos que el periodo pedido). */
+const weeksIn = (s: Point[]) =>
+  s.length >= 2 ? Math.round((Date.parse(s.at(-1)!.week) - Date.parse(s[0].week)) / (7 * 86400000)) : 0;
+
+/** Índice y mercados recortados a un periodo. Para 6 y 12 meses (plan Coleccionista) vía /explore/history. */
+export async function getIndexHistory(game: number, weeks: number) {
+  const { series, markets } = await loadIndex(game);
+  const s = lastWeeks(series, weeks);
+  return {
+    game,
+    weeks,
+    history_weeks: weeksIn(series),
+    index: { series: s, change: changeOf(s) },
+    markets: markets.map((m) => {
+      const ms = lastWeeks(m.series, weeks);
+      return { id: m.id, series: ms.map((p) => p.value), change: changeOf(ms) };
+    }),
+  };
+}
+
 export async function getExplore(game?: number) {
   const g = game ?? 0;
   // $1 = juego (0 = todos). Las condiciones de precio evitan ruido de cartas baratas.
   const byGame = "($1::int = 0 or cs.game_id = $1)";
   const p = [g];
 
-  const [index, markets, gainers, losers, momentum, dips, blueChips, volatile, valuable, hotSets, newSets, fx] =
+  const [loaded, gainers, losers, momentum, dips, blueChips, volatile, valuable, hotSets, newSets, fx] =
     await Promise.all([
-      pool.query(`select week, value from market_index where game_id = $1 order by week`, p),
-      pool.query(
-        `select g.id, g.display_name as name, array_agg(mi.value order by mi.week) as series
-         from market_index mi join games g on g.id = mi.game_id
-         where g.enabled group by g.id
-         order by (select count(*) from products pr where pr.game_id = g.id) desc`,
-      ),
+      loadIndex(g),
       // STEADY_PRICE quita cartas casi sin ventas donde una sola venta movió el precio (market arriba del alto).
       // El precio de hace una semana (exacta) también debe valer US$5+: así no sale una carta de 50¢ que "subió 900%".
       cards(`${byGame} and cs.market >= 5 and cs.weeks >= 4 and cs.market / (1 + cs.ret_1w / 100) >= 5 and cs.ret_1w > 0 and ${STEADY_PRICE}`, "cs.ret_1w desc", p),
@@ -70,24 +130,29 @@ export async function getExplore(game?: number) {
       pool.query(`select currency, rate, updated_at from fx_rates`),
     ]);
 
-  const series = index.rows as { week: string; value: number }[];
+  // La respuesta pública (cacheada en el CDN) solo lleva el periodo gratis más largo (un mes).
+  // 6 y 12 meses se piden aparte a /explore/history, que revisa el plan.
+  const series = lastWeeks(loaded.series, FREE_WEEKS);
   const last = series.at(-1)?.value;
   const change = (weeksBack: number) => {
     const prev = series.at(-1 - weeksBack)?.value;
-    return last !== undefined && prev ? Math.round((last / prev - 1) * 10000) / 100 : null;
+    return last !== undefined && prev ? round2((last / prev - 1) * 100) : null;
   };
 
   return {
     game: g,
-    index: { series, change_1w: change(1), change_4w: change(4), change_8w: change(series.length - 1) },
-    markets: markets.rows.map((m) => {
-      const s = (m.series as number[]).map(Number);
+    periods: PERIODS.map(({ key, label, weeks, pro }) => ({ key, label, weeks, pro })),
+    pro_open: proOpen(),
+    history_weeks: weeksIn(loaded.series),
+    index: { series, change_1w: change(1), change_4w: change(4), change_8w: changeOf(series) },
+    markets: loaded.markets.map((m) => {
+      const s = lastWeeks(m.series, FREE_WEEKS).map((x) => x.value);
       return {
         id: m.id,
         name: m.name,
         series: s,
-        change_1w: s.length >= 2 ? Math.round((s.at(-1)! / s.at(-2)! - 1) * 10000) / 100 : null,
-        change_8w: s.length >= 2 ? Math.round((s.at(-1)! / s[0] - 1) * 10000) / 100 : null,
+        change_1w: s.length >= 2 ? round2((s.at(-1)! / s.at(-2)! - 1) * 100) : null,
+        change_8w: s.length >= 2 ? round2((s.at(-1)! / s[0] - 1) * 100) : null,
       };
     }),
     gainers,
