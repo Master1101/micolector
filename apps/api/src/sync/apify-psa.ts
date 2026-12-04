@@ -245,11 +245,12 @@ export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; 
     g.sales.sort((a, b) => b.ended.localeCompare(a.ended));
     const newest = g.sales[0].ended;
     // Si la extensión ya guardó algo después de la venta más nueva del dataset, se queda lo de la extensión.
-    const { rows: cur } = await pool.query<{ fetched_at: Date | null; status: string }>(
-      "select fetched_at, status from ebay_sales where product_id = $1 and lang = $2 and grade = $3",
+    // Lo que vino de otra carga de Apify sí se reemplaza (volver a correr un dataset agrega lo que antes no empató).
+    const { rows: cur } = await pool.query<{ fetched_at: Date | null; status: string; query: string | null }>(
+      "select fetched_at, status, query from ebay_sales where product_id = $1 and lang = $2 and grade = $3",
       [g.product_id, g.lang, g.grade],
     );
-    if (cur[0]?.status === "ok" && cur[0].fetched_at && newest && cur[0].fetched_at.toISOString().slice(0, 10) > newest.slice(0, 10)) {
+    if (cur[0]?.status === "ok" && !cur[0].query?.startsWith("apify:") && cur[0].fetched_at && newest && cur[0].fetched_at.toISOString().slice(0, 10) > newest.slice(0, 10)) {
       stats.skippedNewer++;
       continue;
     }
