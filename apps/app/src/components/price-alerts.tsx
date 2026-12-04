@@ -88,7 +88,7 @@ export function PriceAlertBox({ t, productId, subType, market }: { t: Theme; pro
               inputMode="decimal"
               placeholder={market ? `Ahora ${money(market)}` : `Precio en ${currency}`}
               placeholderTextColor={t.muted}
-              style={{ flex: 1, color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 15 }}
+              style={{ flex: 1, minWidth: 0, color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 15 }}
               accessibilityLabel={`Precio objetivo en ${currency}`}
             />
             <Pressable onPress={create} disabled={busy} style={{ ...holoFill(), borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, opacity: busy ? 0.6 : 1 }}>

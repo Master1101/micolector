@@ -18,7 +18,7 @@ import { timingSafeEqual } from "node:crypto";
 import { getExplore, getIndexHistory } from "./explore.js";
 import { canUsePeriod, periodOf } from "./plans.js";
 import {
-  addItems, createPortfolio, deletePortfolio, getPortfolio, getPortfolioHistory, getSetProgress, listPortfolios, moveItems,
+  addItems, createPortfolio, getCardHoldings, deletePortfolio, getPortfolio, getPortfolioHistory, getSetProgress, listPortfolios, moveItems,
   removeItem, removeItems, renamePortfolio, resolvePortfolio, setQuantity,
 } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGameSets, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
@@ -159,6 +159,12 @@ export async function buildApp() {
   app.get<{ Querystring: { p?: string } }>("/portfolio", async (req, reply) => {
     const user = await requireUser(req, reply);
     return getPortfolio(user.id, await resolvePortfolio(user.id, req.query.p));
+  });
+  // La ficha pregunta si ya tienes esta carta (cuántas, en qué portafolio y variante).
+  app.get<{ Params: { id: string } }>("/portfolio/card/:id", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    reply.header("cache-control", "no-store");
+    return getCardHoldings(user.id, Number(req.params.id));
   });
   app.get("/portfolios", async (req, reply) => listPortfolios((await requireUser(req, reply)).id));
   app.post<{ Body: { name?: unknown } }>("/portfolios", async (req, reply) => {

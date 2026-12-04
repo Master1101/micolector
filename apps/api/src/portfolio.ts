@@ -204,6 +204,19 @@ export async function getPortfolio(userId: number, portfolioId: number | null = 
   };
 }
 
+/** Dónde tiene el usuario esta carta (todas sus variantes y portafolios), para la ficha. */
+export async function getCardHoldings(userId: number, productId: number) {
+  if (!Number.isInteger(productId) || productId <= 0) throw new AuthError(400, "Producto inválido.");
+  const { rows } = await pool.query(
+    `select pi.id::int, pi.portfolio_id::int, pf.name as portfolio_name, pi.sub_type, pi.quantity
+     from portfolio_items pi join portfolios pf on pf.id = pi.portfolio_id
+     where pi.user_id = $1 and pi.product_id = $2
+     order by pf.id, pi.sub_type`,
+    [userId, productId],
+  );
+  return { items: rows as { id: number; portfolio_id: number; portfolio_name: string; sub_type: string; quantity: number }[] };
+}
+
 interface AddItem { product_id?: unknown; sub_type?: unknown; quantity?: unknown }
 
 /**

@@ -223,6 +223,7 @@ export const api = {
     request<{ lines: ScanCandidate[][]; codes: Record<string, ScanCandidate[]>; game: number | null }>("POST", "/scan/match", { lines, codes, game }),
   addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[], portfolioId?: number) =>
     request<{ added: number; portfolio_id: number }>("POST", "/portfolio/items", { items, portfolio_id: portfolioId }),
+  cardHoldings: (productId: number) => get<{ items: CardHolding[] }>(`/portfolio/card/${productId}`).then((r) => r.items),
   setQuantity: (id: number, quantity: number) => request<{ ok: true }>("PATCH", `/portfolio/items/${id}`, { quantity }),
   removeFromPortfolio: (id: number) => request<{ ok: true }>("DELETE", `/portfolio/items/${id}`),
   explore: (game?: number) => get<Explore>(`/explore${game ? `?game=${game}` : ""}`),
@@ -237,6 +238,9 @@ export interface User { id: number; email: string; name: string | null; plan?: s
 export type PortfolioKey = number | "all";
 
 export interface PortfolioSummary { id: number; name: string; items: number; cards: number; value: number }
+
+/** Una entrada del portafolio de la carta que estás viendo. */
+export interface CardHolding { id: number; portfolio_id: number; portfolio_name: string; sub_type: string; quantity: number }
 
 export interface PortfolioItem {
   id: number; portfolio_id: number; portfolio_name: string; product_id: number; sub_type: string; quantity: number; added_at: string;
