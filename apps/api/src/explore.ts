@@ -1,4 +1,5 @@
 // Datos de la sección Explorar. Todo sale de tablas precalculadas en la sincronización, así que es rápido.
+import { byPopularity } from "./game-rank.js";
 import { pool } from "./db.js";
 import { STEADY_PRICE } from "./queries.js";
 import { FREE_WEEKS, PERIODS, proOpen } from "./plans.js";
@@ -57,11 +58,11 @@ async function loadIndex(game: number) {
   const series: Point[] = index.rows.map((r) => ({ week: week(r.week), value: Number(r.value) }));
   return {
     series,
-    markets: markets.rows.map((m) => ({
+    markets: byPopularity(markets.rows.map((m) => ({
       id: m.id as number,
       name: m.name as string,
       series: (m.series as Point[]).map((p) => ({ week: week(p.week), value: Number(p.value) })),
-    })),
+    }))),
   };
 }
 

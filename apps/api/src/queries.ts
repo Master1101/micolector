@@ -1,3 +1,4 @@
+import { byPopularity } from "./game-rank.js";
 import { pool } from "./db.js";
 import { setBanner, withBanner } from "./set-banner.js";
 
@@ -261,7 +262,7 @@ export async function listGames() {
      order by c.products desc, g.display_name`,
     [SEALED_NAME],
   );
-  return rows;
+  return byPopularity(rows);
 }
 
 /**
