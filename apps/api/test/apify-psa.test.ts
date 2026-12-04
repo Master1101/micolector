@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { pool } from "../src/db.js";
 import { migrate } from "../src/migrate.js";
 import { getGraded } from "../src/ebay.js";
-import { gradeFromTitle, importApify, numbersIn, pickProduct, type Candidate } from "../src/sync/apify-psa.js";
+import { gradeFromTitle, importApify, numbersIn, photoOf, pickProduct, type Candidate } from "../src/sync/apify-psa.js";
+import { looksLikeLabel } from "../src/sync/psa-label.js";
 
 const SET = 990950, SET2 = 990951, BASE = 990950, ALT = 990951, SUPER = 990952, TP = 990953, OTHER = 990954;
 
@@ -78,4 +79,24 @@ test("guarda las ventas por carta y grado, y el precio PSA 10 sale en la ficha",
   assert.equal(psa10.sales[0].date, "Dec 3, 2026");
   const price = await pool.query("select market::float8 as m from prices_current where product_id = $1 and sub_type = 'PSA 10' and source = 'ebay'", [ALT]);
   assert.equal(price.rows[0].m, 100);
+});
+
+test("sin número en el título: lee la etiqueta PSA de la foto", async () => {
+  assert.equal(photoOf({ fullResThumbnailUrl: "https://i.ebayimg.com/images/g/x/s-l1600.jpg" } as never), "https://i.ebayimg.com/images/g/x/s-l1600.jpg");
+  assert.equal(photoOf({ fullResThumbnailUrl: "https://example.com/a.jpg" } as never), null);
+  assert.ok(looksLikeLabel(["2025DBSFWSB01", "#SB01-023", "SON GOKU", "GEM MT", "10", "ALTERNATE ART", "168343348"]));
+  assert.ok(!looksLikeLabel(["Son Goku", "Saiyan", "20000"]));
+  const items = [
+    { title: "2026 DRAGON BALL SUPER CARD GAME FUSION WORLD PRUEBA GOGETA PSA 10", soldPrice: "70", soldCurrency: "USD", endedAt: "2026-12-02", itemId: "p1", keyword: "dragon ball fusion world psa 10", fullResThumbnailUrl: "https://i.ebayimg.com/a.jpg" },
+    { title: "2026 DRAGON BALL SUPER CARD GAME FUSION WORLD PRUEBA GOGETA PSA 10", soldPrice: "75", soldCurrency: "USD", endedAt: "2026-12-02", itemId: "p2", keyword: "dragon ball fusion world psa 10", fullResThumbnailUrl: "https://i.ebayimg.com/b.jpg" },
+  ];
+  const labels: Record<string, string> = {
+    "https://i.ebayimg.com/a.jpg": "2026DBSFW #FB99-122 GOGETA GEM MT 10 SUPER ALTERNATE ART 123456789",
+    "https://i.ebayimg.com/b.jpg": "2026DBSFW GOGETA GEM MT 10 123456780", // sin número: no se adivina
+  };
+  const stats = await importApify(items, { dryRun: true, readLabel: async (u) => labels[u] ?? null });
+  assert.equal(stats.matched, 1);
+  assert.equal(stats.byPhoto, 1);
+  assert.equal(stats.noNumber, 1);
+  assert.equal(stats.sample[0].product_id, SUPER);
 });

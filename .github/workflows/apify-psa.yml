@@ -1,5 +1,6 @@
 # Carga ventas de cartas PSA desde un dataset de Apify (actor de vendidas de eBay) a la base: empata cada venta con
 # la carta (número + versión + idioma) y guarda la mediana de las últimas 3 por grado, igual que la extensión de eBay.
+# Si el título no basta, lee con OCR la etiqueta PSA de la foto del anuncio (número y versión).
 # Primero corre con "prueba" para ver cuántas empatan; luego sin prueba para escribir.
 name: Precios PSA desde Apify
 
@@ -13,6 +14,10 @@ on:
         description: "Solo contar, sin escribir en la base"
         type: boolean
         default: true
+      fotos:
+        description: "Leer la etiqueta PSA de la foto cuando el título no basta (más lento, ~1 s por foto)"
+        type: boolean
+        default: true
 
 concurrency:
   group: apify-psa
@@ -21,7 +26,7 @@ concurrency:
 jobs:
   apify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,4 +39,5 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATASET_URL: ${{ inputs.url }}
           PRUEBA: ${{ inputs.prueba && '--dry' || '' }}
-        run: npm run apify -w api -- --url "$DATASET_URL" $PRUEBA
+          SIN_FOTOS: ${{ !inputs.fotos && '--sin-fotos' || '' }}
+        run: npm run apify -w api -- --url "$DATASET_URL" $PRUEBA $SIN_FOTOS
