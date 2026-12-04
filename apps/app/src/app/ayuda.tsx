@@ -12,7 +12,7 @@ import { useTheme, type Theme } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
 
 const FAQ: { q: string; a: string }[] = [
-  { q: "¿De dónde salen los precios?", a: "El precio actual es el precio de mercado de TCGplayer (Estados Unidos), que actualizamos cada semana, el lunes en la mañana. En las cartas que lo tienen también mostramos la mediana de las últimas 3 ventas en eBay." },
+  { q: "¿De dónde salen los precios?", a: "El precio actual es el precio de mercado de TCGplayer (Estados Unidos), que actualizamos cada semana, el lunes en la mañana. En las cartas que lo tienen también mostramos la última venta en eBay y las 3 más recientes." },
   { q: "¿Cómo se calculan los pesos?", a: "Convertimos los dólares con el tipo de cambio oficial más reciente del Banco Central Europeo. No incluimos envío, impuestos ni costo de importación. Puedes cambiar entre pesos y dólares con el botón MXN/USD." },
   { q: "¿Por qué una carta no tiene precio?", a: "Algunas cartas no tienen ventas recientes en TCGplayer, o son versiones japonesas que solo tienen precio de eBay. Si crees que falta un precio que sí debería estar, avísanos abajo." },
   { q: "¿Qué juegos hay?", a: "Pokémon, Magic, Yu-Gi-Oh!, One Piece, Dragon Ball Super, Digimon, Lorcana, Union Arena, Gundam y más, con cartas y producto sellado. También hay mercados japoneses de Pokémon, One Piece, Digimon, Fusion World, Union Arena y Gundam." },
