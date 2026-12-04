@@ -3,6 +3,7 @@
 // que se quedan fijos al bajar. En celular estas pantallas siguen usando su lista normal.
 import type { ReactNode } from "react";
 import { Platform, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from "react-native";
+import { useContentWidth } from "@/lib/layout";
 import { PAGE_MAX, type Theme } from "@/theme";
 
 /** Ancho de la barra de filtros a la derecha. */
@@ -14,7 +15,7 @@ const NAV = 60;
 
 /** Columnas y ancho de tarjeta para el área de cartas junto a la barra de filtros. */
 export function useWideGrid() {
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const area = Math.min(width, PAGE_MAX) - 32 - SIDEBAR - GAP;
   const cols = Math.max(2, Math.min(8, Math.floor((area + 8) / 173)));
   return { cols, tileWidth: Math.floor((area - 8 * (cols - 1)) / cols) };

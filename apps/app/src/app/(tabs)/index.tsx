@@ -1,124 +1,62 @@
-// Explorar: termómetro del mercado y listas para invertir (subidas, bajadas, tendencias, ofertas, estables).
+// Inicio: la portada del sitio. Un vistazo visual a lo que pasó esta semana (pulso del mercado, cinta de
+// movimientos, mapa de calor por juego, cartas que más suben y bajan, podio, sets nuevos) y tu colección.
+// Las gráficas completas viven en Explorar (/explorar). Solo usa periodos gratis (semana y mes).
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Link, useRouter } from "expo-router";
-import { CardImage } from "@/components/card-image";
-import { CardSearch } from "@/components/card-search";
-import { CameraIcon, LockIcon, SearchIcon } from "@/components/icons";
-import { LegalLinks } from "@/components/legal-page";
 import { AreaChart, Sparkline, weekLabel } from "@/components/charts";
-import { Chip } from "@/components/chip";
-import { ChipRail } from "@/components/chip-rail";
-import { api, ApiError, pct, type Explore, type ExploreCard, type ExploreHistory, type ExplorePeriod, type ExploreSet } from "@/lib/api";
+import { CardImage } from "@/components/card-image";
+import { CameraIcon, SearchIcon } from "@/components/icons";
+import { LegalLinks } from "@/components/legal-page";
+import { SetBanner } from "@/components/set-banner";
+import { Bone, Loading } from "@/components/skeleton";
+import { api, type Explore, type ExploreCard, type ExploreSet, type Portfolio, type PortfolioHistory } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
-import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
-import { ExploreSkeleton } from "@/components/skeleton";
+import { useContentWidth } from "@/lib/layout";
 import { usePageTitle } from "@/lib/page-title";
+import { HOLO_GRADIENT, PAGE_MAX, holoFill, holoText, useTheme, type Theme } from "@/theme";
 
-type CardList = "gainers" | "losers" | "momentum" | "dips" | "blue_chips" | "volatile" | "valuable";
+type Period = "week" | "month";
+const WEEKS: Record<Period, number> = { week: 1, month: 4 };
 
-const CARD_SECTIONS: { key: CardList; title: string; hint: string; metric: (c: ExploreCard) => number | null; metricLabel: string }[] = [
-  { key: "gainers", title: "Más subieron", hint: "Mayor alza contra la semana pasada (cartas de $5 USD o más).", metric: (c) => c.ret_1w, metricLabel: "1 sem" },
-  { key: "losers", title: "Más bajaron", hint: "Mayor caída contra la semana pasada. Puede ser oportunidad o señal de alerta.", metric: (c) => c.ret_1w, metricLabel: "1 sem" },
-  { key: "momentum", title: "Tendencia sostenida", hint: "Suben esta semana y también en el último mes.", metric: (c) => c.ret_4w, metricLabel: "4 sem" },
-  { key: "dips", title: "Debajo de su promedio", hint: "Cotizan por debajo de su promedio de 8 semanas y suelen ser estables.", metric: (c) => c.vs_avg, metricLabel: "vs prom." },
-  { key: "blue_chips", title: "Valores estables", hint: "Cartas de $100 USD o más con el precio menos volátil.", metric: (c) => c.ret_8w, metricLabel: "8 sem" },
-  { key: "volatile", title: "Más volátiles", hint: "Los precios que más se mueven semana a semana. Más riesgo, más oportunidad.", metric: (c) => c.ret_4w, metricLabel: "4 sem" },
-  { key: "valuable", title: "Las más caras", hint: "Las cartas con mayor precio de mercado.", metric: (c) => c.ret_4w, metricLabel: "4 sem" },
-];
-
-const ROWS = 6;
-
-// Por si la API todavía no manda los periodos (versión vieja en caché).
-const DEFAULT_PERIODS: ExplorePeriod[] = [
-  { key: "week", label: "Semana", weeks: 1, pro: false },
-  { key: "month", label: "Mes", weeks: 4, pro: false },
-  { key: "6m", label: "6 meses", weeks: 26, pro: true },
-  { key: "12m", label: "12 meses", weeks: 52, pro: true },
-];
-/** "en la última semana", "en el último mes"… */
-const PHRASE: Record<string, string> = { week: "la última semana", month: "el último mes", "6m": "los últimos 6 meses", "12m": "los últimos 12 meses" };
-const SHORT: Record<string, string> = { week: "sem", month: "mes", "6m": "6 m", "12m": "12 m" };
-
-type Pt = { week: string; value: number };
-/** Últimas `weeks` semanas por fecha (más la semana inicial contra la que se compara). */
-function lastWeeks(series: Pt[], weeks: number) {
-  const last = series.at(-1);
-  if (!last) return [];
-  const from = new Date(Date.parse(String(last.week).slice(0, 10) + "T00:00:00Z") - weeks * 7 * 86400000).toISOString().slice(0, 10);
-  return series.filter((p) => String(p.week).slice(0, 10) >= from);
-}
-const changeOf = (v: number[]) => (v.length >= 2 && v[0] ? Math.round((v.at(-1)! / v[0] - 1) * 10000) / 100 : null);
 const signed = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}%`;
+const changeOf = (v: number[]) => (v.length >= 2 && v[0] ? (v.at(-1)! / v[0] - 1) * 100 : null);
 
-export default function ExploreScreen() {
+// react-native-web agrega "hovered" al estado de Pressable.
+const isHovered = (st: object) => !!(st as { hovered?: boolean }).hovered;
+
+export default function HomeScreen() {
   const t = useTheme();
-  const router = useRouter();
   const s = useMemo(() => styles(t), [t]);
+  const router = useRouter();
   const money = useMoney();
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
-  const [game, setGame] = useState(0);
+  const { user, ready } = useAuth();
+  const inner = Math.min(useContentWidth(), PAGE_MAX) - 32;
+  const wide = inner >= 860;
   const [data, setData] = useState<Explore | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
+  const [period, setPeriod] = useState<Period>("week");
   usePageTitle(null);
-  const [searching, setSearching] = useState(false);
-  const { user } = useAuth();
-  const [period, setPeriod] = useState("month");
-  const [pro, setPro] = useState<{ key: string; game: number; data: ExploreHistory } | null>(null);
-  const [proLocked, setProLocked] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    setLoading(true);
-    api
-      .explore(game || undefined)
-      .then((d) => { if (alive) { setData(d); setError(null); } })
-      .catch(() => { if (alive) setError("No se pudo cargar Explorar. Intenta de nuevo."); })
-      .finally(() => { if (alive) setLoading(false); });
+    setError(false);
+    api.explore().then((d) => alive && setData(d)).catch(() => alive && setError(true));
     return () => { alive = false; };
-  }, [game, reload]);
+  }, [reload]);
 
-  const periods = data?.periods ?? DEFAULT_PERIODS;
-  const sel = periods.find((p) => p.key === period) ?? periods[1];
-  const unlocked = !sel.pro || !!data?.pro_open || user?.plan === "pro";
+  // Índice de todos los juegos: las últimas 4 semanas (Mes, gratis) para la gráfica del pulso.
+  const series = (data?.index.series ?? []).map((p) => ({ week: String(p.week), value: Number(p.value) }));
+  const month = series.slice(-(WEEKS.month + 1));
+  const base = month[0]?.value;
+  const points = month.map((p) => ({ label: weekLabel(p.week), value: base ? (p.value / base) * 100 : 100 }));
+  const week = data?.index.change_1w ?? changeOf(series.slice(-2).map((p) => p.value));
+  const monthChg = data?.index.change_4w ?? changeOf(month.map((p) => p.value));
+  const lastWeek = series.at(-1)?.week;
 
-  // 6 y 12 meses: se piden aparte; la API revisa el plan y responde 403 si no es Coleccionista.
-  useEffect(() => {
-    if (!sel.pro || !unlocked) return;
-    let alive = true;
-    setProLocked(false);
-    api
-      .exploreHistory(sel.key, game || undefined)
-      .then((d) => { if (alive) setPro({ key: sel.key, game, data: d }); })
-      .catch((e) => { if (alive && e instanceof ApiError && e.status === 403) setProLocked(true); });
-    return () => { alive = false; };
-  }, [sel.key, sel.pro, unlocked, game]);
-
-  const locked = sel.pro && (!unlocked || proLocked);
-  const proData = sel.pro && !locked && pro?.key === sel.key && pro.game === game ? pro.data : null;
-  // Si el periodo está bloqueado, todo lo de abajo se queda en el mes (gratis).
-  const shown = locked ? periods.find((p) => !p.pro && p.key === "month") ?? periods[1] : sel;
-
-  const gameName = game ? data?.markets.find((m) => m.id === game)?.name : null;
-  const raw: Pt[] = proData ? proData.index.series : lastWeeks((data?.index.series ?? []).map((p) => ({ week: p.week, value: Number(p.value) })), shown.weeks);
-  // La gráfica arranca en 0% al inicio del periodo: cada punto es "cuánto cambió desde entonces".
-  const base = raw[0]?.value;
-  const points = raw.map((p) => ({ label: weekLabel(p.week), value: base ? (p.value / base) * 100 : 100 }));
-  const periodChange = changeOf(raw.map((p) => p.value));
-  const historyWeeks = proData?.history_weeks ?? data?.history_weeks ?? Math.max(0, (data?.index.series.length ?? 1) - 1);
-  const shortHistory = historyWeeks < shown.weeks;
-  const marketSeries = (m: Explore["markets"][number]) => {
-    const fromPro = proData?.markets.find((x) => x.id === m.id);
-    const s = fromPro ? fromPro.series : m.series.slice(-(shown.weeks + 1));
-    return { series: s, change: fromPro ? fromPro.change : changeOf(s) };
-  };
-
-  // Al tocar la barra se abre el buscador completo (cartas, sets y sellado) en la misma pestaña.
-  if (searching) return <CardSearch autoFocus onCancel={() => setSearching(false)} />;
+  const pad = wide ? 22 : 16;
 
   return (
     <ScrollView
@@ -126,279 +64,473 @@ export default function ExploreScreen() {
       contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={false} onRefresh={() => setReload((n) => n + 1)} />}
     >
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Pressable onPress={() => setSearching(true)} style={[s.searchBar, { flex: 1 }]} accessibilityRole="search">
-          <SearchIcon color={t.muted} size={18} />
-          <Text style={{ color: t.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>Busca cartas, sets o producto sellado…</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push("/escanear")} style={[s.searchBar, { paddingHorizontal: 12 }]} accessibilityRole="button" accessibilityLabel="Escanear carta con la cámara">
-          <CameraIcon color={t.accent} size={20} />
-        </Pressable>
-      </View>
-      <ChipRail t={t}>
-        <Chip t={t} label="Todos" active={!game} onPress={() => setGame(0)} />
-        {(data?.markets ?? []).map((m) => (
-          <Chip key={m.id} t={t} label={m.name} active={game === m.id} onPress={() => setGame(m.id)} />
-        ))}
-      </ChipRail>
-
-      {error && (
-        <Pressable onPress={() => setReload((n) => n + 1)}>
-          <Text style={s.error}>{error} Toca para reintentar.</Text>
-        </Pressable>
-      )}
-      {loading && !data && !error && <ExploreSkeleton t={t} />}
-
-      {data && (
-        <View style={{ gap: 16, opacity: loading ? 0.5 : 1 }}>
-          {/* Índice del mercado */}
-          <View style={[s.card, s.hero]}>
-            <View style={[s.heroShine, holoFill()]} />
-            <Text style={s.kicker}>Valor del mercado{gameName ? ` · ${gameName}` : " · todos los juegos"}</Text>
-
-            <View style={[s.periods, !wide && { alignSelf: "stretch" }]} accessibilityRole="tablist">
-              {periods.map((p) => {
-                const active = p.key === sel.key;
-                const lockedChip = p.pro && !data?.pro_open && user?.plan !== "pro";
-                return (
-                  <Pressable
-                    key={p.key}
-                    onPress={() => setPeriod(p.key)}
-                    accessibilityRole="tab"
-                    aria-selected={active}
-                    accessibilityLabel={lockedChip ? `${p.label}, plan Coleccionista` : p.label}
-                    style={[s.period, !wide && { flexGrow: 1, paddingHorizontal: 6 }, active && s.periodActive]}
-                  >
-                    {lockedChip && <LockIcon color={active ? t.accentText : t.muted} />}
-                    <Text style={[s.periodText, active && { color: t.accentText, fontWeight: "700" }]}>{p.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {locked ? (
-              <View style={s.lockBox}>
-                <LockIcon color={t.accent} size={22} />
-                <Text style={{ color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700", textAlign: "center" }}>
-                  La gráfica de {sel.label} es del plan Coleccionista
-                </Text>
-                <Text style={{ color: t.muted, fontSize: 13, textAlign: "center" }}>
-                  Con el plan gratis ves la última semana y el último mes.
-                </Text>
-                <Link href="/planes" asChild>
-                  <Pressable style={s.lockBtn}><Text style={{ color: t.accentText, fontWeight: "700" }}>Ver plan Coleccionista</Text></Pressable>
-                </Link>
-              </View>
-            ) : sel.pro && !proData ? (
-              <ActivityIndicator style={{ margin: 32 }} color={t.accent} />
+      {/* Pulso del mercado */}
+      <View style={[s.hero, { padding: pad }]}>
+        <View style={[s.heroGlow, glow]} />
+        <View style={[s.heroLine, holoFill()]} />
+        <View style={[wide ? s.heroRowWide : { gap: 14 }]}>
+          <View style={{ flex: wide ? 1 : undefined, gap: 12, minWidth: 0 }}>
+            <Text style={s.kicker}>
+              {user?.name ? `Hola, ${user.name.split(" ")[0]} · ` : ""}Pulso del mercado{lastWeek ? ` · ${weekLabel(lastWeek)}` : ""}
+            </Text>
+            {data ? (
+              <Text style={[s.heroTitle, { fontSize: wide ? 40 : 30, lineHeight: wide ? 46 : 36 }]}>
+                Las cartas {week === null ? "siguen igual" : week >= 0 ? "subieron" : "bajaron"}{" "}
+                {week !== null && <Text style={{ color: week >= 0 ? t.up : t.down }}>{Math.abs(week).toFixed(1)}%</Text>}
+                {week !== null ? " esta semana" : ""}
+              </Text>
             ) : (
+              <Text style={[s.heroTitle, { fontSize: wide ? 40 : 30 }]}>
+                Precios de cartas <Text style={holoText()}>en pesos</Text>
+              </Text>
+            )}
+            <Text style={s.heroSub}>
+              {monthChg !== null && data
+                ? `En el último mes el mercado ${monthChg >= 0 ? "ganó" : "perdió"} ${Math.abs(monthChg).toFixed(1)}%. Precios de ${data.markets.length || "varios"} juegos, cada lunes.`
+                : "Pokémon, Magic, One Piece, Yu-Gi-Oh! y más, actualizados cada lunes."}
+            </Text>
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <Pressable onPress={() => router.navigate("/buscar")} style={[s.search, { flex: 1 }]} accessibilityRole="search" accessibilityLabel="Buscar cartas, sets o sellado">
+                <SearchIcon color={t.muted} size={18} />
+                <Text style={{ color: t.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>Busca una carta o set…</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push("/escanear")} style={[s.scanBtn, holoFill()]} accessibilityRole="button" accessibilityLabel="Escanear carta con la cámara">
+                <CameraIcon color={t.accentText} size={20} />
+              </Pressable>
+            </View>
+          </View>
+          <View style={{ flex: wide ? 1 : undefined, minWidth: 0, gap: 6 }}>
+            {points.length >= 2 ? (
               <>
-                <View style={s.heroRow}>
-                  <Text style={[s.heroValue, periodChange !== null && { color: periodChange >= 0 ? t.up : t.down }]}>
-                    {periodChange !== null ? signed(periodChange) : "—"}
-                  </Text>
-                  <Text style={s.heroCaption}>
-                    {periodChange === null
-                      ? "Aún no hay suficientes semanas para medir el cambio."
-                      : `Del ${points[0].label} a hoy, el valor de las cartas ${periodChange >= 0 ? "subió" : "bajó"} ${Math.abs(periodChange).toFixed(1)}% (${PHRASE[shown.key] ?? shown.label}).`}
-                  </Text>
+                <View style={s.between}>
+                  <Text style={s.small}>Índice de todos los juegos · último mes</Text>
+                  {monthChg !== null && <Text style={[s.small, { color: monthChg >= 0 ? t.up : t.down, fontWeight: "700" }]}>{signed(monthChg)}</Text>}
                 </View>
                 <AreaChart
                   t={t}
                   points={points}
-                  height={wide ? 200 : 150}
+                  height={wide ? 170 : 120}
                   format={(v) => signed(v - 100)}
-                  reference={points.length ? { value: 100, label: `${points[0].label} = 0%` } : undefined}
-                  unit={points.length ? `desde el ${points[0].label}` : undefined}
+                  reference={{ value: 100, label: `${points[0].label} = 0%` }}
+                  unit={`desde el ${points[0].label}`}
                   showChange={false}
                 />
-                {shown.key === "week" && (
-                  <Text style={s.note}>Los precios se actualizan cada lunes, así que la semana compara este lunes contra el anterior.</Text>
-                )}
-                {shortHistory && shown.key !== "week" && (
-                  <Text style={s.note}>
-                    Por ahora hay {historyWeeks} {historyWeeks === 1 ? "semana" : "semanas"} de historial: la gráfica se va llenando sola cada lunes.
-                  </Text>
-                )}
               </>
-            )}
-            <Text style={s.hint}>
-              Cómo se calcula: sumamos el precio de mercado de las cartas y lo comparamos semana a semana con las mismas cartas, así un set nuevo no infla el número.{locked ? "" : " Pasa el mouse o toca la gráfica para ver cada semana."}
-            </Text>
+            ) : !error ? (
+              <Loading><Bone t={t} h={wide ? 170 : 120} r={12} /></Loading>
+            ) : null}
           </View>
+        </View>
+      </View>
 
-          {/* Mercados por juego */}
-          {!game && data.markets.length > 0 && (
-            <View style={{ gap: 8 }}>
-              <SectionTitle t={t} title="Mercados" hint={`Cuánto cambió el valor de cada juego en ${PHRASE[shown.key] ?? shown.label}. Toca uno para verlo a detalle.`} />
-              <View style={s.grid}>
-                {data.markets.map((m) => {
-                  const ms = marketSeries(m);
-                  return (
-                    <Pressable key={m.id} onPress={() => setGame(m.id)} style={[s.card, s.market, { flexBasis: wide ? "22%" : "44%" }]}>
-                      <Text style={s.marketName} numberOfLines={1}>{m.name}</Text>
-                      <Sparkline t={t} values={ms.series} width={wide ? 180 : 130} height={34} />
-                      <Delta t={t} value={ms.change} suffix={` en ${SHORT[shown.key] === "sem" ? "la semana" : SHORT[shown.key] === "mes" ? "el mes" : shown.label}`} />
-                    </Pressable>
-                  );
-                })}
+      {error && (
+        <Pressable onPress={() => setReload((n) => n + 1)}>
+          <Text style={{ color: t.down }}>No se pudieron cargar los precios. Toca para reintentar.</Text>
+        </Pressable>
+      )}
+
+      {data && <Ticker t={t} cards={[...data.gainers.slice(0, 8), ...data.losers.slice(0, 8)]} />}
+
+      {/* Tu colección + mapa de calor de los juegos */}
+      <View style={wide ? s.split : { gap: 16 }}>
+        <View style={wide ? { flex: 1, minWidth: 0 } : undefined}>
+          {ready && (user ? <PortfolioCard t={t} /> : <JoinCard t={t} />)}
+        </View>
+        {data && data.markets.length > 0 && (
+          <View style={[s.panel, wide && { flex: 2, minWidth: 0 }]}>
+            <View style={s.between}>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={s.h2}>Termómetro por juego</Text>
+                <Text style={s.small}>Verde sube, rojo baja; más intenso, más movimiento.</Text>
               </View>
+              <Segmented t={t} value={period} onChange={setPeriod} options={[{ key: "week", label: "Semana" }, { key: "month", label: "Mes" }]} />
             </View>
-          )}
-
-          {/* Listas de cartas */}
-          <Text style={s.legend}>
-            En cada carta: la línea es su precio de las últimas 8 semanas y el % es cuánto cambió (sem = contra la semana pasada, 4 sem = contra hace un mes, vs prom. = contra su promedio de 8 semanas).
-          </Text>
-          <View style={[s.columns, wide && s.columnsWide]}>
-            {CARD_SECTIONS.map((sec) => {
-              const items = data[sec.key].slice(0, ROWS);
-              if (!items.length) return null;
-              return (
-                <View key={sec.key} style={[s.card, s.section, wide && s.half]}>
-                  <SectionTitle t={t} title={sec.title} hint={sec.hint} />
-                  {items.map((c, i) => (
-                    <CardRow key={c.id} t={t} s={s} rank={i + 1} c={c} price={money(c.market)} metric={sec.metric(c)} metricLabel={sec.metricLabel} showGame={!game} />
-                  ))}
-                </View>
-              );
-            })}
-            <SetSection t={t} s={s} wide={wide} title="Sets en tendencia" hint="Sets con valor total de $500 USD o más que más subieron esta semana." sets={data.hot_sets} money={money} />
-            <SetSection t={t} s={s} wide={wide} title="Lanzamientos recientes" hint="Los sets más nuevos y cuánto vale el set completo." sets={data.new_sets} money={money} showDate />
+            <Heatmap t={t} markets={data.markets} period={period} />
           </View>
+        )}
+      </View>
 
-          <Text style={s.disclaimer}>
-            Datos de precios de mercado actualizados cada semana. Rendimientos pasados no garantizan resultados futuros. No es consejo financiero.
-          </Text>
-          <LegalLinks center />
+      {/* Cartas que más suben y bajan */}
+      {data ? (
+        <View style={wide ? s.split : { gap: 16 }}>
+          <Shelf t={t} title="Las que más suben" hint="vs. semana pasada" tone="up" cards={data.gainers} width={wide ? (inner - 16) / 2 : inner} wide={wide} money={money} />
+          <Shelf t={t} title="Las que más bajan" hint="vs. semana pasada" tone="down" cards={data.losers} width={wide ? (inner - 16) / 2 : inner} wide={wide} money={money} />
+        </View>
+      ) : !error ? (
+        <Loading style={{ flexDirection: "row", gap: 12 }}>
+          {[0, 1, 2, 3].map((i) => <Bone key={i} t={t} w={128} h={230} r={14} />)}
+        </Loading>
+      ) : null}
+
+      {/* Podio y sets nuevos */}
+      {data && (
+        <View style={wide ? s.split : { gap: 16 }}>
+          {data.valuable.length >= 3 && <Podium t={t} cards={data.valuable.slice(0, 3)} money={money} wide={wide} />}
+          {data.new_sets.length > 0 && <NewSets t={t} sets={data.new_sets} money={money} wide={wide} />}
         </View>
       )}
+
+      {/* Puerta a Explorar */}
+      <Link href="/explorar" asChild>
+        <Pressable style={StyleSheet.flatten([s.panel, s.exploreCta])}>
+          <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
+            <Text style={s.h2}>Todas las gráficas en Explorar</Text>
+            <Text style={s.small}>Índice por juego, tendencias, cartas debajo de su promedio, valores estables y más listas.</Text>
+          </View>
+          {data && <Sparkline t={t} values={series.slice(-9).map((p) => p.value)} width={90} height={36} />}
+          <Text style={{ color: t.accent, fontSize: 22 }}>›</Text>
+        </Pressable>
+      </Link>
+
+      <Text style={s.disclaimer}>Precios de mercado actualizados cada semana. No es consejo financiero.</Text>
+      <LegalLinks center />
     </ScrollView>
   );
 }
 
-function SectionTitle({ t, title, hint }: { t: Theme; title: string; hint: string }) {
+/** Cinta que corre sola con las cartas que más se movieron (en la web; en la app se desliza con el dedo). */
+function Ticker({ t, cards }: { t: Theme; cards: ExploreCard[] }) {
+  const items = cards.filter((c) => c.ret_1w !== null);
+  const [still] = useState(() => Platform.OS !== "web" || (typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches));
+  if (!items.length) return null;
+  const row = (copy: number) =>
+    items.map((c) => (
+      <Link key={`${copy}-${c.id}`} href={`/card/${c.id}`} asChild>
+        <Pressable style={tk.item} accessibilityLabel={`${c.name}, ${signed(c.ret_1w!)}`}>
+          <CardImage url={c.image_url} style={tk.img} />
+          <Text style={{ color: t.text, fontSize: 13, fontWeight: "600", maxWidth: 170 }} numberOfLines={1}>{c.name}</Text>
+          <Text style={{ color: c.ret_1w! >= 0 ? t.up : t.down, fontSize: 13, fontWeight: "700" }}>
+            {c.ret_1w! >= 0 ? "▲" : "▼"} {Math.abs(c.ret_1w!).toFixed(1)}%
+          </Text>
+        </Pressable>
+      </Link>
+    ));
+  const frame = { backgroundColor: t.card, borderColor: t.border };
+  if (still) {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[tk.band, frame]} contentContainerStyle={tk.track}>
+        {row(0)}
+      </ScrollView>
+    );
+  }
+  // Dos copias seguidas y la animación recorre la mitad: así la vuelta no se nota. Se detiene con el mouse encima.
+  const anim = {
+    animationKeyframes: [{ "0%": { transform: "translateX(0)" }, "100%": { transform: "translateX(-50%)" } }],
+    animationDuration: `${Math.max(30, items.length * 4)}s`,
+    animationTimingFunction: "linear",
+    animationIterationCount: "infinite",
+  } as object;
   return (
-    <View style={{ gap: 2, marginBottom: 4 }}>
-      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "700" }}>{title}</Text>
-      <Text style={{ color: t.muted, fontSize: 12 }}>{hint}</Text>
+    <View style={[tk.band, frame]} accessibilityLabel="Cartas que más se movieron esta semana">
+      <View style={[tk.track, { width: "max-content" } as object, anim]} {...({ dataSet: { ticker: "1" } } as object)}>
+        {row(0)}
+        {row(1)}
+      </View>
     </View>
   );
 }
 
-function Delta({ t, value, suffix = "" }: { t: Theme; value: number | null; suffix?: string }) {
-  if (value === null) return <Text style={{ color: t.muted, fontSize: 12 }}>—</Text>;
+const tk = StyleSheet.create({
+  band: { borderWidth: 1, borderRadius: 999, overflow: "hidden" },
+  track: { flexDirection: "row", alignItems: "center", gap: 22, paddingHorizontal: 14, paddingVertical: 8 },
+  item: { flexDirection: "row", alignItems: "center", gap: 8 },
+  img: { width: 20, height: 28, borderRadius: 2 },
+});
+
+/** Botones de periodo (Semana / Mes). */
+function Segmented<K extends string>({ t, value, onChange, options }: { t: Theme; value: K; onChange: (k: K) => void; options: { key: K; label: string }[] }) {
   return (
-    <Text style={{ color: value >= 0 ? t.up : t.down, fontSize: 12, fontWeight: "600" }}>
-      {pct(value)}
-      <Text style={{ color: t.muted, fontWeight: "400" }}>{suffix}</Text>
-    </Text>
+    <View style={{ flexDirection: "row", backgroundColor: t.raised, borderRadius: 999, padding: 3, gap: 2 }} accessibilityRole="tablist">
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" aria-selected={on}
+            style={{ paddingHorizontal: 12, paddingVertical: 5, borderRadius: 999, backgroundColor: on ? t.accent : "transparent" }}>
+            <Text style={{ color: on ? t.accentText : t.text, fontSize: 12, fontWeight: on ? "700" : "500" }}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
-function CardRow({
-  t, s, rank, c, price, metric, metricLabel, showGame,
-}: {
-  t: Theme; s: ReturnType<typeof styles>; rank: number; c: ExploreCard; price: string;
-  metric: number | null; metricLabel: string; showGame: boolean;
-}) {
-  // En celular la mini gráfica se quita para que se lea el nombre completo de la carta.
-  const narrow = useWindowDimensions().width < 480;
+/** Mosaicos por juego pintados según cuánto se movió su valor: un mapa de calor del mercado. */
+function Heatmap({ t, markets, period }: { t: Theme; markets: Explore["markets"]; period: Period }) {
+  const router = useRouter();
+  // Se mide a sí mismo: el ancho real ya descuenta bordes y relleno del panel.
+  const [width, setWidth] = useState(0);
+  const cols = Math.max(2, Math.min(4, Math.floor((width + 8) / 150)));
+  const tile = Math.floor((width - 8 * (cols - 1)) / cols);
+  const rows = markets.map((m) => {
+    const series = m.series.slice(-(WEEKS[period] + 1));
+    const change = period === "week" ? m.change_1w ?? changeOf(series) : changeOf(series);
+    return { ...m, series, change };
+  });
   return (
-    <Link href={`/card/${c.id}`} asChild>
-      <Pressable style={s.row}>
-        <Text style={s.rank}>{rank}</Text>
-        <CardImage url={c.image_url} style={s.thumb} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.name} numberOfLines={narrow ? 2 : 1}>{c.name}</Text>
-          <Text style={s.muted} numberOfLines={1}>
-            {showGame ? `${c.game_name} · ` : ""}{c.set_name}
-          </Text>
-          {c.sub_type && c.sub_type !== "Normal" && <Text style={s.small} numberOfLines={1}>{c.sub_type}</Text>}
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }} onLayout={(e) => setWidth(Math.floor(e.nativeEvent.layout.width))}>
+      {width > 0 && rows.map((m) => {
+        const c = m.change ?? 0;
+        // Intensidad: 0% casi neutro, 8% o más color lleno.
+        const a = 0.08 + Math.min(1, Math.abs(c) / 8) * 0.42;
+        const bg = m.change === null ? t.raised : c >= 0 ? `rgba(75, 227, 164, ${a.toFixed(2)})` : `rgba(255, 111, 142, ${a.toFixed(2)})`;
+        return (
+          <Pressable
+            key={m.id}
+            onPress={() => router.navigate(`/explorar?game=${m.id}`)}
+            accessibilityRole="link"
+            accessibilityLabel={`${m.name}: ${m.change === null ? "sin datos" : signed(c)}`}
+            style={(st) => [hm.tile, { width: tile, backgroundColor: bg, borderColor: isHovered(st) ? t.text : "rgba(255,255,255,0.06)" }]}
+          >
+            <Text style={{ color: t.text, fontSize: 12, fontWeight: "600" }} numberOfLines={1}>{m.name}</Text>
+            <Text style={{ color: t.text, fontFamily: t.display, fontSize: 22, letterSpacing: -0.5 }}>{m.change === null ? "—" : signed(c)}</Text>
+            <Sparkline t={{ ...t, up: "#EFFFF8", down: "#FFE9EE" }} values={m.series} width={tile - 20} height={22} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const hm = StyleSheet.create({
+  tile: { borderRadius: 12, borderWidth: 1, padding: 10, gap: 2, overflow: "hidden" },
+});
+
+/** Repisa de cartas grandes: deslizable en celular, en cuadrícula en pantallas anchas. */
+function Shelf({ t, title, hint, tone, cards, width, wide, money }: {
+  t: Theme; title: string; hint: string; tone: "up" | "down"; cards: ExploreCard[]; width: number; wide: boolean;
+  money: ReturnType<typeof useMoney>;
+}) {
+  const [measured, setMeasured] = useState(0);
+  if (!cards.length) return null;
+  const color = tone === "up" ? t.up : t.down;
+  width = measured || width - 34;
+  // En ancho: tantas como quepan en 1 fila (mín. 3). En celular: tarjetas de 128 px que se deslizan.
+  const cols = wide ? Math.max(3, Math.floor((width + 10) / 140)) : 0;
+  const cardW = wide ? Math.floor((width - 10 * (cols - 1)) / cols) : 128;
+  const list = wide ? cards.slice(0, cols) : cards.slice(0, 10);
+  const tiles = list.map((c, i) => (
+    <Link key={c.id} href={`/card/${c.id}`} asChild>
+      <Pressable style={StyleSheet.flatten([sh.card, { width: cardW, backgroundColor: t.raised }])}>
+        <View style={{ width: "100%", aspectRatio: 0.72 }}>
+          <CardImage url={c.image_url} style={{ width: "100%", height: "100%", borderRadius: 6 }} alt={c.name} />
+          <View style={[sh.rank, { backgroundColor: t.bg }]}><Text style={{ color: t.text, fontFamily: t.display, fontSize: 12 }}>{i + 1}</Text></View>
         </View>
-        {!narrow && <Sparkline t={t} values={c.spark} width={64} height={26} />}
-        <View style={s.priceCol}>
-          <Text style={s.price}>{price}</Text>
-          <Delta t={t} value={metric} suffix={` ${metricLabel}`} />
+        <View style={[sh.badge, { backgroundColor: color }]}>
+          <Text style={{ color: t.accentText, fontFamily: t.display, fontSize: 13 }}>{c.ret_1w === null ? "—" : signed(c.ret_1w)}</Text>
         </View>
+        <Text style={{ color: t.text, fontSize: 12, fontWeight: "600", minHeight: 30 }} numberOfLines={2}>{c.name}</Text>
+        <Text style={{ color: t.text, fontFamily: t.display, fontSize: 13 }} numberOfLines={1}>{money(c.market)}</Text>
+        <Text style={{ color: t.muted, fontSize: 11 }} numberOfLines={1}>{c.game_name}</Text>
+      </Pressable>
+    </Link>
+  ));
+  return (
+    <View style={[panelStyle(t), wide && { flex: 1, minWidth: 0 }]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+        <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18, flexShrink: 1 }}>{title}</Text>
+        <Text style={{ color: t.muted, fontSize: 12, marginLeft: "auto" }}>{hint}</Text>
+      </View>
+      {wide ? (
+        <View style={{ flexDirection: "row", gap: 10 }} onLayout={(e) => setMeasured(Math.floor(e.nativeEvent.layout.width))}>{tiles}</View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, alignItems: "flex-start" }}>
+          {tiles}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+const sh = StyleSheet.create({
+  card: { borderRadius: 12, padding: 8, gap: 4, borderWidth: 1, borderColor: "transparent" },
+  badge: { alignSelf: "flex-start", borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginTop: 2 },
+  rank: { position: "absolute", top: 4, left: 4, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", opacity: 0.88 },
+});
+
+/** Las 3 cartas más caras en un podio: la más cara al centro y más alta. */
+function Podium({ t, cards, money, wide }: { t: Theme; cards: ExploreCard[]; money: ReturnType<typeof useMoney>; wide: boolean }) {
+  const order = [1, 0, 2];
+  const steps = [64, 92, 44];
+  const medal = ["#C9D1E0", "#FFD27A", "#E3A274"];
+  return (
+    <View style={[panelStyle(t), wide && { flex: 1, minWidth: 0 }]}>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18 }}>Las joyas de la semana</Text>
+      <Text style={{ color: t.muted, fontSize: 12 }}>Las cartas con mayor precio de mercado.</Text>
+      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 8 }}>
+        {order.map((idx, col) => {
+          const c = cards[idx];
+          return (
+            <Link key={c.id} href={`/card/${c.id}`} asChild>
+              <Pressable style={{ flex: 1, alignItems: "center", gap: 6, minWidth: 0 }}>
+                <View style={{ width: idx === 0 ? "86%" : "72%", maxWidth: idx === 0 ? 150 : 124, aspectRatio: 0.72 }}>
+                  <CardImage url={c.image_url} style={{ width: "100%", height: "100%", borderRadius: 6 }} alt={c.name} />
+                </View>
+                <Text style={{ color: t.text, fontSize: 12, fontWeight: "600", textAlign: "center" }} numberOfLines={2}>{c.name}</Text>
+                <View style={{ alignSelf: "stretch", height: steps[col], borderTopLeftRadius: 10, borderTopRightRadius: 10, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: t.raised, borderTopWidth: 3, borderTopColor: medal[idx] }}>
+                  <Text style={{ color: medal[idx], fontFamily: t.display, fontSize: 20 }}>{idx + 1}</Text>
+                  <Text style={{ color: t.text, fontFamily: t.display, fontSize: 12 }} numberOfLines={1}>{money(c.market, { compact: true })}</Text>
+                </View>
+              </Pressable>
+            </Link>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Lanzamientos recientes con su portada. */
+function NewSets({ t, sets, money, wide }: { t: Theme; sets: ExploreSet[]; money: ReturnType<typeof useMoney>; wide: boolean }) {
+  const list = sets.slice(0, wide ? 6 : 8);
+  const tile = (x: ExploreSet, w?: number) => (
+    <Link key={x.id} href={`/set/${x.id}`} asChild>
+      <Pressable style={StyleSheet.flatten([ns.tile, { backgroundColor: t.raised }, w ? { width: w } : { flexBasis: "30%", flexGrow: 1, maxWidth: "33%" }])}>
+        <SetBanner t={t} banner={x.banner_url} fallback={x.top_image} code={x.name.slice(0, 3)} style={ns.banner} />
+        <Text style={{ color: t.text, fontSize: 13, fontWeight: "600" }} numberOfLines={1}>{x.name}</Text>
+        <Text style={{ color: t.muted, fontSize: 11 }} numberOfLines={1}>
+          {x.game_name}{x.published_on ? ` · ${weekLabel(x.published_on)}` : ""}
+        </Text>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 4 }}>
+          <Text style={{ color: t.text, fontFamily: t.display, fontSize: 13 }} numberOfLines={1}>{money(x.value, { compact: true })}</Text>
+          {x.change_pct !== null && (
+            <Text style={{ color: x.change_pct >= 0 ? t.up : t.down, fontSize: 12, fontWeight: "700" }}>{signed(x.change_pct)}</Text>
+          )}
+        </View>
+      </Pressable>
+    </Link>
+  );
+  return (
+    <View style={[panelStyle(t), wide && { flex: 1, minWidth: 0 }]}>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18 }}>Recién salidos</Text>
+      <Text style={{ color: t.muted, fontSize: 12 }}>Los sets más nuevos y cuánto vale el set completo.</Text>
+      {wide ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{list.map((x) => tile(x))}</View>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+          {list.map((x) => tile(x, 200))}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+const ns = StyleSheet.create({
+  tile: { borderRadius: 12, padding: 8, gap: 3, borderWidth: 1, borderColor: "transparent" },
+  banner: { width: "100%", aspectRatio: 3 / 2, borderRadius: 8, marginBottom: 4 },
+});
+
+/** Resumen de tu colección: valor, cambio de la semana y su línea del último mes. */
+function PortfolioCard({ t }: { t: Theme }) {
+  const money = useMoney();
+  const [p, setP] = useState<Portfolio | null>(null);
+  const [h, setH] = useState<PortfolioHistory | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api.portfolio("all").then((r) => alive && setP(r)).catch(() => {});
+    api.portfolioHistory(4, "all").then((r) => alive && setH(r)).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const sum = p?.summary;
+  const values = (h?.points ?? []).map((x) => Number(x.value));
+  const movers = (p?.items ?? []).filter((i) => i.change_pct !== null && i.market).sort((a, b) => Math.abs(b.change_pct!) - Math.abs(a.change_pct!)).slice(0, 3);
+  return (
+    <Link href="/portafolio" asChild>
+      <Pressable style={StyleSheet.flatten([panelStyle(t), { gap: 6 }])}>
+        <Text style={{ color: t.accent, fontSize: 11, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" }}>Tu colección</Text>
+        {!sum ? (
+          <Loading style={{ gap: 8 }}><Bone t={t} w={180} h={32} /><Bone t={t} h={60} r={10} /></Loading>
+        ) : sum.items === 0 ? (
+          <>
+            <Text style={{ color: t.text, fontFamily: t.display, fontSize: 22 }}>Aún no tienes cartas</Text>
+            <Text style={{ color: t.muted, fontSize: 13 }}>Busca o escanea tus cartas y aquí verás cuánto vale tu colección cada semana.</Text>
+          </>
+        ) : (
+          <>
+            <Text style={{ color: t.text, fontFamily: t.display, fontSize: 32, letterSpacing: -0.8 }} numberOfLines={1} adjustsFontSizeToFit>{money(sum.value)}</Text>
+            <Text style={{ color: t.muted, fontSize: 13 }}>
+              {sum.cards.toLocaleString("es-MX")} cartas ·{" "}
+              {sum.change_pct === null ? "sin cambio aún" : <Text style={{ color: sum.change_pct >= 0 ? t.up : t.down, fontWeight: "700" }}>{signed(sum.change_pct)} esta semana</Text>}
+            </Text>
+            {values.length >= 2 && <AreaLine t={t} values={values} />}
+            {movers.length > 0 && (
+              <View style={{ gap: 6, marginTop: 4 }}>
+                {movers.map((m) => (
+                  <View key={m.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <CardImage url={m.image_url} style={{ width: 22, height: 30, borderRadius: 2 }} />
+                    <Text style={{ color: t.text, fontSize: 12, flex: 1 }} numberOfLines={1}>{m.name}</Text>
+                    <Text style={{ color: m.change_pct! >= 0 ? t.up : t.down, fontSize: 12, fontWeight: "700" }}>{signed(m.change_pct!)}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </>
+        )}
+        <Text style={{ color: t.accent, fontSize: 13, fontWeight: "600", marginTop: 4 }}>Ver mi portafolio ›</Text>
       </Pressable>
     </Link>
   );
 }
 
-function SetSection({
-  t, s, wide, title, hint, sets, money, showDate,
-}: {
-  t: Theme; s: ReturnType<typeof styles>; wide: boolean; title: string; hint: string; sets: ExploreSet[];
-  money: ReturnType<typeof useMoney>; showDate?: boolean;
-}) {
-  if (!sets.length) return null;
+/** Línea del valor de tu colección que se ajusta al ancho de la tarjeta. */
+function AreaLine({ t, values }: { t: Theme; values: number[] }) {
+  const [w, setW] = useState(0);
   return (
-    <View style={[s.card, s.section, wide && s.half]}>
-      <SectionTitle t={t} title={title} hint={hint} />
-      {sets.slice(0, ROWS).map((st) => (
-        <Link key={st.id} href={`/set/${st.id}`} asChild>
-        <Pressable style={s.row}>
-          <CardImage url={st.top_image} style={s.thumb} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.name} numberOfLines={2}>{st.name}</Text>
-            <Text style={s.muted} numberOfLines={1}>
-              {st.game_name} · {st.cards} cartas{showDate && st.published_on ? ` · ${weekLabel(st.published_on)} ${st.published_on.slice(0, 4)}` : ""}
-            </Text>
-            {st.top_name && <Text style={s.small} numberOfLines={1}>Top: {st.top_name}</Text>}
-          </View>
-          <View style={s.priceCol}>
-            <Text style={s.price}>{money(st.value, { compact: true })}</Text>
-            <Delta t={t} value={st.change_pct} suffix=" sem" />
-          </View>
-        </Pressable>
-        </Link>
-      ))}
+    <View onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: 56 }}>
+      {w > 0 && <Sparkline t={t} values={values} width={w} height={56} />}
     </View>
   );
 }
 
+/** Sin sesión: invitación a crear cuenta con una pila de cartas foil. */
+function JoinCard({ t }: { t: Theme }) {
+  const router = useRouter();
+  return (
+    <View style={[panelStyle(t), { overflow: "hidden", gap: 10 }]}>
+      <View style={{ flexDirection: "row", height: 74, marginBottom: 4 }}>
+        {[-14, 0, 14].map((r, i) => (
+          <View key={r} style={{ width: 50, height: 70, borderRadius: 7, marginLeft: i ? -18 : 0, transform: [{ rotate: `${r}deg` }], borderWidth: 2, borderColor: t.card, ...holoFill(), opacity: 0.6 + i * 0.2 }} />
+        ))}
+      </View>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 22 }}>¿Cuánto vale tu colección?</Text>
+      <Text style={{ color: t.muted, fontSize: 13 }}>Agrega tus cartas y ve su valor en pesos cada semana, con alertas de precio.</Text>
+      <Pressable onPress={() => router.push("/portafolio?modo=registro")} style={[{ borderRadius: 999, paddingVertical: 11, alignItems: "center" }, holoFill()]}>
+        <Text style={{ color: t.accentText, fontWeight: "700" }}>Crear cuenta gratis</Text>
+      </Pressable>
+      <Pressable onPress={() => router.push("/portafolio?modo=entrar")} style={{ alignItems: "center", paddingVertical: 4 }}>
+        <Text style={{ color: t.text, fontSize: 13 }}>Ya tengo cuenta · <Text style={{ color: t.accent, fontWeight: "700" }}>Entrar</Text></Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const panelStyle = (t: Theme) => ({ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.border, padding: 16, gap: 10 });
+
+// Brillo foil difuminado detrás del pulso (solo web).
+const glow = (Platform.OS === "web" ? { backgroundImage: HOLO_GRADIENT, filter: "blur(70px)", opacity: 0.18 } : { opacity: 0 }) as object;
+
 const styles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.screen },
-    content: { padding: 16, paddingBottom: 40, gap: 16, maxWidth: PAGE_MAX, width: "100%", alignSelf: "center" },
-    chips: { gap: 8, alignItems: "center" },
-    searchBar: {
-      flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: t.card, borderWidth: 1, borderColor: t.border,
+    content: { padding: 16, paddingBottom: 32, gap: 16, maxWidth: PAGE_MAX, width: "100%", alignSelf: "center" },
+    hero: { backgroundColor: t.card, borderRadius: 22, borderWidth: 1, borderColor: "#3A3160", overflow: "hidden" },
+    heroGlow: { position: "absolute", top: -80, right: -60, width: 320, height: 220, borderRadius: 160 },
+    heroLine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
+    heroRowWide: { flexDirection: "row", gap: 28, alignItems: "center" },
+    kicker: { color: t.accent, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
+    heroTitle: { color: t.text, fontFamily: t.display, letterSpacing: -1 },
+    heroSub: { color: t.muted, fontSize: 14, lineHeight: 20 },
+    search: {
+      flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border,
       borderRadius: 999, paddingHorizontal: 14, paddingVertical: 12,
     },
-    card: { backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.border, padding: 16, gap: 8 },
-    kicker: { color: t.accent, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
-    heroRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
-    heroValue: { color: t.text, fontFamily: t.display, fontSize: 40, fontWeight: "700", letterSpacing: -1 },
-    hero: { overflow: "hidden", paddingTop: 18, borderColor: "#3A3160" },
-    heroShine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
-    heroCaption: { color: t.muted, fontSize: 13, flex: 1, minWidth: 180 },
-    periods: { flexDirection: "row", gap: 4, backgroundColor: t.raised, borderRadius: 999, padding: 3, alignSelf: "flex-start" },
-    period: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
-    periodActive: { backgroundColor: t.accent },
-    periodText: { color: t.text, fontSize: 13 },
-    lockBox: { alignItems: "center", gap: 8, paddingVertical: 28, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1, borderColor: t.border, borderStyle: "dashed" },
-    lockBtn: { backgroundColor: t.accent, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, marginTop: 4 },
-    note: { color: t.muted, fontSize: 12, fontStyle: "italic" },
-    legend: { color: t.muted, fontSize: 12, marginBottom: -8 },
-    hint: { color: t.muted, fontSize: 12 },
-    grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-    market: { padding: 12, gap: 6, flexGrow: 1, minWidth: 0 },
-    marketName: { color: t.text, fontFamily: t.display, fontSize: 14, fontWeight: "700" },
-    between: { flexDirection: "row", justifyContent: "space-between" },
-    columns: { gap: 16 },
-    columnsWide: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
-    section: { gap: 4 },
-    half: { width: "49.2%" },
-    row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border },
-    rank: { color: t.muted, fontFamily: t.display, fontSize: 13, width: 16, textAlign: "center" },
-    thumb: { width: 36, height: 50, borderRadius: 3 },
-    name: { color: t.text, fontSize: 14, fontWeight: "600" },
-    muted: { color: t.muted, fontSize: 12 },
-    small: { color: t.muted, fontSize: 11 },
-    priceCol: { alignItems: "flex-end", minWidth: 92, gap: 2 },
-    price: { color: t.text, fontFamily: t.display, fontSize: 14, fontWeight: "700" },
-    error: { color: t.down },
-    disclaimer: { color: t.muted, fontSize: 11, textAlign: "center", marginTop: 8 },
+    scanBtn: { borderRadius: 999, width: 48, alignItems: "center", justifyContent: "center" },
+    between: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" },
+    small: { color: t.muted, fontSize: 12 },
+    h2: { color: t.text, fontFamily: t.display, fontSize: 18 },
+    panel: panelStyle(t),
+    split: { flexDirection: "row", gap: 16, alignItems: "stretch" },
+    exploreCta: { flexDirection: "row", alignItems: "center", gap: 14 },
+    disclaimer: { color: t.muted, fontSize: 11, textAlign: "center" },
   });
+

@@ -1,12 +1,13 @@
 // Piezas compartidas de búsqueda y portafolio: fila de lista, tarjeta de cuadrícula y selector de vista.
 import type { ReactNode } from "react";
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { CardImage } from "@/components/card-image";
 import { ChangeBadge } from "@/components/chip";
 import { CheckIcon, GridIcon, ListIcon } from "@/components/icons";
 import type { Theme } from "@/theme";
 import { pressed } from "@/lib/a11y";
+import { useContentWidth } from "@/lib/layout";
 
 export type ViewMode = "list" | "grid";
 const KEY = "micolector.view";
@@ -32,7 +33,7 @@ export function saveViewMode(v: ViewMode) {
 /** Columnas y ancho de cada tarjeta de la cuadrícula (el contenido mide hasta 900 px, con 16 px a cada lado y 8 entre tarjetas). */
 /** `reserved`: ancho ocupado por otra columna (p. ej. la barra de filtros a la derecha). */
 export function useGridColumns(reserved = 0) {
-  const { width } = useWindowDimensions();
+  const width = useContentWidth();
   const inner = Math.min(width - reserved, 900) - 32;
   const cols = Math.max(2, Math.min(5, Math.floor(inner / 165)));
   return { cols, tileWidth: Math.floor((inner - 8 * (cols - 1)) / cols) };

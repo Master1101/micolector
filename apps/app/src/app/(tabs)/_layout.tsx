@@ -3,7 +3,6 @@ import { Tabs } from "expo-router";
 import { Platform, View } from "react-native";
 import { CurrencyToggle } from "@/components/currency-toggle";
 import { AccountMenu, Logo, useIsWide } from "@/components/top-nav";
-import { ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useTheme } from "@/theme";
 
 export default function TabsLayout() {
@@ -12,10 +11,11 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenLayout={Platform.OS === "web" ? ({ children, navigation }) => <FocusGate navigation={navigation}>{children}</FocusGate> : undefined}
+      // La barra de abajo es BottomNav (en el _layout de la raíz): así también se ve en cartas, sets y cuenta.
+      tabBar={() => null}
       screenOptions={{
         // Web ancha: el menú superior reemplaza encabezado y pestañas.
         headerShown: !wide,
-        tabBarStyle: wide ? { display: "none" } : { backgroundColor: t.card, borderTopColor: t.border },
         headerStyle: { backgroundColor: t.card },
         headerShadowVisible: false,
         headerTitleStyle: { fontFamily: t.display },
@@ -26,23 +26,13 @@ export default function TabsLayout() {
             <AccountMenu t={t} compact />
           </View>
         ),
-        tabBarActiveTintColor: t.accent,
-        tabBarInactiveTintColor: t.muted,
         sceneStyle: { backgroundColor: t.screen },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{ title: "Explorar", headerTitle: () => <Logo t={t} size={19} />, tabBarIcon: ({ color }) => <ExploreIcon color={String(color)} /> }}
-      />
-      <Tabs.Screen
-        name="buscar"
-        options={{ title: "Buscar", tabBarIcon: ({ color }) => <SearchIcon color={String(color)} /> }}
-      />
-      <Tabs.Screen
-        name="portafolio"
-        options={{ title: "Portafolio", tabBarIcon: ({ color }) => <PortfolioIcon color={String(color)} /> }}
-      />
+      <Tabs.Screen name="index" options={{ title: "Inicio", headerTitle: () => <Logo t={t} size={19} /> }} />
+      <Tabs.Screen name="explorar" options={{ title: "Explorar" }} />
+      <Tabs.Screen name="buscar" options={{ title: "Buscar" }} />
+      <Tabs.Screen name="portafolio" options={{ title: "Portafolio" }} />
     </Tabs>
   );
 }

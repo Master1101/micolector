@@ -51,7 +51,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
   return (
     <View style={{ gap: 10 }}>
       <Breadcrumbs t={t} items={[
-        { label: "Explorar", href: "/" },
+        { label: "Inicio", href: "/" },
         { label: set.game_name, href: `/buscar?game=${set.game_id}` },
         { label: set.name },
       ]} />

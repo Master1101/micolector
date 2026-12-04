@@ -2,6 +2,7 @@
 // Busca cartas y producto sellado, sugiere sets, muestra lista o cuadrícula y permite elegir varias para el portafolio.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { useContentWidth } from "@/lib/layout";
 import { Link, useRouter } from "expo-router";
 import { Chip } from "@/components/chip";
 import { GameChips } from "@/components/game-chips";
@@ -66,6 +67,7 @@ export function CardSearch({
   const router = useRouter();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
+  const contentWidth = useContentWidth();
   // En pantallas anchas los filtros viven en una barra a la derecha, siempre visibles.
   const wide = width >= WIDE;
   const narrowGrid = useGridColumns();
@@ -111,7 +113,7 @@ export function CardSearch({
   const query = useMemo<SearchFilters>(() => ({ ...filters, q: term, sort, kind }), [filters, term, sort, kind]);
   const browsing = !locked && !term && mode === "sets";
   // Ancho útil de la lista para los mosaicos de juegos y sets (sin barra de filtros mientras se ven sets).
-  const inner = Math.min(width, wide ? PAGE_MAX : 900) - 32;
+  const inner = Math.min(contentWidth, wide ? PAGE_MAX : 900) - 32;
 
   // Cambiar tipo, orden u otro filtro es pedir cartas: se sale de la vista de sets.
   const update = (patch: Partial<SearchFilters>) => {

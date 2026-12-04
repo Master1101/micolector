@@ -137,7 +137,7 @@ test("olvidé mi contraseña responde sin revelar si la cuenta existe", async ()
 });
 
 test("páginas públicas abren sin errores", async () => {
-  for (const path of ["/", "/buscar", "/planes", "/privacidad", "/terminos", "/ayuda", "/set/980001", "/no-existe"]) {
+  for (const path of ["/", "/explorar", "/buscar", "/planes", "/privacidad", "/terminos", "/ayuda", "/set/980001", "/no-existe"]) {
     await go(path);
     await page.waitForLoadState("networkidle").catch(() => {});
     assert.ok(!(await text("Algo salió mal").count()), `${path} mostró la pantalla de error`);

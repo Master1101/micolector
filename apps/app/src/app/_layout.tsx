@@ -5,10 +5,12 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { Platform, Pressable, Text, View } from "react-native";
 import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
+import { BottomNav } from "@/components/bottom-nav";
 import { HeaderBack } from "@/components/header-back";
 import { InstallBanner } from "@/components/install-banner";
 import { TopNav, useIsWide } from "@/components/top-nav";
 import { reportError, trackView, watchErrors } from "@/lib/api";
+import { NAV_WIDE } from "@/lib/layout";
 import { AuthProvider } from "@/lib/auth";
 import { CurrencyProvider } from "@/lib/currency";
 import { registerServiceWorker } from "@/lib/pwa";
@@ -82,6 +84,7 @@ function RootStack() {
         <meta name="theme-color" content={t.bg} />
       </Head>
       <StatusBar style="light" />
+      <View style={{ flex: 1 }}>
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: t.card },
@@ -110,7 +113,10 @@ function RootStack() {
         <Stack.Screen name="restablecer" options={{ title: "Nueva contraseña" }} />
         <Stack.Screen name="olvide" options={{ title: "Olvidé mi contraseña" }} />
       </Stack>
-      <InstallBanner bottom={wide ? 16 : 72} />
+      <InstallBanner bottom={16} />
+      </View>
+      {/* Celular y ventanas angostas: barra de abajo siempre visible, en todas las pantallas. */}
+      {!wide && <BottomNav />}
     </ThemeProvider>
   );
 }
@@ -123,6 +129,13 @@ function injectWebStyles(t: Theme) {
   if (Platform.OS !== "web" || typeof document === "undefined" || document.getElementById("holo-css")) return;
   const css = `
     html, body { background-color: ${t.bg}; color-scheme: dark; }
+    /* Alto real de la pantalla en celular (sin la barra del navegador): así la barra de abajo no queda tapada. */
+    @supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
+    /* En celular y ventanas angostas las listas no muestran barra de desplazamiento: no roba ancho a las cuadrículas. */
+    @media (max-width: ${NAV_WIDE - 1}px) {
+      * { scrollbar-width: none; }
+      *::-webkit-scrollbar { display: none; }
+    }
     body {
       background-image:
         radial-gradient(900px 520px at 8% -8%, rgba(179,157,255,0.16), transparent 62%),
@@ -140,6 +153,9 @@ function injectWebStyles(t: Theme) {
     a:hover img { transform: translateY(-2px) scale(1.04); filter: drop-shadow(0 8px 14px rgba(179,157,255,0.28)); }
     @media (prefers-reduced-motion: reduce) { a img { transition: none; } a:hover img { transform: none; } }
   `;
+  // viewport-fit=cover deja leer el área segura del iPhone (env(safe-area-inset-bottom)) para la barra de abajo.
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp && !/viewport-fit/.test(vp.getAttribute("content") ?? "")) vp.setAttribute("content", `${vp.getAttribute("content")}, viewport-fit=cover`);
   const style = document.createElement("style");
   style.id = "holo-css";
   style.textContent = css;

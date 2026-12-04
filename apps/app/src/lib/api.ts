@@ -275,6 +275,8 @@ export interface ExploreCard {
 export interface ExploreSet {
   id: number; name: string; published_on: string | null; game_name: string; value: number;
   change_pct: number | null; cards: number; top_image: string | null; top_name: string | null;
+  /** Portada de TCGplayer (puede no existir). */
+  banner_url?: string | null;
 }
 
 export interface ExplorePeriod { key: string; label: string; weeks: number; pro: boolean }
