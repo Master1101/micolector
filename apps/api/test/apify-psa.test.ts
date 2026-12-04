@@ -71,6 +71,10 @@ test("guarda las ventas por carta y grado, y el precio PSA 10 sale en la ficha",
   const stats = await importApify(items, { label: "prueba" });
   assert.equal(stats.cards, 1);
   assert.equal(stats.written, 1);
+  // Volver a cargar el mismo dataset reemplaza lo de Apify (no se salta por "más nuevo").
+  const again = await importApify(items, { label: "prueba" });
+  assert.equal(again.written, 1);
+  assert.equal(again.skippedNewer, 0);
   const g = await getGraded(ALT);
   const psa10 = g!.grades.find((x) => x.grade === "psa10")!;
   assert.equal(psa10.status, "ok");
