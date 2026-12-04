@@ -97,6 +97,10 @@ test("portafolio: agregar varias, sumar, valor total, cambiar y borrar", async (
   assert.equal(pf.summary.cards, 5);
   assert.equal(pf.summary.change_pct, 1.83);
 
+  // La ficha ve dónde está esta carta y en qué variantes.
+  const held = (await app.inject({ url: "/portfolio/card/990101", headers: auth(token) })).json();
+  assert.deepEqual(held.items.map((i: { sub_type: string; quantity: number }) => `${i.sub_type}:${i.quantity}`).sort(), ["Holofoil:2", "Normal:1"]);
+  assert.equal((await app.inject({ url: "/portfolio/card/990101" })).statusCode, 401);
   assert.equal((await app.inject({ method: "PATCH", url: `/portfolio/items/${holo.id}`, headers: auth(token), payload: { quantity: 0 } })).statusCode, 400);
   await app.inject({ method: "PATCH", url: `/portfolio/items/${holo.id}`, headers: auth(token), payload: { quantity: 5 } });
   await app.inject({ method: "DELETE", url: `/portfolio/items/${pf.items.find((i: { product_id: number }) => i.product_id === 990102).id}`, headers: auth(token) });

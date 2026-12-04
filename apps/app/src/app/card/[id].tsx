@@ -25,7 +25,8 @@ export default function CardScreen() {
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   // En celular la foto va sola en su renglón: el cuadro de PSA baja debajo del precio para no esconderlo.
-  const stacked = useWindowDimensions().width < 600;
+  const width = useWindowDimensions().width;
+  const stacked = width < 600;
   usePageTitle(card ? `${card.name}${card.number ? ` ${card.number}` : ""} · ${card.set_name}` : null);
 
   useEffect(() => {
@@ -44,7 +45,13 @@ export default function CardScreen() {
 
   return (
     <ScrollView contentContainerStyle={s.page}>
-      <Stack.Screen options={{ title: card.name }} />
+      {/* En celular el nombre largo se corta con "…" en vez de ensanchar la página. */}
+      <Stack.Screen options={{
+        title: card.name,
+        headerTitle: () => (
+          <Text numberOfLines={1} style={{ color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "600", maxWidth: width - 120 }}>{card.name}</Text>
+        ),
+      }} />
       <Breadcrumbs t={t} items={[
         { label: "Explorar", href: "/" },
         { label: card.game_name, href: `/buscar?game=${card.game_id}` },
@@ -65,7 +72,7 @@ export default function CardScreen() {
           </Text>
 
           {raw.length > 0 && <View style={s.priceBox}>
-            <Text style={s.label}>Precio actual: {main?.source === "ebay" ? "eBay, últimas 3 ventas" : "TCGplayer"}</Text>
+            <Text style={s.label}>Precio actual</Text>
             <Text style={s.bigPrice}>{money(main?.market)}</Text>
             {main && main.sub_type !== "Normal" && <Text style={s.muted}>{main.sub_type}</Text>}
             {main?.change_pct != null && main.market_prev != null && (
@@ -75,16 +82,10 @@ export default function CardScreen() {
               </View>
             )}
           </View>}
-          {JP_ONLY_GAMES.has(card.game_id) ? (
-            <EbayBox t={t} card={card} lang="jp" />
-          ) : (
-            <>
-              <EbayBox t={t} card={card} lang="en" />
-              {JP_GAMES.has(card.game_id) && <EbayBox t={t} card={card} lang="jp" />}
-            </>
-          )}
-          {stacked && <GradedBox t={t} card={card} />}
           <AddToPortfolio t={t} productId={card.id} prices={raw} defaultSubType={main?.sub_type} />
+          <SalesBox t={t} card={card}
+            langs={JP_ONLY_GAMES.has(card.game_id) ? ["jp"] : JP_GAMES.has(card.game_id) ? ["en", "jp"] : ["en"]} />
+          {stacked && <GradedBox t={t} card={card} />}
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={main?.market} />
           {card.extended?.jp_name && <Text style={s.small}>Nombre japonés: {card.extended.jp_name}</Text>}
           {updated && <Text style={s.small}>Actualizado: {updated} · precio de mercado en USD{currency === "MXN" && rate ? `, convertido a $${rate.toFixed(2)} MXN por dólar` : ""}</Text>}
@@ -111,11 +112,6 @@ export default function CardScreen() {
 
       <History t={t} card={card} subType={main?.sub_type} />
 
-      {card.tcgplayer_url && (
-        <Pressable onPress={() => Linking.openURL(card.tcgplayer_url!)} style={s.link}>
-          <Text style={{ color: t.accent }}>Ver en TCGplayer ↗</Text>
-        </Pressable>
-      )}
       {card.extended?.source_url && (
         <Pressable onPress={() => Linking.openURL(card.extended.source_url)} style={s.link}>
           <Text style={{ color: t.accent }}>Ver en la lista oficial de cartas ↗</Text>
@@ -125,8 +121,21 @@ export default function CardScreen() {
   );
 }
 
-/** Ventas de eBay de la carta en un idioma (en = versión en inglés, jp = versión japonesa). Si fallan, la ficha sigue igual. */
-function EbayBox({ t, card, lang }: { t: Theme; card: Card; lang: "en" | "jp" }) {
+/** Últimas ventas de la carta en un solo cuadro: una columna por versión (inglés y japonesa) que se apilan en celular. */
+function SalesBox({ t, card, langs }: { t: Theme; card: Card; langs: ("en" | "jp")[] }) {
+  const s = useMemo(() => styles(t), [t]);
+  return (
+    <View style={s.priceBox}>
+      <Text style={s.label}>Últimas ventas</Text>
+      <View style={s.salesCols}>
+        {langs.map((lang) => <SalesColumn key={lang} t={t} card={card} lang={lang} titled={langs.length > 1} />)}
+      </View>
+    </View>
+  );
+}
+
+/** Ventas de la carta en un idioma (en = versión en inglés, jp = versión japonesa). Si fallan, la ficha sigue igual. */
+function SalesColumn({ t, card, lang, titled }: { t: Theme; card: Card; lang: "en" | "jp"; titled: boolean }) {
   const s = useMemo(() => styles(t), [t]);
   const money = useMoney();
   const [ebay, setEbay] = useState<EbaySales | null>(null);
@@ -136,12 +145,12 @@ function EbayBox({ t, card, lang }: { t: Theme; card: Card; lang: "en" | "jp" })
   }, [card.id, lang]);
   const jp = lang === "jp";
   return (
-    <View style={s.priceBox}>
-      <Text style={s.label}>eBay{jp ? " versión japonesa" : ""}: últimas {ebay?.sales.length || 3} ventas</Text>
+    <View style={s.salesCol}>
+      {titled && <Text style={s.colTitle}>{jp ? "Versión japonesa" : "Versión en inglés"}</Text>}
       {ebay?.status === "ok" && ebay.avg != null ? (
         <>
-          <Text style={s.bigPrice}>{money(ebay.avg)}</Text>
-          <Text style={s.small}>Precio medio de lo vendido, sin certificadas ni lotes{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
+          <Text style={s.midPrice}>{money(ebay.avg)}</Text>
+          <Text style={s.small}>Precio medio de las últimas {ebay.sales.length || 3}, sin certificadas ni lotes{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
           {ebay.sales.map((sale, i) => (
             <Text key={i} style={s.small} numberOfLines={1}>
               {money(sale.price)}{sale.date ? ` · ${sale.date}` : ""} · {sale.title}
@@ -151,23 +160,18 @@ function EbayBox({ t, card, lang }: { t: Theme; card: Card; lang: "en" | "jp" })
       ) : (
         <Text style={s.small}>
           {ebay?.status === "none"
-            ? `No encontramos ventas recientes de esta carta${jp ? " en japonés" : ""} en eBay.`
-            : "Estamos juntando las ventas recientes de eBay de esta carta. Mientras, revisa la búsqueda:"}
+            ? `No encontramos ventas recientes de esta carta${jp ? " en japonés" : ""}.`
+            : "Estamos juntando las ventas recientes de esta carta. Mientras, revisa la búsqueda:"}
         </Text>
       )}
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
-        <Pressable onPress={() => Linking.openURL(ebayUrl(card, true, lang))} style={s.outButton}>
-          <Text style={s.outText}>Vendidas en eBay ↗</Text>
-        </Pressable>
-        <Pressable onPress={() => Linking.openURL(ebayUrl(card, false, lang))} style={s.outButton}>
-          <Text style={s.outText}>En venta en eBay ↗</Text>
-        </Pressable>
-      </View>
+      <Pressable onPress={() => Linking.openURL(ebayUrl(card, true, lang))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
+        <Text style={s.outText}>Ver vendidas ↗</Text>
+      </Pressable>
     </View>
   );
 }
 
-/** Cuadro bajo la foto: precio de la carta certificada PSA por grado (mediana de sus últimas 3 ventas en eBay). */
+/** Cuadro bajo la foto: precio de la carta certificada PSA por grado (mediana de sus últimas 3 ventas). */
 function GradedBox({ t, card }: { t: Theme; card: Card }) {
   const s = useMemo(() => styles(t), [t]);
   const money = useMoney();
@@ -195,10 +199,10 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
       ))}
       <Text style={s.small}>
         {priced.length > 0
-          ? "Mediana de las últimas 3 ventas en eBay de cada grado, solo PSA."
+          ? "Mediana de las últimas 3 ventas de cada grado, solo PSA."
           : psa10?.status === "none"
             ? "No encontramos ventas recientes de esta carta en PSA 10."
-            : "Estamos juntando las ventas de PSA 10 en eBay. Si guardas la carta como PSA en tu portafolio, también buscamos su grado."}
+            : "Estamos juntando las ventas de PSA 10. Si guardas la carta como PSA en tu portafolio, también buscamos su grado."}
       </Text>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
         {["PSA 10", "PSA 9"].map((g) => (
@@ -231,7 +235,7 @@ function OtherVersions({ t, card }: { t: Theme; card: Card }) {
     <View style={s.section}>
       <Text style={s.h2}>{jp ? "Versión japonesa" : "Versión en inglés"}</Text>
       <Text style={s.small}>
-        {jp ? "La misma carta impresa en Japón (foto de la lista oficial japonesa). Su precio sale de las ventas en eBay de la versión japonesa." : "La misma carta en su edición en inglés, con precio de TCGplayer."}
+        {jp ? "La misma carta impresa en Japón (foto de la lista oficial japonesa). Su precio sale de las ventas recientes de la versión japonesa." : "La misma carta en su edición en inglés."}
       </Text>
       <View style={s.versions}>
         {ov.cards.map((c) => (
@@ -344,6 +348,11 @@ const styles = (t: Theme) =>
     versionImage: { width: 128, height: 178, borderRadius: 8 },
     versionName: { color: t.text, fontSize: 13, fontWeight: "600" },
     versionPrice: { color: t.text, fontSize: 13, fontWeight: "700" },
+    // Últimas ventas: dos columnas lado a lado; si no caben (celular) se apilan.
+    salesCols: { flexDirection: "row", flexWrap: "wrap", columnGap: 20, rowGap: 14, marginTop: 4 },
+    salesCol: { flexGrow: 1, flexBasis: 220, minWidth: 0, gap: 2 },
+    colTitle: { color: t.text, fontWeight: "700", fontSize: 13 },
+    midPrice: { color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" },
     outButton: { borderWidth: 1, borderColor: t.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: t.bg },
     outText: { color: t.accent, fontWeight: "600", fontSize: 13 },
   });

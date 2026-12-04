@@ -60,7 +60,7 @@ test("buscar la carta y abrir su ficha", async () => {
   await page.getByPlaceholder(/Busca/i).first().fill("dragon de prueba");
   await text(CARD_NAME).first().click();
   await page.waitForURL(new RegExp(`/card/${CARD}`));
-  await text("Precio actual: TCGplayer").waitFor();
+  await text("Precio actual").waitFor();
 });
 
 test("agregar la carta al portafolio", async () => {
