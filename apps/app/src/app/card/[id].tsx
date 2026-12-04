@@ -183,6 +183,7 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
   const lang = data?.lang ?? (JP_ONLY_GAMES.has(card.game_id) ? "jp" : "en");
   const priced = data?.grades.filter((g) => g.status === "ok" && g.avg != null) ?? [];
   const psa10 = data?.grades.find((g) => g.grade === "psa10");
+  const searchable = ["PSA 10", "PSA 9"].filter((label) => !priced.some((g) => g.label === label));
   return (
     <View style={[s.priceBox, s.graded]}>
       <Text style={s.h2}>Gradeadas (PSA)</Text>
@@ -204,13 +205,16 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
             ? "No encontramos ventas recientes de esta carta en PSA 10."
             : "Estamos juntando las ventas de PSA 10. Si guardas la carta como PSA en tu portafolio, también buscamos su grado."}
       </Text>
-      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
-        {["PSA 10", "PSA 9"].map((g) => (
-          <Pressable key={g} onPress={() => Linking.openURL(ebayUrl(card, true, lang, g))} style={s.outButton}>
-            <Text style={s.outText}>{g} vendidas ↗</Text>
-          </Pressable>
-        ))}
-      </View>
+      {/* Botón de buscar en eBay solo para los grados que aún no tienen precio (si ya hay PSA 10, no se muestra el de PSA 10). */}
+      {searchable.length > 0 && (
+        <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+          {searchable.map((g) => (
+            <Pressable key={g} onPress={() => Linking.openURL(ebayUrl(card, true, lang, g))} style={s.outButton}>
+              <Text style={s.outText}>{g} vendidas ↗</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
