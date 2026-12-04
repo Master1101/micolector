@@ -46,7 +46,7 @@ export function numbersIn(title: string): string[] {
   return [...out];
 }
 
-export interface Candidate { id: number; game_id: number; name: string; number: string; set_name: string }
+export interface Candidate { id: number; game_id: number; name: string; number: string; set_name: string; set_code?: string | null }
 
 const DBS = /dragon ball super|\bDBS\b/gi;
 const SUPER_ALT = /\bsuper\s*(alt(ernate)?\.?\s?art|parallel|aa)\b|\bSAA\b|\bSPR\b/i;
@@ -66,6 +66,32 @@ function tagWords(name: string) {
 const baseWords = (name: string) =>
   name.replace(/\([^()]*\)/g, " ").replace(/\s-\s.*$/, " ").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !/^\d+$/.test(w));
 
+/** Quita del título el nombre del set ("Manga Booster 02"): si no, "manga" se confunde con la versión manga de la carta. */
+function withoutSet(title: string, setName: string) {
+  const esc = setName.replace(/^[A-Z0-9_-]+:\s*/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*");
+  return title.replace(new RegExp(esc, "ig"), " ").replace(/manga\s*booster(\s*\d+)?/gi, " ");
+}
+
+/** Texto para el filtro de siempre: sin el set y, si la carta es la versión de aniversario, sin "anniversary"
+ *  (ese filtro lo toma como reimpresión). */
+function forKeep(title: string, c: Candidate) {
+  const t = withoutSet(title, c.set_name);
+  return /anniversary/i.test(c.name) ? t.replace(/\d*(st|nd|rd|th)?\s*anniv(ersary)?\.?/gi, " ") : t;
+}
+
+/** Texto de la etiqueta PSA leído con OCR, corregido: "STO1" -> "ST01", "4OTH" -> "40TH"; "SB02JP" marca japonesa. */
+export function normalizeLabel(label: string) {
+  let t = label.replace(/(?<=[A-Z0-9])O(?=\d)|(?<=\d)O/g, "0")
+    // La etiqueta a veces sale pegada: "SECRETRARE-SUPERALTART", "ALTERNATEART", "1STANNIVERSARY".
+    .replace(/SUPER\s*ALT(ERNATE)?\s*ART/gi, " SUPER ALT ART ")
+    .replace(/(?<!SUPER )ALT(ERNATE)?\s*ART/gi, (m) => ` ${/ERNATE/i.test(m) ? "ALTERNATE" : "ALT"} ART `)
+    .replace(/SECRET\s*RARE/gi, " SECRET RARE ")
+    .replace(/(\d(?:ST|ND|RD|TH))\s*ANNIV/gi, "$1 ANNIV")
+    .replace(/\s+/g, " ").trim();
+  if (/JP\b/.test(t) && !/\bjapanese\b/i.test(t)) t += " JAPANESE";
+  return t;
+}
+
 /**
  * La carta de la venta entre las que tienen su número, o null si no queda una sola.
  * Filtro de siempre (keepSale: idioma, grado, alterna/normal, reimpresión) + el título debe traer alguna palabra del
@@ -78,13 +104,22 @@ export function pickProduct(title: string, lang: Lang, grade: Grade, candidates:
   const has = (w: string) => ` ${t} `.includes(` ${w} `) || t.includes(w);
   const superAlt = SUPER_ALT.test(title.replace(DBS, " "));
   const ok = candidates
-    .filter((c) => hasNumber(title, c.number) && keepSale(title, lang, c.name, c.set_name, c.number, grade))
+    .filter((c) => hasNumber(title, c.number) && keepSale(forKeep(title, c), lang, c.name, c.set_name, c.number, grade))
     .filter((c) => /super alternate art|super parallel/i.test(c.name) === superAlt)
     .filter((c) => !/\(alternate art \d+\)/i.test(c.name)) // alterna 2, 3...: el título no las distingue
     .filter((c) => { const b = baseWords(c.name); return b.length === 0 || b.some(has); })
     .map((c) => ({ c, ...tagWords(c.name) }))
     .filter(({ required }) => required.every(has))
-    .map((x) => ({ c: x.c, score: x.required.length * 100 + x.optional.filter(has).length * 10 + words(x.c.set_name).filter(has).length }));
+    .map((x) => {
+      // Set: palabras que están suman, las que faltan restan un poco ("Manga Booster 01" gana a "... Release Event Cards");
+      // el código del set ("SB01", "FB05") en el texto suma más.
+      const sw = words(x.c.set_name.replace(/^[A-Z0-9_-]+:\s*/, ""));
+      const setScore = sw.filter(has).length - 0.5 * sw.filter((w) => !has(w)).length
+        + (x.c.set_code && new RegExp(`(^|[^a-z0-9])${x.c.set_code.toLowerCase().replace(/[^a-z0-9]/g, "")}([^a-z0-9]|jp|$)`).test(t.replace(/\s+/g, " ")) ? 2 : 0);
+      // Alterna con alterna: suma cuando el título y la carta coinciden (el filtro no lo revisa en las "Special ...").
+      const alt = ALT_TAG.test(x.c.name) === /\balt(ernate)?\.?\s?art\b|\bparallel\b|\baa\b/i.test(title) ? 5 : 0;
+      return { c: x.c, score: x.required.length * 100 + x.optional.filter(has).length * 10 + alt + setScore };
+    });
   if (ok.length === 0) return null;
   const best = Math.max(...ok.map((x) => x.score));
   const top = ok.filter((x) => x.score === best);
@@ -109,15 +144,33 @@ export function toSale(item: ApifyItem): (Sale & { ended: string }) | null {
 const JP_WORDS = /\b(japan|japanese|jpn|jp|japon[eé]s)\b|japon[eé]s|日本/i;
 
 export interface ImportStats {
-  items: number; valid: number; matched: number; noNumber: number; noMatch: number; ambiguousOrOther: number;
+  items: number; valid: number; matched: number; byPhoto: number; photosRead: number; noNumber: number; noMatch: number; ambiguousOrOther: number;
   cards: number; written: number; skippedNewer: number;
-  sample: { title: string; product_id: number; name: string; grade: string }[];
+  sample: { title: string; product_id: number; name: string; grade: string; photo?: boolean }[];
 }
 
-/** Empata y (si no es prueba) guarda. Las ventas de una carta van de la más reciente a la más vieja. */
-export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; label?: string } = {}): Promise<ImportStats> {
-  const stats: ImportStats = { items: items.length, valid: 0, matched: 0, noNumber: 0, noMatch: 0, ambiguousOrOther: 0, cards: 0, written: 0, skippedNewer: 0, sample: [] };
-  type Row = { sale: Sale & { ended: string }; grade: Grade; lang: Lang; games: [number, number | null]; numbers: string[] };
+/** Lee la etiqueta PSA de la foto del anuncio (texto de la etiqueta, o null si no se pudo). */
+export type LabelReader = (photoUrl: string) => Promise<string | null>;
+
+/** Foto del anuncio, solo si es de eBay (i.ebayimg.com): no se descarga nada de otros sitios. */
+export function photoOf(item: ApifyItem & { fullResThumbnailUrl?: unknown; thumbnailUrl?: unknown }): string | null {
+  for (const u of [item.fullResThumbnailUrl, item.thumbnailUrl]) {
+    if (typeof u !== "string") continue;
+    try { if (new URL(u).hostname === "i.ebayimg.com") return u; } catch { /* no es URL */ }
+  }
+  return null;
+}
+
+type Outcome = { product: Candidate; lang: Lang } | "noNumber" | "noMatch" | "ambiguous";
+
+/**
+ * Empata y (si no es prueba) guarda. Primero con el título; las que no empatan y tienen foto se leen con OCR
+ * (la etiqueta PSA trae número, nombre y versión: "#SB01-023 SON GOKU ALTERNATE ART") y se vuelve a intentar con
+ * etiqueta + título. Las ventas de una carta van de la más reciente a la más vieja.
+ */
+export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; label?: string; readLabel?: LabelReader; onMiss?: (m: { title: string; label: string | null; reason: string }) => void } = {}): Promise<ImportStats> {
+  const stats: ImportStats = { items: items.length, valid: 0, matched: 0, byPhoto: 0, photosRead: 0, noNumber: 0, noMatch: 0, ambiguousOrOther: 0, cards: 0, written: 0, skippedNewer: 0, sample: [] };
+  type Row = { sale: Sale & { ended: string }; grade: Grade; games: [number, number | null]; photo: string | null };
   const rows: Row[] = [];
   const seen = new Set<string>();
   for (const it of items) {
@@ -129,39 +182,59 @@ export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; 
     if (id && seen.has(id)) continue;
     if (id) seen.add(id);
     stats.valid++;
-    const numbers = numbersIn(sale.title);
-    if (numbers.length === 0) { stats.noNumber++; continue; }
-    const lang: Lang = JP_WORDS.test(sale.title) && games[1] ? "jp" : "en";
-    rows.push({ sale, grade, lang, games, numbers });
+    rows.push({ sale, grade, games, photo: photoOf(it as never) });
   }
 
-  // Candidatas de una vez: todas las cartas con esos números en esos juegos.
-  const allNumbers = [...new Set(rows.flatMap((r) => r.numbers))];
-  const allGames = [...new Set(rows.flatMap((r) => [r.games[0], ...(r.games[1] ? [r.games[1]] : [])]))];
-  const byNumber = new Map<string, Candidate[]>();
-  if (allNumbers.length) {
-    const { rows: cands } = await pool.query<Candidate>(
-      `select p.id, p.game_id, p.name, p.number, s.name as set_name from products p join sets s on s.id = p.set_id
-       where p.is_card and p.game_id = any($1::int[]) and upper(p.number) = any($2::text[])`,
-      [allGames, allNumbers],
-    );
-    for (const c of cands) {
-      const k = `${c.game_id}|${c.number.toUpperCase()}`;
-      byNumber.set(k, [...(byNumber.get(k) ?? []), c]);
+  // Cartas por juego y número, consultadas una vez por par.
+  const cache = new Map<string, Candidate[]>();
+  async function candidates(game: number, numbers: string[]) {
+    const missing = numbers.filter((n) => !cache.has(`${game}|${n}`));
+    if (missing.length) {
+      const { rows: cands } = await pool.query<Candidate>(
+        `select p.id, p.game_id, p.name, p.number, s.name as set_name, s.abbreviation as set_code from products p join sets s on s.id = p.set_id
+         where p.is_card and p.game_id = $1 and upper(p.number) = any($2::text[])`,
+        [game, missing],
+      );
+      for (const n of missing) cache.set(`${game}|${n}`, []);
+      for (const c of cands) cache.get(`${game}|${c.number.toUpperCase()}`)?.push(c);
     }
+    return numbers.flatMap((n) => cache.get(`${game}|${n}`) ?? []);
+  }
+  async function resolve(text: string, r: Row): Promise<Outcome> {
+    const numbers = numbersIn(text);
+    if (numbers.length === 0) return "noNumber";
+    const lang: Lang = JP_WORDS.test(text) && r.games[1] ? "jp" : "en";
+    const cands = await candidates(lang === "jp" ? r.games[1]! : r.games[0], numbers);
+    if (cands.length === 0) return "noMatch";
+    const p = pickProduct(text, lang, r.grade, cands);
+    return p ? { product: p, lang } : "ambiguous";
   }
 
   const groups = new Map<string, { product_id: number; lang: Lang; grade: Grade; sales: (Sale & { ended: string })[] }>();
   for (const r of rows) {
-    const game = r.lang === "jp" ? r.games[1]! : r.games[0];
-    const cands = r.numbers.flatMap((n) => byNumber.get(`${game}|${n}`) ?? []);
-    if (cands.length === 0) { stats.noMatch++; continue; }
-    const p = pickProduct(r.sale.title, r.lang, r.grade, cands);
-    if (!p) { stats.ambiguousOrOther++; continue; }
+    let out = await resolve(r.sale.title, r);
+    let photo = false;
+    let labelText: string | null = null;
+    if (typeof out === "string" && r.photo && opts.readLabel) {
+      const label = await opts.readLabel(r.photo).catch(() => null);
+      labelText = label;
+      if (label) {
+        stats.photosRead++;
+        // La etiqueta va primero: su número manda si el título trae otro.
+        const second = await resolve(`${normalizeLabel(label)} ${r.sale.title}`, r);
+        if (typeof second !== "string") { out = second; photo = true; }
+      }
+    }
+    if (typeof out === "string") opts.onMiss?.({ title: r.sale.title, label: labelText, reason: out });
+    if (out === "noNumber") { stats.noNumber++; continue; }
+    if (out === "noMatch") { stats.noMatch++; continue; }
+    if (out === "ambiguous") { stats.ambiguousOrOther++; continue; }
     stats.matched++;
-    if (stats.sample.length < 40) stats.sample.push({ title: r.sale.title, product_id: p.id, name: p.name, grade: r.grade });
-    const k = `${p.id}|${r.lang}|${r.grade}`;
-    const g = groups.get(k) ?? { product_id: p.id, lang: r.lang, grade: r.grade, sales: [] };
+    if (photo) stats.byPhoto++;
+    const p = out.product;
+    if (stats.sample.length < 60 && (photo || stats.sample.length < 20)) stats.sample.push({ title: r.sale.title, product_id: p.id, name: p.name, grade: r.grade, photo });
+    const k = `${p.id}|${out.lang}|${r.grade}`;
+    const g = groups.get(k) ?? { product_id: p.id, lang: out.lang, grade: r.grade, sales: [] };
     g.sales.push(r.sale);
     groups.set(k, g);
   }

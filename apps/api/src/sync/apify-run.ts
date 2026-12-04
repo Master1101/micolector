@@ -1,14 +1,16 @@
 // Carga ventas PSA de un dataset de Apify (vendidas de eBay). Uso:
 //   npm run apify -w api -- --url "https://api.apify.com/v2/datasets/<id>/items?format=json&clean=true[&signature=...]" [--dry]
 //   npm run apify -w api -- --file ventas.json [--dry]
+// --sin-fotos no lee las etiquetas PSA de las fotos (más rápido, empata menos).
 // --dry solo cuenta cuántas empatan y muestra ejemplos, sin escribir en la base.
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { pool } from "../db.js";
 import { migrate } from "../migrate.js";
 import { type ApifyItem, importApify } from "./apify-psa.js";
+import { createLabelReader } from "./psa-label.js";
 
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
-const url = arg("--url"), file = arg("--file"), dry = process.argv.includes("--dry");
+const url = arg("--url"), file = arg("--file"), dry = process.argv.includes("--dry"), noPhotos = process.argv.includes("--sin-fotos");
 
 let items: unknown;
 if (url) {
@@ -30,8 +32,11 @@ if (!Array.isArray(items)) throw new Error("El dataset no es una lista de ventas
 
 await migrate();
 const label = url ? new URL(url).pathname.split("/")[3] : file!;
-const stats = await importApify(items as ApifyItem[], { dryRun: dry, label });
+const readLabel = noPhotos ? undefined : await createLabelReader({ cacheFile: process.env.APIFY_LABEL_CACHE });
+const misses: { title: string; label: string | null; reason: string }[] = [];
+const stats = await importApify(items as ApifyItem[], { dryRun: dry, label, readLabel, onMiss: (m) => misses.push(m) });
+if (process.env.APIFY_MISSES) await writeFile(process.env.APIFY_MISSES, JSON.stringify(misses, null, 1));
 const { sample, ...rest } = stats;
 console.log(dry ? "Prueba (no se escribió nada):" : "Listo:", rest);
-for (const s of sample.slice(0, Number(process.env.APIFY_SAMPLE ?? 15))) console.log(`  ${s.grade} #${s.product_id} ${s.name}  <=  ${s.title}`);
+for (const s of sample.slice(0, Number(process.env.APIFY_SAMPLE ?? 15))) console.log(`  ${s.photo ? "[foto] " : ""}${s.grade} #${s.product_id} ${s.name}  <=  ${s.title}`);
 await pool.end();
