@@ -1,0 +1,37 @@
+# Carga ventas de cartas PSA desde un dataset de Apify (actor de vendidas de eBay) a la base: empata cada venta con
+# la carta (número + versión + idioma) y guarda la mediana de las últimas 3 por grado, igual que la extensión de eBay.
+# Primero corre con "prueba" para ver cuántas empatan; luego sin prueba para escribir.
+name: Precios PSA desde Apify
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "URL del dataset de Apify (https://api.apify.com/v2/datasets/<id>/items?...)"
+        required: true
+      prueba:
+        description: "Solo contar, sin escribir en la base"
+        type: boolean
+        default: true
+
+concurrency:
+  group: apify-psa
+  cancel-in-progress: false
+
+jobs:
+  apify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace api --include-workspace-root
+      - name: Cargar ventas PSA
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATASET_URL: ${{ inputs.url }}
+          PRUEBA: ${{ inputs.prueba && '--dry' || '' }}
+        run: npm run apify -w api -- --url "$DATASET_URL" $PRUEBA

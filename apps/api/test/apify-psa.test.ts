@@ -1,0 +1,81 @@
+// Ventas PSA de un dataset de Apify: empate con nuestras cartas y guardado como las de la extensión de eBay.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { pool } from "../src/db.js";
+import { migrate } from "../src/migrate.js";
+import { getGraded } from "../src/ebay.js";
+import { gradeFromTitle, importApify, numbersIn, pickProduct, type Candidate } from "../src/sync/apify-psa.js";
+
+const SET = 990950, SET2 = 990951, BASE = 990950, ALT = 990951, SUPER = 990952, TP = 990953, OTHER = 990954;
+
+async function cleanup() {
+  await pool.query("delete from products where set_id = any($1::int[])", [[SET, SET2]]);
+  await pool.query("delete from sets where id = any($1::int[])", [[SET, SET2]]);
+}
+before(async () => {
+  await migrate();
+  await cleanup();
+  await pool.query("insert into sets (id, game_id, name, published_on) values ($1, 80, 'FB99: Prueba', '2099-01-01'), ($2, 80, 'Tournament Pack 99', '2099-02-01')", [SET, SET2]);
+  await pool.query(
+    `insert into products (id, game_id, set_id, name, number, rarity, is_card) values
+     ($1, 80, $6, 'Gogeta', 'FB99-122', 'SCR', true),
+     ($2, 80, $6, 'Gogeta (Alternate Art)', 'FB99-122', 'SCR', true),
+     ($3, 80, $6, 'Gogeta (Super Alternate Art)', 'FB99-122', 'SCR', true),
+     ($4, 80, $7, 'Gogeta - FB99-122 (Tournament Pack 99)', 'FB99-122', 'SCR', true),
+     ($5, 80, $6, 'Vegeta', 'FB99-001', 'R', true)`,
+    [BASE, ALT, SUPER, TP, OTHER, SET, SET2],
+  );
+});
+after(async () => { await cleanup(); await pool.end(); });
+
+test("número y grado salen del título", () => {
+  assert.deepEqual(numbersIn("PSA 10 #FB99-122 Gogeta Alt Art"), ["FB99-122"]);
+  assert.deepEqual(numbersIn("Son Goku FS11-07 PSA 10"), ["FS11-07"]);
+  assert.deepEqual(numbersIn("Charizard 4/102 PSA 9"), ["4/102"]);
+  assert.deepEqual(numbersIn("Gogeta PSA 10 Gem Mint"), []);
+  assert.equal(gradeFromTitle("Gogeta PSA 10 Gem Mint"), "psa10");
+  assert.equal(gradeFromTitle("Gogeta PSA GEM MINT 10"), "psa10");
+  assert.equal(gradeFromTitle("Gogeta PSA 9"), "psa9");
+  assert.equal(gradeFromTitle("Gogeta BGS 10 like PSA 10"), null);
+  assert.equal(gradeFromTitle("Gogeta raw"), null);
+});
+
+test("elige la versión: normal, alterna, super alterna y promo; no adivina", () => {
+  const c = (id: number, name: string, set = "FB99: Prueba"): Candidate => ({ id, game_id: 80, name, number: "FB99-122", set_name: set });
+  const all = [c(BASE, "Gogeta"), c(ALT, "Gogeta (Alternate Art)"), c(SUPER, "Gogeta (Super Alternate Art)"), c(TP, "Gogeta - FB99-122 (Tournament Pack 99)", "Tournament Pack 99")];
+  const pick = (t: string) => pickProduct(t, "en", "psa10", all)?.id ?? null;
+  assert.equal(pick("Gogeta FB99-122 SCR PSA 10"), BASE);
+  assert.equal(pick("Dragon Ball Super Gogeta FB99-122 Alt Art PSA 10"), ALT);
+  assert.equal(pick("Gogeta FB99-122 Super Alt Art PSA 10"), SUPER);
+  assert.equal(pick("Gogeta FB99-122 Tournament Pack Winner PSA 10"), TP);
+  assert.equal(pick("Vegeta FB99-122 PSA 10"), null); // el nombre no coincide
+  assert.equal(pick("Gogeta FB99-122 PSA 10 Japanese"), null); // en inglés no entran japonesas
+  assert.equal(pick("Gogeta FB99-122 PSA 9"), null); // otro grado
+});
+
+test("guarda las ventas por carta y grado, y el precio PSA 10 sale en la ficha", async () => {
+  const items = [
+    { title: "Gogeta FB99-122 Alt Art PSA 10", soldPrice: "100.00", soldCurrency: "USD", endedAt: "2026-12-01", itemId: "1", keyword: "dragon ball fusion world psa 10" },
+    { title: "Gogeta FB99-122 Alternate Art PSA 10", soldPrice: "120.00", soldCurrency: "USD", endedAt: "2026-12-03", itemId: "2", keyword: "dragon ball fusion world psa 10" },
+    { title: "Gogeta FB99-122 Alternate Art PSA 10", soldPrice: "120.00", soldCurrency: "USD", endedAt: "2026-12-03", itemId: "2", keyword: "dragon ball fusion world psa 10" }, // repetida
+    { title: "Gogeta FB99-122 AA PSA 10", soldPrice: "90.00", soldCurrency: "USD", endedAt: "2026-11-20", itemId: "3", keyword: "dragon ball fusion world psa 10" },
+    { title: "Gogeta Alt Art PSA 10", soldPrice: "500", soldCurrency: "USD", endedAt: "2026-12-02", itemId: "4", keyword: "dragon ball fusion world psa 10" }, // sin número
+    { title: "Gogeta FB99-122 Alt Art PSA 10", soldPrice: "80", soldCurrency: "EUR", endedAt: "2026-12-02", itemId: "5", keyword: "dragon ball fusion world psa 10" }, // otra moneda
+    { title: "<script>x</script>", soldPrice: "abc", itemId: "6" },
+  ];
+  const dry = await importApify(items, { dryRun: true });
+  assert.equal(dry.written, 0);
+  assert.equal(dry.matched, 3);
+  assert.equal(dry.noNumber, 1);
+  const stats = await importApify(items, { label: "prueba" });
+  assert.equal(stats.cards, 1);
+  assert.equal(stats.written, 1);
+  const g = await getGraded(ALT);
+  const psa10 = g!.grades.find((x) => x.grade === "psa10")!;
+  assert.equal(psa10.status, "ok");
+  assert.equal(psa10.avg, 100); // mediana de 120, 100, 90 (más recientes primero)
+  assert.equal(psa10.sales[0].price, 120);
+  assert.equal(psa10.sales[0].date, "Dec 3, 2026");
+  const price = await pool.query("select market::float8 as m from prices_current where product_id = $1 and sub_type = 'PSA 10' and source = 'ebay'", [ALT]);
+  assert.equal(price.rows[0].m, 100);
+});
