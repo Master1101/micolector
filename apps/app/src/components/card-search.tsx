@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { Link, useRouter } from "expo-router";
 import { Chip } from "@/components/chip";
+import { GameChips } from "@/components/game-chips";
 import { ChipRail } from "@/components/chip-rail";
 import { AuthPrompt } from "@/components/auth-prompt";
 import { FilterPanel } from "@/components/filter-panel";
@@ -262,13 +263,8 @@ export function CardSearch({
         )}
       </View>
       {!locked && (
-        // Todos los juegos a la vista, en varias filas (sin recorrer de lado).
-        <View style={s.gameChips}>
-          <Chip t={t} label="Todos los juegos" active={!filters.game} onPress={() => changeGame(undefined)} />
-          {games.map((g) => (
-            <Chip key={g.id} t={t} label={g.name} active={filters.game === g.id} onPress={() => changeGame(g.id)} />
-          ))}
-        </View>
+        // Juegos por popularidad en varias filas; en celular, lo que pase de 3 filas va en "Más juegos ▾".
+        <GameChips t={t} games={games} active={filters.game} onPick={changeGame} />
       )}
       {!locked && !term && (
         <View style={s.modeRow}>
@@ -477,7 +473,6 @@ const styles = (t: Theme) =>
     },
     chips: { gap: 8, alignItems: "center" },
     sortLabel: { color: t.muted, fontSize: 13 },
-    gameChips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     modeRow: { flexDirection: "row", alignSelf: "flex-start", gap: 6, padding: 4, marginTop: 6, marginBottom: 2, borderWidth: 1, borderColor: t.border, borderRadius: 12, backgroundColor: t.card },
     modeButton: { paddingHorizontal: 18, paddingVertical: 8, borderRadius: 8 },
     modeOn: { ...holoFill() },
