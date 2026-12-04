@@ -18,7 +18,7 @@ export default function NotFound() {
         Puede que el link esté mal escrito o que la carta ya no esté. Busca de nuevo o vuelve al inicio.
       </Text>
       <View style={{ flexDirection: "row", gap: 18, flexWrap: "wrap", justifyContent: "center" }}>
-        <Link href="/" style={{ color: t.accent, fontWeight: "700", fontSize: 15 }}>Ir a Explorar</Link>
+        <Link href="/" style={{ color: t.accent, fontWeight: "700", fontSize: 15 }}>Ir al inicio</Link>
         <Link href="/buscar" style={{ color: t.accent, fontWeight: "700", fontSize: 15 }}>Buscar cartas</Link>
         <Link href="/ayuda" style={{ color: t.accent, fontWeight: "700", fontSize: 15 }}>Ayuda</Link>
       </View>

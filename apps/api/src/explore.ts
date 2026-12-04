@@ -2,6 +2,7 @@
 import { byPopularity } from "./game-rank.js";
 import { pool } from "./db.js";
 import { STEADY_PRICE } from "./queries.js";
+import { withBanner } from "./set-banner.js";
 import { FREE_WEEKS, PERIODS, proOpen } from "./plans.js";
 
 const LIST = 10;
@@ -163,8 +164,8 @@ export async function getExplore(game?: number) {
     blue_chips: blueChips,
     volatile,
     valuable,
-    hot_sets: hotSets.rows,
-    new_sets: newSets.rows,
+    hot_sets: withBanner(hotSets.rows),
+    new_sets: withBanner(newSets.rows),
     fx: Object.fromEntries(fx.rows.map((r) => [r.currency, { rate: Number(r.rate), updated_at: r.updated_at }])),
   };
 }

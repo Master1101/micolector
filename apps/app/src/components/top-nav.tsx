@@ -4,8 +4,9 @@ import { useState } from "react";
 import { Platform, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { CurrencyToggle } from "@/components/currency-toggle";
-import { CameraIcon, ExploreIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
+import { CameraIcon, ExploreIcon, HomeIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
+import { NAV_WIDE } from "@/lib/layout";
 import { PAGE_MAX, useTheme, type Theme, holoFill, holoText } from "@/theme";
 
 // react-native-web agrega "hovered" al estado de Pressable (no viene en los tipos de React Native).
@@ -14,11 +15,12 @@ const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
 /** Web en pantalla ancha: menú arriba en lugar de pestañas abajo. */
 export function useIsWide() {
   const { width } = useWindowDimensions();
-  return Platform.OS === "web" && width >= 820;
+  return Platform.OS === "web" && width >= NAV_WIDE;
 }
 
 const LINKS = [
-  { href: "/", label: "Explorar", icon: ExploreIcon, match: (p: string) => p === "/" },
+  { href: "/", label: "Inicio", icon: HomeIcon, match: (p: string) => p === "/" },
+  { href: "/explorar", label: "Explorar", icon: ExploreIcon, match: (p: string) => p.startsWith("/explorar") },
   { href: "/buscar", label: "Buscar", icon: SearchIcon, match: (p: string) => p.startsWith("/buscar") || p.startsWith("/set") || p.startsWith("/card") },
   { href: "/escanear", label: "Escanear", icon: CameraIcon, match: (p: string) => p.startsWith("/escanear") },
   { href: "/portafolio", label: "Portafolio", icon: PortfolioIcon, match: (p: string) => p.startsWith("/portafolio") },
@@ -33,7 +35,7 @@ export function TopNav() {
   // La búsqueda rápida solo aparece cuando cabe bien y la página no trae ya su propia barra de búsqueda.
   // Pantallas medianas (laptop chica, media ventana): menú más compacto para que todo quepa.
   const tight = width < 1000;
-  const showSearch = width >= 1100 && path !== "/" && !path.startsWith("/buscar");
+  const showSearch = width >= 1100 && path !== "/" && !path.startsWith("/explorar") && !path.startsWith("/buscar");
 
   const search = () => {
     const term = q.trim();

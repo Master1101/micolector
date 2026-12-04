@@ -23,7 +23,7 @@ export function LoadError({ t, error, what, onRetry }: { t: Theme; error: unknow
         </Pressable>
       )}
       <View style={{ flexDirection: "row", gap: 18, flexWrap: "wrap", justifyContent: "center" }}>
-        <Link href="/" style={{ color: t.accent, fontWeight: "700", fontSize: 15 }}>Ir a Explorar</Link>
+        <Link href="/" style={{ color: t.accent, fontWeight: "700", fontSize: 15 }}>Ir al inicio</Link>
         <Link href="/buscar" style={{ color: t.accent, fontWeight: "700", fontSize: 15 }}>Buscar cartas</Link>
       </View>
     </View>

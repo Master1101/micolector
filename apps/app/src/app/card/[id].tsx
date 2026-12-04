@@ -53,7 +53,7 @@ export default function CardScreen() {
         ),
       }} />
       <Breadcrumbs t={t} items={[
-        { label: "Explorar", href: "/" },
+        { label: "Inicio", href: "/" },
         { label: card.game_name, href: `/buscar?game=${card.game_id}` },
         { label: card.set_name, href: `/set/${card.set_id}` },
         { label: card.name },

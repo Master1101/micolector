@@ -71,6 +71,13 @@ Revisado en celular (390 px), tablet (820 px) y escritorio con datos reales, axe
 
 Qué revisar tú en vivo: abre un link de carta en el celular (debe salir "‹ Inicio"), recarga una carta (esqueleto, sin "Entrar" parpadeando si tienes sesión) y mira los títulos de las pestañas.
 
+## Inicio nuevo y celular (4 dic)
+
+- **Inicio (/)**: portada visual con el pulso del mercado (cambio de la semana y gráfica del último mes), una cinta con las cartas que más se movieron, tu colección (o invitación a crear cuenta), termómetro por juego (Semana/Mes, gratis), las que más suben y bajan, podio de las más caras y sets recién salidos. Solo usa periodos gratis.
+- **Explorar** se movió a **/explorar** (acepta `?game=` para abrir un juego). Los links viejos a "/" ahora caen en Inicio.
+- **Barra de abajo** (components/bottom-nav.tsx): Inicio, Explorar, Escanear (botón foil al centro), Buscar y Portafolio. Vive en el _layout raíz, así que también se ve en cartas, sets y cuenta; respeta el área segura del iPhone y usa 100dvh para que la barra del navegador no la tape.
+- **Cuadrículas**: se calculaban con el ancho de la ventana incluyendo la barra de desplazamiento y la última columna no cabía (una sola columna con medio espacio vacío). Ahora usan `useContentWidth()` (lib/layout.ts) y en pantallas angostas no se muestra barra de desplazamiento.
+
 ## Lo que te falta a ti, en orden
 
 Cada paso dice cuánto cuesta y cuánto tarda. Los primeros 3 bastan para abrir la beta gratis a amigos. Los demás hacen falta para cobrar y para las tiendas.

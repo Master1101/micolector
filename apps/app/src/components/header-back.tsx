@@ -1,6 +1,6 @@
 // Botón izquierdo del encabezado en la web de celular. Si alguien abre una carta, un set o Ayuda desde un
 // link compartido no hay historial y antes no salía ningún botón: quedaba atorado sin pestañas.
-// Con historial es "‹" (regresar); sin historial es "‹ Inicio" (a Explorar).
+// Con historial es "‹" (regresar); sin historial es "‹ Inicio" (a la portada).
 import { Pressable, Text } from "react-native";
 import { router } from "expo-router";
 

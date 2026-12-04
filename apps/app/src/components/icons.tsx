@@ -68,3 +68,12 @@ export function LockIcon({ color, size = 12 }: { color: string; size?: number })
     </Svg>
   );
 }
+
+export function HomeIcon({ color, size = 22 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M3.5 10.5L12 3.5l8.5 7" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M5.5 9v10.5h4.5v-6h4v6h4.5V9" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
