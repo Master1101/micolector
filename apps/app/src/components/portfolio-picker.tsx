@@ -6,6 +6,7 @@ import { api, type PortfolioSummary } from "@/lib/api";
 import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
 import { useMoney } from "@/lib/currency";
 import { type Theme, holoFill } from "@/theme";
+import { tr, trn } from "@/lib/i18n";
 
 /** Fondo oscuro y tarjeta centrada; tocar fuera cierra. */
 export function Sheet({ t, visible, onClose, children }: { t: Theme; visible: boolean; onClose: () => void; children: ReactNode }) {
@@ -37,7 +38,7 @@ export function NameDialog({ t, visible, onClose, heading, initial = "", action,
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (visible) { setName(initial); setError(null); } }, [visible, initial]);
   const submit = async () => {
-    if (!name.trim()) { setError("Ponle un nombre."); return; }
+    if (!name.trim()) { setError(tr("Ponle un nombre.")); return; }
     setBusy(true);
     setError(null);
     try {
@@ -53,15 +54,15 @@ export function NameDialog({ t, visible, onClose, heading, initial = "", action,
     <Sheet t={t} visible={visible} onClose={onClose}>
       <Text style={title(t)}>{heading}</Text>
       <TextInput
-        value={name} onChangeText={setName} autoFocus maxLength={40} placeholder="Ej. Para vender, Japonesas, Graded…"
+        value={name} onChangeText={setName} autoFocus maxLength={40} placeholder={tr("Ej. Para vender, Japonesas, Graded…")}
         placeholderTextColor={t.muted} onSubmitEditing={submit}
         style={{ color: t.text, backgroundColor: t.bg, borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16 }}
       />
       {error && <Text style={{ color: t.down }}>{error}</Text>}
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Pressable onPress={onClose} style={[ghost(t), { flex: 1 }]}><Text style={{ color: t.text, fontWeight: "600" }}>Cancelar</Text></Pressable>
+        <Pressable onPress={onClose} style={[ghost(t), { flex: 1 }]}><Text style={{ color: t.text, fontWeight: "600" }}>{tr("Cancelar")}</Text></Pressable>
         <Pressable onPress={submit} disabled={busy} style={[primary, { flex: 1 }, busy && { opacity: 0.6 }]}>
-          <Text style={{ color: t.accentText, fontWeight: "700" }}>{busy ? "Un momento…" : action}</Text>
+          <Text style={{ color: t.accentText, fontWeight: "700" }}>{busy ? tr("Un momento…") : action}</Text>
         </Pressable>
       </View>
     </Sheet>
@@ -94,9 +95,9 @@ export function ConfirmDialog({ t, visible, onClose, heading, message, action, o
       {extra}
       {error && <Text style={{ color: t.down }}>{error}</Text>}
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <Pressable onPress={onClose} style={[ghost(t), { flex: 1 }]}><Text style={{ color: t.text, fontWeight: "600" }}>Cancelar</Text></Pressable>
+        <Pressable onPress={onClose} style={[ghost(t), { flex: 1 }]}><Text style={{ color: t.text, fontWeight: "600" }}>{tr("Cancelar")}</Text></Pressable>
         <Pressable onPress={go} disabled={busy} style={[{ flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center", backgroundColor: t.down }, busy && { opacity: 0.6 }]}>
-          <Text style={{ color: "#1A0710", fontWeight: "700" }}>{busy ? "Un momento…" : action}</Text>
+          <Text style={{ color: "#1A0710", fontWeight: "700" }}>{busy ? tr("Un momento…") : action}</Text>
         </Pressable>
       </View>
     </Sheet>
@@ -133,23 +134,23 @@ export function PortfolioPicker({ t, visible, onClose, heading, message, current
               >
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }} numberOfLines={1}>{p.name}</Text>
-                  <Text style={{ color: t.muted, fontSize: 12 }}>{p.cards} {p.cards === 1 ? "pieza" : "piezas"} · {money(p.value)}</Text>
+                  <Text style={{ color: t.muted, fontSize: 12 }}>{trn(p.cards, "{n} pieza", "{n} piezas")} · {money(p.value)}</Text>
                 </View>
                 {on && <CheckIcon color={t.accent} />}
               </Pressable>
             );
           })}
-          {!options.length && <Text style={{ color: t.muted }}>No tienes otro portafolio todavía.</Text>}
+          {!options.length && <Text style={{ color: t.muted }}>{tr("No tienes otro portafolio todavía.")}</Text>}
         </ScrollView>
         <Pressable onPress={() => setCreating(true)} style={ghost(t)}>
-          <Text style={{ color: t.accent, fontWeight: "700" }}>＋ Nuevo portafolio</Text>
+          <Text style={{ color: t.accent, fontWeight: "700" }}>{tr("＋ Nuevo portafolio")}</Text>
         </Pressable>
         <Pressable onPress={onClose} style={{ alignItems: "center", paddingVertical: 4 }}>
-          <Text style={{ color: t.muted }}>Cancelar</Text>
+          <Text style={{ color: t.muted }}>{tr("Cancelar")}</Text>
         </Pressable>
       </Sheet>
       <NameDialog
-        t={t} visible={visible && creating} onClose={() => setCreating(false)} heading="Nuevo portafolio" action="Crear"
+        t={t} visible={visible && creating} onClose={() => setCreating(false)} heading={tr("Nuevo portafolio")} action={tr("Crear")}
         onSubmit={async (name) => {
           const p = await api.createPortfolio(name);
           await refreshPortfolios();
@@ -170,15 +171,15 @@ export function TargetButton({ t, compact }: { t: Theme; compact?: boolean }) {
     <>
       <Pressable
         onPress={() => setOpen(true)}
-        accessibilityLabel={`Agregar a ${target.name}. Cambiar portafolio`}
+        accessibilityLabel={tr("Agregar a {name}. Cambiar portafolio", { name: target.name })}
         style={{ flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: t.border, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6, backgroundColor: t.bg, maxWidth: compact ? 150 : 240 }}
       >
-        <Text style={{ color: t.muted, fontSize: 12 }}>en</Text>
+        <Text style={{ color: t.muted, fontSize: 12 }}>{tr("en")}</Text>
         <Text style={{ color: t.text, fontWeight: "700", fontSize: 13, flexShrink: 1 }} numberOfLines={1}>{target.name}</Text>
         <Text style={{ color: t.muted, fontSize: 12 }}>▾</Text>
       </Pressable>
       <PortfolioPicker
-        t={t} visible={open} onClose={() => setOpen(false)} heading="¿A qué portafolio?" current={target.id}
+        t={t} visible={open} onClose={() => setOpen(false)} heading={tr("¿A qué portafolio?")} current={target.id}
         onPick={(p) => setTarget(p.id)}
       />
     </>

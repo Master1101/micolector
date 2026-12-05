@@ -22,22 +22,23 @@ import { useMoney } from "@/lib/currency";
 import { WideItems, WidePage, WIDE, useWideGrid } from "@/components/wide-layout";
 import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
 import { pressed } from "@/lib/a11y";
+import { tr, trn } from "@/lib/i18n";
 
 const SORT_OPTIONS: { value: Sort; label: string; needsText?: boolean; setOnly?: boolean }[] = [
-  { value: "relevance", label: "Relevancia", needsText: true },
-  { value: "number", label: "Número", setOnly: true },
-  { value: "price_desc", label: "Precio: más alto" },
-  { value: "price_asc", label: "Precio: más bajo" },
-  { value: "change_desc", label: "Más subieron" },
-  { value: "change_asc", label: "Más bajaron" },
-  { value: "newest", label: "Más nuevas" },
-  { value: "name", label: "Nombre A-Z" },
+  { value: "relevance", label: tr("Relevancia"), needsText: true },
+  { value: "number", label: tr("Número"), setOnly: true },
+  { value: "price_desc", label: tr("Precio: más alto") },
+  { value: "price_asc", label: tr("Precio: más bajo") },
+  { value: "change_desc", label: tr("Más subieron") },
+  { value: "change_asc", label: tr("Más bajaron") },
+  { value: "newest", label: tr("Más nuevas") },
+  { value: "name", label: tr("Nombre A-Z") },
 ];
 
 const KINDS: { value: Kind; label: string }[] = [
-  { value: "all", label: "Todo" },
-  { value: "cards", label: "Cartas" },
-  { value: "sealed", label: "Sellado" },
+  { value: "all", label: tr("Todo") },
+  { value: "cards", label: tr("Cartas") },
+  { value: "sealed", label: tr("Sellado") },
 ];
 
 
@@ -148,7 +149,7 @@ export function CardSearch({
           setHasMore(r.length === PAGE_SIZE);
           setError(null);
         })
-        .catch((e) => { if (e.name !== "AbortError") setError("Error al buscar. Intenta de nuevo."); })
+        .catch((e) => { if (e.name !== "AbortError") setError(tr("Error al buscar. Intenta de nuevo.")); })
         .finally(() => { if (id === request.current) setLoading(false); });
     }, 250);
     return () => { clearTimeout(timer); ctrl.abort(); };
@@ -165,7 +166,7 @@ export function CardSearch({
         setResults((prev) => [...prev, ...r]);
         setHasMore(r.length === PAGE_SIZE);
       })
-      .catch(() => setError("Error al cargar más."))
+      .catch(() => setError(tr("Error al cargar más.")))
       .finally(() => setLoading(false));
   }, [loading, hasMore, query, results.length]);
 
@@ -204,10 +205,10 @@ export function CardSearch({
       const dest = target;
       await api.addToPortfolio(items, dest?.id);
       refreshPortfolios();
-      setNotice(`${items.length === 1 ? "Se agregó 1" : `Se agregaron ${items.length}`} a ${dest && (portfolios?.length ?? 0) > 1 ? dest.name : "tu portafolio"}.`);
+      setNotice(trn(items.length, "Se agregó {n} a {dest}.", "Se agregaron {n} a {dest}.", { dest: dest && (portfolios?.length ?? 0) > 1 ? dest.name : tr("tu portafolio") }));
       stopSelecting();
     } catch (e) {
-      setNotice((e as Error).message || "No se pudo agregar.");
+      setNotice((e as Error).message || tr("No se pudo agregar."));
     } finally {
       setAdding(false);
     }
@@ -225,19 +226,19 @@ export function CardSearch({
   const canClear = extras > 0 || (!locked && !!filters.game);
   const clearButton = (
     <Pressable onPress={() => setFilters({ ...base, kind: filters.kind, sort: filters.sort })}>
-      <Text style={s.link}>Limpiar filtros</Text>
+      <Text style={s.link}>{tr("Limpiar filtros")}</Text>
     </Pressable>
   );
 
   const sidebar = wide && !browsing ? (
     <>
       <View style={s.sideHead}>
-        <Text style={s.sideTitle}>Filtros{extras ? ` (${extras})` : ""}</Text>
+        <Text style={s.sideTitle}>{tr("Filtros{v}", { v: extras ? ` (${extras})` : "" })}</Text>
         {canClear && clearButton}
       </View>
-      <Text style={s.sideLabel}>Tipo</Text>
+      <Text style={s.sideLabel}>{tr("Tipo")}</Text>
       <View style={s.wrapChips}>{kindChips}</View>
-      <Text style={s.sideLabel}>Ordenar</Text>
+      <Text style={s.sideLabel}>{tr("Ordenar")}</Text>
       <View style={s.wrapChips}>{sortChips}</View>
       <View style={s.divider} />
       <FilterPanel t={t} filters={filters} onChange={update} lockedSet={!!locked} sidebar />
@@ -250,7 +251,7 @@ export function CardSearch({
       <View style={s.searchRow}>
         <TextInput
           style={s.input}
-          placeholder={locked ? "Busca en este set por nombre o número…" : width < 600 ? "Busca cartas, sets o sellado…" : "Busca cartas, sets o sellado: Charizard ex, 151, booster box…"}
+          placeholder={locked ? tr("Busca en este set por nombre o número…") : width < 600 ? tr("Busca cartas, sets o sellado…") : tr("Busca cartas, sets o sellado: Charizard ex, 151, booster box…")}
           placeholderTextColor={t.muted}
           value={q}
           onChangeText={setQ}
@@ -260,7 +261,7 @@ export function CardSearch({
         />
         {onCancel && (
           <Pressable onPress={onCancel} hitSlop={8}>
-            <Text style={s.link}>Cancelar</Text>
+            <Text style={s.link}>{tr("Cancelar")}</Text>
           </Pressable>
         )}
       </View>
@@ -278,46 +279,46 @@ export function CardSearch({
               accessibilityRole="button"
               {...pressed(mode === m)}
             >
-              <Text style={[s.modeText, mode === m && { color: t.accentText }]}>{m === "sets" ? "Juegos y sets" : "Cartas"}</Text>
+              <Text style={[s.modeText, mode === m && { color: t.accentText }]}>{m === "sets" ? tr("Juegos y sets") : tr("Cartas")}</Text>
             </Pressable>
           ))}
         </View>
       )}
-      {!wide && !browsing && <ChipRail t={t} label="Tipo:">{kindChips}</ChipRail>}
-      {!wide && !browsing && <ChipRail t={t} label="Ordenar:">{sortChips}</ChipRail>}
+      {!wide && !browsing && <ChipRail t={t} label={tr("Tipo:")}>{kindChips}</ChipRail>}
+      {!wide && !browsing && <ChipRail t={t} label={tr("Ordenar:")}>{sortChips}</ChipRail>}
       {!browsing && <View style={s.toolbar}>
         {!wide && (
           <Pressable onPress={() => setShowFilters((v) => !v)} style={s.filterButton}>
             <Text style={s.filterButtonText}>
-              {showFilters ? "Ocultar filtros" : "Más filtros"}{extras ? ` (${extras})` : ""}
+              {showFilters ? tr("Ocultar filtros") : tr("Más filtros")}{extras ? ` (${extras})` : ""}
             </Text>
           </Pressable>
         )}
         <Pressable onPress={() => (selecting ? stopSelecting() : startSelecting())} style={[s.filterButton, selecting && s.filterButtonOn]}>
-          <Text style={[s.filterButtonText, selecting && { color: t.accentText }]}>{selecting ? "✕ Cancelar selección" : "＋ Seleccionar para portafolio"}</Text>
+          <Text style={[s.filterButtonText, selecting && { color: t.accentText }]}>{selecting ? tr("✕ Cancelar selección") : tr("＋ Seleccionar para portafolio")}</Text>
         </Pressable>
         {!wide && canClear && clearButton}
         <View style={{ flex: 1 }} />
         <ViewToggle t={t} view={view} onChange={changeView} />
       </View>}
       {!wide && showFilters && <FilterPanel t={t} filters={filters} onChange={update} lockedSet={!!locked} />}
-      {selecting && <Text style={s.muted}>Toca las cartas o productos que quieras agregar a tu portafolio.</Text>}
+      {selecting && <Text style={s.muted}>{tr("Toca las cartas o productos que quieras agregar a tu portafolio.")}</Text>}
       {notice && (
         <View style={s.notice}>
           <Text style={{ color: t.text, flex: 1 }}>{notice}</Text>
-          <Pressable onPress={() => router.push("/portafolio")}><Text style={s.link}>Ver portafolio</Text></Pressable>
-          <Pressable onPress={() => setNotice(null)}><Text style={s.link}>Cerrar</Text></Pressable>
+          <Pressable onPress={() => router.push("/portafolio")}><Text style={s.link}>{tr("Ver portafolio")}</Text></Pressable>
+          <Pressable onPress={() => setNotice(null)}><Text style={s.link}>{tr("Cerrar")}</Text></Pressable>
         </View>
       )}
       {error && <Text style={s.error}>{error}</Text>}
       {gamesFailed && (
         <Pressable onPress={() => setGamesTry((n) => n + 1)} accessibilityRole="button">
-          <Text style={s.error}>No se pudo conectar con el servidor. <Text style={{ textDecorationLine: "underline" }}>Reintentar</Text></Text>
+          <Text style={s.error}>{tr("No se pudo conectar con el servidor.")} <Text style={{ textDecorationLine: "underline" }}>{tr("Reintentar")}</Text></Text>
         </Pressable>
       )}
       {setHits.length > 0 && (
         <View style={s.setBox}>
-          <Text style={s.setBoxTitle}>Sets</Text>
+          <Text style={s.setBoxTitle}>{tr("Sets")}</Text>
           {(allSets ? setHits : setHits.slice(0, 3)).map((x) => (
             <Link key={x.id} href={`/set/${x.id}`} asChild>
               <Pressable style={s.setRow}>
@@ -325,21 +326,21 @@ export function CardSearch({
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.name} numberOfLines={1}>{x.name}</Text>
                   <Text style={s.muted} numberOfLines={1}>
-                    {x.game_name} · {x.products} productos{x.published_on ? ` · ${x.published_on.slice(0, 4)}` : ""}
+                    {x.game_name} · {trn(x.products, "{n} producto", "{n} productos")}{x.published_on ? ` · ${x.published_on.slice(0, 4)}` : ""}
                   </Text>
                 </View>
-                <Text style={s.link}>Ver set ›</Text>
+                <Text style={s.link}>{tr("Ver set ›")}</Text>
               </Pressable>
             </Link>
           ))}
           {setHits.length > 3 && (
             <Pressable onPress={() => setAllSets((v) => !v)} style={{ paddingTop: 6 }}>
-              <Text style={s.link}>{allSets ? "Ver menos sets" : `Ver los ${setHits.length} sets`}</Text>
+              <Text style={s.link}>{allSets ? tr("Ver menos sets") : tr("Ver los {length} sets", { length: setHits.length })}</Text>
             </Pressable>
           )}
         </View>
       )}
-      {term && setHits.length > 0 && <Text style={s.h2}>{kind === "cards" ? "Cartas" : "Cartas y productos"}</Text>}
+      {term && setHits.length > 0 && <Text style={s.h2}>{kind === "cards" ? tr("Cartas") : tr("Cartas y productos")}</Text>}
       {browsing && (filters.game
         ? <GameSets t={t} game={filters.game} gameName={games.find((g) => g.id === filters.game)?.name} inner={inner} onBack={() => changeGame(undefined)} />
         : <GamesGrid t={t} games={games} failed={gamesFailed} inner={inner} onPick={(id) => changeGame(id)} />)}
@@ -353,9 +354,9 @@ export function CardSearch({
     image: item.image_url,
     title: item.name,
     line1: locked
-      ? (item.number ? `#${item.number}` : item.is_card ? "Sin número" : "Producto sellado")
+      ? (item.number ? `#${item.number}` : item.is_card ? tr("Sin número") : tr("Producto sellado"))
       : `${item.set_name}${item.number ? ` · ${item.number}` : ""}`,
-    line2: locked ? (item.rarity ?? "") : `${item.game_name}${item.rarity ? ` · ${item.rarity}` : item.is_card ? "" : " · Sellado"}`,
+    line2: locked ? (item.rarity ?? "") : `${item.game_name}${item.rarity ? ` · ${item.rarity}` : item.is_card ? "" : tr(" · Sellado")}`,
     price: money(item.market),
     listed: !!item.listed,
     change: item.change_pct,
@@ -372,17 +373,17 @@ export function CardSearch({
   const emptyText = loading || browsing ? undefined : (
     <View style={{ alignItems: "center", gap: 8, marginTop: 24, paddingHorizontal: 16 }}>
       <Text style={[s.empty, { marginTop: 0, color: t.text, fontWeight: "600" }]}>
-        {term ? `Sin resultados para “${term}”` : "Sin resultados con estos filtros"}
+        {term ? tr("Sin resultados para “{term}”", { term }) : tr("Sin resultados con estos filtros")}
       </Text>
       <Text style={[s.empty, { marginTop: 0, fontSize: 13 }]}>
         {term
-          ? narrowed ? "Prueba sin filtros, con menos palabras o con el número de la carta." : "Revisa cómo se escribe, prueba con menos palabras o con el número de la carta (ej. 025/165)."
-          : "Prueba con otro rango de precio u otra rareza."}
+          ? narrowed ? tr("Prueba sin filtros, con menos palabras o con el número de la carta.") : tr("Revisa cómo se escribe, prueba con menos palabras o con el número de la carta (ej. 025/165).")
+          : tr("Prueba con otro rango de precio u otra rareza.")}
       </Text>
       {narrowed && (
         <Pressable onPress={() => setFilters(base)} accessibilityRole="button"
           style={{ borderWidth: 1, borderColor: t.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, backgroundColor: t.card }}>
-          <Text style={{ color: t.accent, fontWeight: "600", fontSize: 13 }}>Quitar filtros</Text>
+          <Text style={{ color: t.accent, fontWeight: "600", fontSize: 13 }}>{tr("Quitar filtros")}</Text>
         </Pressable>
       )}
     </View>
@@ -429,21 +430,21 @@ export function CardSearch({
         <View style={s.bar}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={{ color: t.text, fontWeight: "700" }}>
-              {selected.size === 0 ? "Elige cartas" : `${selected.size} ${selected.size === 1 ? "seleccionada" : "seleccionadas"}`}
+              {selected.size === 0 ? tr("Elige cartas") : trn(selected.size, "{n} seleccionada", "{n} seleccionadas")}
             </Text>
             <View style={{ flexDirection: "row", gap: 14, flexWrap: "wrap" }}>
               {results.length > 0 && (
                 <Pressable onPress={allPicked ? clearPicked : selectAll} hitSlop={6}>
-                  <Text style={s.link}>{allPicked ? "Ninguna" : "Todas"}</Text>
+                  <Text style={s.link}>{allPicked ? tr("Ninguna") : tr("Todas")}</Text>
                 </Pressable>
               )}
-              <Pressable onPress={stopSelecting} hitSlop={6}><Text style={[s.link, { color: t.muted }]}>Cancelar</Text></Pressable>
+              <Pressable onPress={stopSelecting} hitSlop={6}><Text style={[s.link, { color: t.muted }]}>{tr("Cancelar")}</Text></Pressable>
             </View>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
             <TargetButton t={t} compact />
             <Pressable onPress={addSelected} disabled={adding || selected.size === 0} style={[s.primary, (adding || selected.size === 0) && { opacity: 0.45 }]}>
-              <Text style={s.primaryText}>{adding ? "Agregando…" : (portfolios?.length ?? 0) > 1 ? "Agregar" : "Agregar al portafolio"}</Text>
+              <Text style={s.primaryText}>{adding ? tr("Agregando…") : (portfolios?.length ?? 0) > 1 ? tr("Agregar") : tr("Agregar al portafolio")}</Text>
             </Pressable>
           </View>
         </View>

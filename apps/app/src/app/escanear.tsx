@@ -16,6 +16,7 @@ import type { RGBAImage } from "@/lib/ocr/paddle";
 import { codeLines, groupCards, nameLines, type Match, type ScannedCard } from "@/lib/scan";
 import { useTheme, holoFill } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
+import { tr, trn } from "@/lib/i18n";
 
 type Found = { key: number; thumb: string; read: string; candidates: ScanCandidate[]; pick: number; on: boolean; quantity: number; open: boolean };
 
@@ -38,7 +39,7 @@ async function reorderByLook(image: RGBAImage, card: ScannedCard): Promise<ScanC
 }
 
 export default function ScanScreen() {
-  usePageTitle("Escanear cartas");
+  usePageTitle(tr("Escanear cartas"));
   const t = useTheme();
   const money = useMoney();
   const router = useRouter();
@@ -91,13 +92,13 @@ export default function ScanScreen() {
     setImage(URL.createObjectURL(file)); setError(null); setFound(null); setResults(null);
     try {
       const ocr = await import("@/lib/ocr/browser");
-      setStatus("Preparando el lector…");
-      await ocr.loadReader((p) => me === run.current && setStatus(`Descargando el lector (solo la primera vez)… ${Math.round(p * 100)}%`));
+      setStatus(tr("Preparando el lector…"));
+      await ocr.loadReader((p) => me === run.current && setStatus(tr("Descargando el lector (solo la primera vez)… {v}%", { v: Math.round(p * 100) })));
       const { image: img, canvas } = await ocr.decodePhoto(file);
-      setStatus("Buscando texto en la foto…");
-      const lines = await ocr.readPhoto(img, (p) => me === run.current && setStatus(`Leyendo la foto… ${Math.round(p * 100)}%`));
+      setStatus(tr("Buscando texto en la foto…"));
+      const lines = await ocr.readPhoto(img, (p) => me === run.current && setStatus(tr("Leyendo la foto… {v}%", { v: Math.round(p * 100) })));
       if (me !== run.current) return;
-      setStatus("Buscando las cartas…");
+      setStatus(tr("Buscando las cartas…"));
       const names = nameLines(lines), codes = codeLines(lines);
       const r = await api.scanMatch(names.map((n) => n.text), [...new Set(codes.map((c) => c.code))]);
       const byLine = new Map<number, Match[]>();
@@ -107,7 +108,7 @@ export default function ScanScreen() {
       setStatus(null);
       if (!cards.length) {
         setFound([]);
-        setError("No reconocimos ninguna carta. Toma la foto de frente, con luz pareja y sin reflejos sobre el nombre, o búscala abajo.");
+        setError(tr("No reconocimos ninguna carta. Toma la foto de frente, con luz pareja y sin reflejos sobre el nombre, o búscala abajo."));
         return;
       }
       setFound(cards.map((c, key) => ({
@@ -124,7 +125,7 @@ export default function ScanScreen() {
     } catch (e) {
       if (me !== run.current) return;
       setStatus(null);
-      setError((e as Error).message || "No se pudo leer la foto.");
+      setError((e as Error).message || tr("No se pudo leer la foto."));
     }
   };
 
@@ -133,7 +134,7 @@ export default function ScanScreen() {
   const search = async (q: string) => {
     if (q.trim().length < 2) return;
     setResults(null);
-    try { setResults(await api.search({ q: q.trim() })); } catch { setError("No se pudo buscar. Intenta de nuevo."); }
+    try { setResults(await api.search({ q: q.trim() })); } catch { setError(tr("No se pudo buscar. Intenta de nuevo.")); }
   };
 
   const addAll = async () => {
@@ -153,10 +154,10 @@ export default function ScanScreen() {
   if (Platform.OS !== "web") {
     return (
       <View style={{ padding: 16 }}>
-        <Stack.Screen options={{ title: "Escanear cartas" }} />
+        <Stack.Screen options={{ title: tr("Escanear cartas") }} />
         <View style={box}>
-          <Text style={{ color: t.text, fontWeight: "700" }}>Muy pronto en la app</Text>
-          <Text style={{ color: t.muted }}>Por ahora el escaneo funciona en micolector.vercel.app/escanear, desde el navegador de tu celular.</Text>
+          <Text style={{ color: t.text, fontWeight: "700" }}>{tr("Muy pronto en la app")}</Text>
+          <Text style={{ color: t.muted }}>{tr("Por ahora el escaneo funciona en micolector.vercel.app/escanear, desde el navegador de tu celular.")}</Text>
         </View>
       </View>
     );
@@ -164,24 +165,23 @@ export default function ScanScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 12, maxWidth: 820, width: "100%", alignSelf: "center" }}>
-      <Stack.Screen options={{ title: "Escanear cartas" }} />
-      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>Escanear cartas</Text>
+      <Stack.Screen options={{ title: tr("Escanear cartas") }} />
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>{tr("Escanear cartas")}</Text>
       <Text style={{ color: t.muted, fontSize: 14 }}>
-        Toma una foto de una carta o de varias a la vez (hasta unas 12, acomodadas en filas), de frente y con luz pareja.
-        Leemos el nombre y el código en tu dispositivo; la foto no se sube a ningún lado.
+        {tr("Toma una foto de una carta o de varias a la vez (hasta unas 12, acomodadas en filas), de frente y con luz pareja. Leemos el nombre y el código en tu dispositivo; la foto no se sube a ningún lado.")}
       </Text>
       <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
         <Pressable onPress={() => pick(true)} style={[primary, { flexGrow: 1 }]} accessibilityRole="button">
-          <Text style={{ color: t.accentText, fontWeight: "700" }}>{image ? "Tomar otra foto" : "Tomar foto"}</Text>
+          <Text style={{ color: t.accentText, fontWeight: "700" }}>{image ? tr("Tomar otra foto") : tr("Tomar foto")}</Text>
         </Pressable>
         <Pressable onPress={() => pick(false)} style={[secondary, { flexGrow: 1 }]} accessibilityRole="button">
-          <Text style={{ color: t.text, fontWeight: "600" }}>Elegir de la galería</Text>
+          <Text style={{ color: t.text, fontWeight: "600" }}>{tr("Elegir de la galería")}</Text>
         </Pressable>
       </View>
 
       {image && status && (
         <View style={[box, { flexDirection: "row", alignItems: "center" }]}>
-          <Image source={{ uri: image }} style={{ width: 72, height: 96, borderRadius: 6, backgroundColor: t.bg }} resizeMode="cover" accessibilityLabel="Tu foto" />
+          <Image source={{ uri: image }} style={{ width: 72, height: 96, borderRadius: 6, backgroundColor: t.bg }} resizeMode="cover" accessibilityLabel={tr("Tu foto")} />
           <ActivityIndicator color={t.accent} />
           <Text style={{ color: t.muted, flex: 1 }}>{status}</Text>
         </View>
@@ -190,8 +190,8 @@ export default function ScanScreen() {
 
       {found && found.length > 0 && (
         <Text style={{ color: t.text, fontWeight: "700", fontSize: 16 }}>
-          {found.length === 1 ? "Encontramos 1 carta" : `Encontramos ${found.length} cartas`}
-          <Text style={{ color: t.muted, fontWeight: "400", fontSize: 13 }}>  · revisa la versión de cada una</Text>
+          {found.length === 1 ? tr("Encontramos 1 carta") : tr("Encontramos {length} cartas", { length: found.length })}
+          <Text style={{ color: t.muted, fontWeight: "400", fontSize: 13 }}>{tr("  · revisa la versión de cada una")}</Text>
         </Text>
       )}
 
@@ -208,32 +208,32 @@ export default function ScanScreen() {
               >
                 {f.on && <Text style={{ color: t.accentText, fontSize: 13, fontWeight: "800" }}>✓</Text>}
               </Pressable>
-              <Image source={{ uri: f.thumb }} style={{ width: 54, height: 76, borderRadius: 4, backgroundColor: t.bg }} resizeMode="cover" accessibilityLabel="Carta en tu foto" />
+              <Image source={{ uri: f.thumb }} style={{ width: 54, height: 76, borderRadius: 4, backgroundColor: t.bg }} resizeMode="cover" accessibilityLabel={tr("Carta en tu foto")} />
               {c ? (
                 <Pressable onPress={() => router.push(`/card/${c.id}`)} style={{ flexDirection: "row", gap: 10, alignItems: "center", flex: 1 }}>
                   <CardImage url={c.image_url} style={{ width: 54, height: 76, borderRadius: 4 }} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ color: t.text, fontWeight: "700" }} numberOfLines={2}>{c.name}</Text>
                     <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{c.set_name}{c.number ? ` · ${c.number}` : ""}</Text>
-                    <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? "Sin precio" : `${c.listed ? "⚠ " : ""}${money(c.market)}`}</Text>
+                    <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? tr("Sin precio") : `${c.listed ? "⚠ " : ""}${money(c.market)}`}</Text>
                   </View>
                 </Pressable>
               ) : (
-                <Text style={{ color: t.muted, flex: 1 }}>Leímos “{f.read}”, pero no encontramos la carta.</Text>
+                <Text style={{ color: t.muted, flex: 1 }}>{tr("Leímos “{read}”, pero no encontramos la carta.", { read: f.read })}</Text>
               )}
             </View>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               {f.candidates.length > 1 && (
                 <Pressable onPress={() => update(f.key, { open: !f.open })} style={{ paddingVertical: 4, paddingRight: 8 }}>
-                  <Text style={{ color: t.accent, fontWeight: "600" }}>{f.open ? "Ocultar versiones" : `¿No es esta? Ver ${Math.min(f.candidates.length, 12) - 1} más`}</Text>
+                  <Text style={{ color: t.accent, fontWeight: "600" }}>{f.open ? tr("Ocultar versiones") : tr("¿No es esta? Ver {v} más", { v: Math.min(f.candidates.length, 12) - 1 })}</Text>
                 </Pressable>
               )}
               <View style={{ flex: 1 }} />
-              <Pressable onPress={() => update(f.key, { quantity: Math.max(1, f.quantity - 1) })} style={{ paddingHorizontal: 8 }} accessibilityLabel="Menos">
+              <Pressable onPress={() => update(f.key, { quantity: Math.max(1, f.quantity - 1) })} style={{ paddingHorizontal: 8 }} accessibilityLabel={tr("Menos")}>
                 <Text style={{ color: t.text, fontSize: 18 }}>−</Text>
               </Pressable>
               <Text style={{ color: t.text, fontWeight: "700", minWidth: 22, textAlign: "center" }}>{f.quantity}</Text>
-              <Pressable onPress={() => update(f.key, { quantity: Math.min(999, f.quantity + 1) })} style={{ paddingHorizontal: 8 }} accessibilityLabel="Más">
+              <Pressable onPress={() => update(f.key, { quantity: Math.min(999, f.quantity + 1) })} style={{ paddingHorizontal: 8 }} accessibilityLabel={tr("Más")}>
                 <Text style={{ color: t.text, fontSize: 18 }}>+</Text>
               </Pressable>
             </View>
@@ -244,12 +244,12 @@ export default function ScanScreen() {
                     key={o.id}
                     onPress={() => update(f.key, { pick: j, on: true, open: false })}
                     style={{ width: 112, padding: 6, gap: 4, borderRadius: 8, borderWidth: 1, borderColor: f.pick === j ? t.accent : t.border, backgroundColor: f.pick === j ? t.accentSoft : "transparent" }}
-                    accessibilityLabel={`Elegir ${o.name}`}
+                    accessibilityLabel={tr("Elegir {name}", { name: o.name })}
                   >
                     <CardImage url={o.image_url} style={{ width: 100, height: 140, borderRadius: 4 }} />
                     <Text style={{ color: t.text, fontSize: 11 }} numberOfLines={2}>{o.name}</Text>
                     <Text style={{ color: t.muted, fontSize: 10 }} numberOfLines={1}>{o.set_name}</Text>
-                    <Text style={{ color: t.text, fontSize: 11, fontWeight: "600" }}>{o.market == null ? "Sin precio" : `${o.listed ? "⚠ " : ""}${money(o.market)}`}</Text>
+                    <Text style={{ color: t.text, fontSize: 11, fontWeight: "600" }}>{o.market == null ? tr("Sin precio") : `${o.listed ? "⚠ " : ""}${money(o.market)}`}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -263,7 +263,7 @@ export default function ScanScreen() {
           {user && <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}><TargetButton t={t} /></View>}
           <Pressable onPress={addAll} disabled={busy || !chosen.length} style={[primary, (busy || !chosen.length) && { opacity: 0.6 }]}>
             <Text style={{ color: t.accentText, fontWeight: "700" }}>
-              {!user ? "Crea tu cuenta para guardarlas" : busy ? "Agregando…" : `Agregar ${chosen.length} ${chosen.length === 1 ? "carta" : "cartas"} al portafolio`}
+              {!user ? tr("Crea tu cuenta para guardarlas") : busy ? tr("Agregando…") : trn(chosen.length, "Agregar {n} carta al portafolio", "Agregar {n} cartas al portafolio")}
             </Text>
           </Pressable>
         </>
@@ -271,21 +271,21 @@ export default function ScanScreen() {
 
       {(image || found) && !status && (
         <View style={{ gap: 8, marginTop: 4 }}>
-          <Text style={{ color: t.muted, fontSize: 13 }}>¿Faltó alguna? Búscala por nombre y número:</Text>
+          <Text style={{ color: t.muted, fontSize: 13 }}>{tr("¿Faltó alguna? Búscala por nombre y número:")}</Text>
           <TextInput
             value={query}
             onChangeText={setQuery}
             onSubmitEditing={() => search(query)}
             returnKeyType="search"
-            placeholder="Ej. Son Goku FB03-036"
+            placeholder={tr("Ej. Son Goku FB03-036")}
             placeholderTextColor={t.muted}
             style={{ color: t.text, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 }}
-            accessibilityLabel="Buscar una carta"
+            accessibilityLabel={tr("Buscar una carta")}
           />
         </View>
       )}
       {results && (results.length === 0 ? (
-        <Text style={{ color: t.muted }}>Sin resultados. Ajusta el nombre o el número y presiona Enter.</Text>
+        <Text style={{ color: t.muted }}>{tr("Sin resultados. Ajusta el nombre o el número y presiona Enter.")}</Text>
       ) : (
         results.slice(0, 10).map((r) => (
           <ProductRow
@@ -296,14 +296,14 @@ export default function ScanScreen() {
             title={r.name}
             line1={`${r.set_name}${r.number ? ` · ${r.number}` : ""}`}
             line2={r.game_name}
-            price={r.market == null ? "Sin precio" : `${r.listed ? "⚠ " : ""}${money(r.market)}`}
+            price={r.market == null ? tr("Sin precio") : `${r.listed ? "⚠ " : ""}${money(r.market)}`}
             change={r.change_pct}
           />
         ))
       ))}
       {!image && (
         <Pressable onPress={() => router.push("/lote")}>
-          <Text style={{ color: t.accent, textAlign: "center" }}>¿Tienes una lista escrita? Pégala y agrégalas en lote</Text>
+          <Text style={{ color: t.accent, textAlign: "center" }}>{tr("¿Tienes una lista escrita? Pégala y agrégalas en lote")}</Text>
         </Pressable>
       )}
     </ScrollView>

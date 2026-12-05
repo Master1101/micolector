@@ -8,6 +8,7 @@ import { CheckIcon, GridIcon, ListIcon } from "@/components/icons";
 import type { Theme } from "@/theme";
 import { pressed } from "@/lib/a11y";
 import { useContentWidth } from "@/lib/layout";
+import { tr } from "@/lib/i18n";
 
 export type ViewMode = "list" | "grid";
 const KEY = "micolector.view";
@@ -54,8 +55,8 @@ export function ViewToggle({ t, view, onChange }: { t: Theme; view: ViewMode; on
   );
   return (
     <View style={{ flexDirection: "row", borderWidth: 1, borderColor: t.border, borderRadius: 8, overflow: "hidden", backgroundColor: t.card }}>
-      {btn("list", <ListIcon color={view === "list" ? t.accentText : t.text} />, "Vista de lista")}
-      {btn("grid", <GridIcon color={view === "grid" ? t.accentText : t.text} />, "Vista de cuadrícula")}
+      {btn("list", <ListIcon color={view === "list" ? t.accentText : t.text} />, tr("Vista de lista"))}
+      {btn("grid", <GridIcon color={view === "grid" ? t.accentText : t.text} />, tr("Vista de cuadrícula"))}
     </View>
   );
 }
@@ -93,7 +94,7 @@ function Check({ t, on }: { t: Theme; on: boolean }) {
 
 /** Precio con ⚠ delante cuando no hay ventas y es el del listado. */
 export const priceText = (p: Pick<ProductViewProps, "price" | "listed">) => (p.listed ? `⚠ ${p.price}` : p.price);
-const priceLabel = (p: ProductViewProps) => (p.listed ? `${p.price}, sin ventas, precio de listado` : p.price);
+const priceLabel = (p: ProductViewProps) => (p.listed ? tr("{price}, sin ventas, precio de listado", { price: p.price }) : p.price);
 
 function usePress(p: ProductViewProps) {
   const router = useRouter();
@@ -120,7 +121,7 @@ export function ProductRow(p: ProductViewProps) {
       <View style={s.priceCol}>
         <Text style={[s.price, p.listed && s.listed]}>{priceText(p)}</Text>
         <ChangeBadge t={p.t} value={p.change} />
-        {p.listed ? <Text style={[s.small, s.listed]}>Sin ventas · listado</Text> : null}
+        {p.listed ? <Text style={[s.small, s.listed]}>{tr("Sin ventas · listado")}</Text> : null}
         {p.note ? <Text style={s.small}>{p.note}</Text> : null}
       </View>
     </Pressable>
@@ -146,7 +147,7 @@ export function ProductTile(p: ProductViewProps & { width: number }) {
         <Text style={[s.tilePrice, p.listed && s.listed]}>{priceText(p)}</Text>
         <ChangeBadge t={p.t} value={p.change} />
       </View>
-      {p.listed ? <Text style={[s.small, s.listed]} numberOfLines={1}>Sin ventas · listado</Text> : null}
+      {p.listed ? <Text style={[s.small, s.listed]} numberOfLines={1}>{tr("Sin ventas · listado")}</Text> : null}
       {p.note ? <Text style={s.small} numberOfLines={1}>{p.note}</Text> : null}
       {p.footer}
     </Pressable>

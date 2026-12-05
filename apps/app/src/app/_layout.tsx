@@ -16,14 +16,17 @@ import { CurrencyProvider } from "@/lib/currency";
 import { registerServiceWorker } from "@/lib/pwa";
 import { useTheme, type Theme } from "@/theme";
 import { BRAND } from "@/lib/brand";
+import { LangProvider, tr } from "@/lib/i18n";
 
 export default function RootLayout() {
   return (
-    <AuthProvider>
-      <CurrencyProvider>
-        <RootStack />
-      </CurrencyProvider>
-    </AuthProvider>
+    <LangProvider>
+      <AuthProvider>
+        <CurrencyProvider>
+          <RootStack />
+        </CurrencyProvider>
+      </AuthProvider>
+    </LangProvider>
   );
 }
 
@@ -36,20 +39,20 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
   useEffect(() => reportError(error), [error]);
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, alignItems: "center", justifyContent: "center", padding: 24, gap: 14 }}>
-      <Text style={{ color: t.text, fontSize: 20, fontWeight: "700", textAlign: "center" }}>Algo salió mal</Text>
+      <Text style={{ color: t.text, fontSize: 20, fontWeight: "700", textAlign: "center" }}>{tr("Algo salió mal")}</Text>
       <Text style={{ color: t.muted, fontSize: 15, textAlign: "center", maxWidth: 420 }}>
-        Ya nos llegó el aviso del error. Intenta de nuevo; si sigue pasando, escríbenos desde Ayuda.
+        {tr("Ya nos llegó el aviso del error. Intenta de nuevo; si sigue pasando, escríbenos desde Ayuda.")}
       </Text>
       <Pressable
         onPress={() => { retry(); }}
         accessibilityRole="button"
         style={{ backgroundColor: t.accent, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 10 }}
       >
-        <Text style={{ color: t.accentText, fontWeight: "700" }}>Reintentar</Text>
+        <Text style={{ color: t.accentText, fontWeight: "700" }}>{tr("Reintentar")}</Text>
       </Pressable>
       {Platform.OS === "web" ? (
         <Pressable onPress={() => { if (typeof location !== "undefined") location.href = "/"; }} accessibilityRole="link">
-          <Text style={{ color: t.accent }}>Ir al inicio</Text>
+          <Text style={{ color: t.accent }}>{tr("Ir al inicio")}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -76,10 +79,10 @@ function RootStack() {
   return (
     <ThemeProvider value={navTheme}>
       <Head>
-        <title>{`${BRAND.name} · ${BRAND.tagline}`}</title>
-        <meta name="description" content="Precios semanales de cartas y producto sellado de Pokémon, Magic, Yu-Gi-Oh!, One Piece y más. Lleva el valor de tu colección en pesos o dólares." />
-        <meta property="og:title" content={`${BRAND.name} · ${BRAND.tagline}`} />
-        <meta property="og:description" content="Consulta precios de cartas coleccionables y sigue el valor de tu colección." />
+        <title>{`${BRAND.name} · ${tr(BRAND.tagline)}`}</title>
+        <meta name="description" content={tr("Precios semanales de cartas y producto sellado de Pokémon, Magic, Yu-Gi-Oh!, One Piece y más. Lleva el valor de tu colección en pesos o dólares.")} />
+        <meta property="og:title" content={`${BRAND.name} · ${tr(BRAND.tagline)}`} />
+        <meta property="og:description" content={tr("Consulta precios de cartas coleccionables y sigue el valor de tu colección.")} />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
         <meta name="theme-color" content={t.bg} />
@@ -102,17 +105,17 @@ function RootStack() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: wide }} />
-        <Stack.Screen name="card/[id]" options={{ title: "Carta" }} />
-        <Stack.Screen name="set/[id]" options={{ title: "Set" }} />
-        <Stack.Screen name="escanear" options={{ title: "Escanear carta" }} />
-        <Stack.Screen name="lote" options={{ title: "Agregar en lote" }} />
-        <Stack.Screen name="planes" options={{ title: "Planes" }} />
-        <Stack.Screen name="privacidad" options={{ title: "Aviso de privacidad" }} />
-        <Stack.Screen name="terminos" options={{ title: "Términos de uso" }} />
-        <Stack.Screen name="cuenta" options={{ title: "Mi cuenta" }} />
-        <Stack.Screen name="ayuda" options={{ title: "Ayuda" }} />
-        <Stack.Screen name="restablecer" options={{ title: "Nueva contraseña" }} />
-        <Stack.Screen name="olvide" options={{ title: "Olvidé mi contraseña" }} />
+        <Stack.Screen name="card/[id]" options={{ title: tr("Carta") }} />
+        <Stack.Screen name="set/[id]" options={{ title: tr("Set") }} />
+        <Stack.Screen name="escanear" options={{ title: tr("Escanear carta") }} />
+        <Stack.Screen name="lote" options={{ title: tr("Agregar en lote") }} />
+        <Stack.Screen name="planes" options={{ title: tr("Planes") }} />
+        <Stack.Screen name="privacidad" options={{ title: tr("Aviso de privacidad") }} />
+        <Stack.Screen name="terminos" options={{ title: tr("Términos de uso") }} />
+        <Stack.Screen name="cuenta" options={{ title: tr("Mi cuenta") }} />
+        <Stack.Screen name="ayuda" options={{ title: tr("Ayuda") }} />
+        <Stack.Screen name="restablecer" options={{ title: tr("Nueva contraseña") }} />
+        <Stack.Screen name="olvide" options={{ title: tr("Olvidé mi contraseña") }} />
       </Stack>
       <InstallBanner bottom={16} />
       </View>

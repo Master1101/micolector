@@ -149,32 +149,45 @@ export async function refreshSetStats() {
   }
 }
 
-/** Tipo de cambio USD→MXN (Banco Central Europeo vía Frankfurter). Si falla, se queda el anterior. */
-export async function refreshFx() {
-  const urls = [
-    "https://api.frankfurter.dev/v1/latest?base=USD&symbols=MXN",
-    "https://api.frankfurter.app/latest?from=USD&to=MXN",
-  ];
-  for (const url of urls) {
-    try {
-      const res = await fetch(url, { headers: { "user-agent": "micolector-sync/0.1" } });
-      if (!res.ok) continue;
-      const body = (await res.json()) as { rates?: { MXN?: number } };
-      const rate = body.rates?.MXN;
-      if (typeof rate === "number" && rate > 0) {
-        await pool.query(
-          `insert into fx_rates (currency, rate, updated_at) values ('MXN', $1, now())
-           on conflict (currency) do update set rate = excluded.rate, updated_at = now()`,
-          [rate],
-        );
-        return rate;
-      }
-    } catch {
-      // se intenta la siguiente fuente
-    }
+/** Monedas que no publica el Banco Central Europeo y que interesan en Latinoamérica (vienen de ExchangeRate-API). */
+export const EXTRA_CURRENCIES = ["ARS", "CLP", "COP", "PEN", "UYU", "CRC", "GTQ", "DOP", "BOB", "PYG"];
+
+async function fetchRates(url: string, pick: (body: any) => Record<string, number> | undefined) {
+  try {
+    const res = await fetch(url, { headers: { "user-agent": "micolector-sync/0.1" } });
+    if (!res.ok) return {};
+    const rates = pick(await res.json()) ?? {};
+    return Object.fromEntries(Object.entries(rates).filter(([c, r]) => /^[A-Z]{3}$/.test(c) && typeof r === "number" && r > 0));
+  } catch {
+    return {};
   }
-  console.warn("no se pudo actualizar el tipo de cambio; se conserva el anterior");
-  return null;
+}
+
+/**
+ * Tipos de cambio por 1 USD para el selector de moneda. Primero el Banco Central Europeo (vía Frankfurter, ~30 monedas);
+ * las de Latinoamérica que el BCE no publica vienen de ExchangeRate-API (open.er-api.com, gratis con atribución).
+ * Si una fuente falla, se quedan los tipos anteriores. Devuelve el de MXN (o null si no cambió).
+ */
+export async function refreshFx() {
+  let rates: Record<string, number> = await fetchRates("https://api.frankfurter.dev/v1/latest?base=USD", (b) => b.rates);
+  if (!rates.MXN) rates = { ...(await fetchRates("https://api.frankfurter.app/latest?from=USD", (b) => b.rates)), ...rates };
+  const extra = await fetchRates("https://open.er-api.com/v6/latest/USD", (b) => (b.result === "success" ? b.rates : undefined));
+  for (const c of EXTRA_CURRENCIES) if (extra[c] && !rates[c]) rates[c] = extra[c];
+  // Si el BCE no respondió, el peso también puede venir de la segunda fuente.
+  if (!rates.MXN && extra.MXN) rates.MXN = extra.MXN;
+  delete rates.USD;
+  const entries = Object.entries(rates).filter(([, r]) => r < 1e8);
+  if (!entries.length) {
+    console.warn("no se pudo actualizar el tipo de cambio; se conserva el anterior");
+    return null;
+  }
+  await pool.query(
+    `insert into fx_rates (currency, rate, updated_at)
+     select c, r, now() from unnest($1::text[], $2::numeric[]) as t(c, r)
+     on conflict (currency) do update set rate = excluded.rate, updated_at = now()`,
+    [entries.map(([c]) => c), entries.map(([, r]) => r)],
+  );
+  return rates.MXN ?? null;
 }
 
 export async function refreshExploreStats() {

@@ -9,6 +9,7 @@ import { SetBanner } from "@/components/set-banner";
 import { api, imageSrc, type Game, type GameSet } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { type Theme } from "@/theme";
+import { locale, tr, trn } from "@/lib/i18n";
 
 /** En web, Pressable también avisa si el mouse está encima. */
 const hovered = (st: object) => !!(st as { hovered?: boolean }).hovered;
@@ -60,11 +61,11 @@ export function GamesGrid({ t, games, inner, onPick, failed }: { t: Theme; games
           onPress={() => onPick(g.id)}
           style={(st) => [s.gameTile, { width }, hovered(st) && s.hover]}
           accessibilityRole="button"
-          accessibilityLabel={`${g.name}, ${g.sets ?? 0} sets`}
+          accessibilityLabel={tr("{name}, {v} sets", { name: g.name, v: g.sets ?? 0 })}
         >
           <GameFan t={t} urls={g.images ?? []} />
           <Text style={s.gameName} numberOfLines={2}>{g.name}</Text>
-          <Text style={s.muted}>{g.sets ?? 0} sets · {g.products.toLocaleString("es-MX")} productos</Text>
+          <Text style={s.muted}>{tr("{v} sets · {products} productos", { v: g.sets ?? 0, products: g.products.toLocaleString(locale()) })}</Text>
         </Pressable>
       ))}
     </View>
@@ -103,7 +104,7 @@ export function GameSets({ t, game, gameName, inner, onBack }: {
     for (const x of sets ?? []) {
       const doc = `${x.name} ${x.code ?? ""}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
       if (!words.every((w) => doc.includes(w))) continue;
-      const year = x.published_on?.slice(0, 4) ?? "Sin fecha";
+      const year = x.published_on?.slice(0, 4) ?? tr("Sin fecha");
       if (out.at(-1)?.year !== year) out.push({ year, sets: [] });
       out.at(-1)!.sets.push(x);
     }
@@ -113,22 +114,22 @@ export function GameSets({ t, game, gameName, inner, onBack }: {
   return (
     <View style={{ gap: 12 }}>
       <View style={s.headRow}>
-        <Pressable onPress={onBack} hitSlop={8}><Text style={s.link}>‹ Todos los juegos</Text></Pressable>
+        <Pressable onPress={onBack} hitSlop={8}><Text style={s.link}>{tr("‹ Todos los juegos")}</Text></Pressable>
       </View>
       <View style={s.headRow}>
-        <Text style={s.h2}>Sets de {gameName ?? "este juego"}{sets ? ` (${sets.length})` : ""}</Text>
+        <Text style={s.h2}>{tr("Sets de {v}{v2}", { v: gameName ?? tr("este juego"), v2: sets ? ` (${sets.length})` : "" })}</Text>
         <TextInput
           style={s.filter}
-          placeholder="Filtrar sets…"
+          placeholder={tr("Filtrar sets…")}
           placeholderTextColor={t.muted}
           value={filter}
           onChangeText={setFilter}
           autoCorrect={false}
         />
       </View>
-      {error && <Text style={{ color: t.down }}>No se pudieron cargar los sets.</Text>}
+      {error && <Text style={{ color: t.down }}>{tr("No se pudieron cargar los sets.")}</Text>}
       {!sets && !error && <ActivityIndicator style={{ margin: 24 }} color={t.accent} />}
-      {sets && !groups.length && <Text style={s.empty}>Ningún set coincide con “{filter.trim()}”.</Text>}
+      {sets && !groups.length && <Text style={s.empty}>{tr("Ningún set coincide con “{v}”.", { v: filter.trim() })}</Text>}
       {groups.map((g) => (
         <View key={g.year} style={{ gap: 8 }}>
           <Text style={s.year}>{g.year}</Text>
@@ -139,7 +140,7 @@ export function GameSets({ t, game, gameName, inner, onBack }: {
                   <SetBanner t={t} banner={x.banner_url} fallback={x.image_url} code={x.code ?? x.name.slice(0, 3)} codeSize={22} style={s.setImageBox} />
                   <Text style={s.setName} numberOfLines={2}>{x.name}</Text>
                   <Text style={s.small} numberOfLines={1}>
-                    {[x.code, x.published_on ? fecha(x.published_on) : null, `${x.cards || x.products} ${x.cards ? "cartas" : "productos"}`]
+                    {[x.code, x.published_on ? fecha(x.published_on) : null, x.cards ? trn(x.cards, "{n} carta", "{n} cartas") : trn(x.products, "{n} producto", "{n} productos")]
                       .filter(Boolean).join(" · ")}
                   </Text>
                   {x.value != null && (
@@ -158,9 +159,8 @@ export function GameSets({ t, game, gameName, inner, onBack }: {
   );
 }
 
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 function fecha(iso: string) {
-  return `${MESES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+  return new Date(iso.slice(0, 7) + "-15T12:00:00Z").toLocaleDateString(locale(), { month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "");
 }
 
 const styles = (t: Theme) =>

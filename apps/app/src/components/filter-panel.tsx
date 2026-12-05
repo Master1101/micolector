@@ -5,6 +5,7 @@ import { ChipRail } from "@/components/chip-rail";
 import { api, type FilterOptions, type SearchFilters } from "@/lib/api";
 import { useCurrency } from "@/lib/currency";
 import type { Theme } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 /** Panel de filtros extra: rareza, set, variante, rango de precio y solo cartas. */
 export function FilterPanel({
@@ -27,7 +28,7 @@ export function FilterPanel({
   const [setQuery, setSetQuery] = useState("");
   // La API filtra en USD; el usuario escribe en la moneda que eligió.
   const { currency, rate } = useCurrency();
-  const fx = currency === "MXN" && rate ? rate : 1;
+  const fx = rate ?? 1;
   const shown = (usd?: number) => (usd === undefined ? "" : String(Math.round(usd * fx * 100) / 100));
   const [min, setMin] = useState(shown(filters.min));
   const [max, setMax] = useState(shown(filters.max));
@@ -61,11 +62,11 @@ export function FilterPanel({
 
   return (
     <View style={sidebar ? s.bare : s.panel}>
-      <Text style={s.label}>Precio ({fx === 1 ? "USD" : "MXN"})</Text>
+      <Text style={s.label}>{tr("Precio ({v})", { v: currency })}</Text>
       <View style={s.row}>
         <TextInput
           style={s.priceInput}
-          placeholder="Mín."
+          placeholder={tr("Mín.")}
           placeholderTextColor={t.muted}
           keyboardType="decimal-pad"
           value={min}
@@ -76,7 +77,7 @@ export function FilterPanel({
         <Text style={s.muted}>a</Text>
         <TextInput
           style={s.priceInput}
-          placeholder="Máx."
+          placeholder={tr("Máx.")}
           placeholderTextColor={t.muted}
           keyboardType="decimal-pad"
           value={max}
@@ -88,28 +89,28 @@ export function FilterPanel({
 
 
       {!filters.game ? (
-        <Text style={s.muted}>Elige un juego para filtrar por rareza, set o variante.</Text>
+        <Text style={s.muted}>{tr("Elige un juego para filtrar por rareza, set o variante.")}</Text>
       ) : !options ? (
-        <Text style={s.muted}>Cargando opciones…</Text>
+        <Text style={s.muted}>{tr("Cargando opciones…")}</Text>
       ) : (
         <>
-          <Text style={s.label}>Rareza</Text>
+          <Text style={s.label}>{tr("Rareza")}</Text>
           {row(<>
-            <Chip t={t} label="Todas" active={!filters.rarity} onPress={() => onChange({ rarity: undefined })} />
+            <Chip t={t} label={tr("Todas")} active={!filters.rarity} onPress={() => onChange({ rarity: undefined })} />
             {options.rarities.map((r) => (
               <Chip key={r.value} t={t} label={r.value} active={filters.rarity === r.value} onPress={() => onChange({ rarity: r.value })} />
             ))}
           </>)}
 
-          <Text style={s.label}>Variante</Text>
+          <Text style={s.label}>{tr("Variante")}</Text>
           {row(<>
-            <Chip t={t} label="Todas" active={!filters.variant} onPress={() => onChange({ variant: undefined })} />
+            <Chip t={t} label={tr("Todas")} active={!filters.variant} onPress={() => onChange({ variant: undefined })} />
             {options.variants.map((v) => (
               <Chip key={v.value} t={t} label={v.value} active={filters.variant === v.value} onPress={() => onChange({ variant: v.value })} />
             ))}
           </>)}
 
-          {lockedSet ? null : <Text style={s.label}>Set</Text>}
+          {lockedSet ? null : <Text style={s.label}>{tr("Set")}</Text>}
           {lockedSet ? null : selectedSet ? (
             <View style={s.row}>
               <Chip t={t} label={`${selectedSet.name}  ✕`} active onPress={() => onChange({ set: undefined })} />
@@ -118,7 +119,7 @@ export function FilterPanel({
             <>
               <TextInput
                 style={s.input}
-                placeholder={`Buscar entre ${options.sets.length} sets…`}
+                placeholder={tr("Buscar entre {length} sets…", { length: options.sets.length })}
                 placeholderTextColor={t.muted}
                 value={setQuery}
                 onChangeText={setSetQuery}

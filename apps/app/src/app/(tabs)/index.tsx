@@ -12,10 +12,11 @@ import { SetBanner } from "@/components/set-banner";
 import { Bone, Loading } from "@/components/skeleton";
 import { api, type Explore, type ExploreCard, type ExploreSet, type Portfolio, type PortfolioHistory } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useMoney } from "@/lib/currency";
+import { useCurrency, useMoney } from "@/lib/currency";
 import { useContentWidth } from "@/lib/layout";
 import { usePageTitle } from "@/lib/page-title";
 import { HOLO_GRADIENT, PAGE_MAX, holoFill, holoText, useTheme, type Theme } from "@/theme";
+import { tr, trn } from "@/lib/i18n";
 
 type Period = "week" | "month";
 const WEEKS: Record<Period, number> = { week: 1, month: 4 };
@@ -31,6 +32,7 @@ export default function HomeScreen() {
   const s = useMemo(() => styles(t), [t]);
   const router = useRouter();
   const money = useMoney();
+  const { currency } = useCurrency();
   const { user, ready } = useAuth();
   const inner = Math.min(useContentWidth(), PAGE_MAX) - 32;
   const wide = inner >= 860;
@@ -71,30 +73,28 @@ export default function HomeScreen() {
         <View style={[wide ? s.heroRowWide : { gap: 14 }]}>
           <View style={{ flex: wide ? 1 : undefined, gap: 12, minWidth: 0 }}>
             <Text style={s.kicker}>
-              {user?.name ? `Hola, ${user.name.split(" ")[0]} · ` : ""}Pulso del mercado{lastWeek ? ` · ${weekLabel(lastWeek)}` : ""}
+              {user?.name ? `${tr("Hola, {name}", { name: user.name.split(" ")[0] })} · ` : ""}{tr("Pulso del mercado")}{lastWeek ? ` · ${weekLabel(lastWeek)}` : ""}
             </Text>
             {data ? (
               <Text style={[s.heroTitle, { fontSize: wide ? 40 : 30, lineHeight: wide ? 46 : 36 }]}>
-                Las cartas {week === null ? "siguen igual" : week >= 0 ? "subieron" : "bajaron"}{" "}
-                {week !== null && <Text style={{ color: week >= 0 ? t.up : t.down }}>{Math.abs(week).toFixed(1)}%</Text>}
-                {week !== null ? " esta semana" : ""}
+                {week === null ? tr("Las cartas siguen igual") : <>{week >= 0 ? tr("Las cartas subieron") : tr("Las cartas bajaron")}{" "}<Text style={{ color: week >= 0 ? t.up : t.down }}>{Math.abs(week).toFixed(1)}%</Text>{tr(" esta semana")}</>}
               </Text>
             ) : (
               <Text style={[s.heroTitle, { fontSize: wide ? 40 : 30 }]}>
-                Precios de cartas <Text style={holoText()}>en pesos</Text>
+                {tr("Precios de cartas")} <Text style={holoText()}>{currency === "MXN" ? tr("en pesos") : currency === "USD" ? tr("en dólares") : tr("en tu moneda")}</Text>
               </Text>
             )}
             <Text style={s.heroSub}>
               {monthChg !== null && data
-                ? `En el último mes el mercado ${monthChg >= 0 ? "ganó" : "perdió"} ${Math.abs(monthChg).toFixed(1)}%. Precios de ${data.markets.length || "varios"} juegos, cada lunes.`
-                : "Pokémon, Magic, One Piece, Yu-Gi-Oh! y más, actualizados cada lunes."}
+                ? tr("En el último mes el mercado {v} {v2}%. Precios de {v3} juegos, cada lunes.", { v: monthChg >= 0 ? tr("ganó") : tr("perdió"), v2: Math.abs(monthChg).toFixed(1), v3: data.markets.length || tr("varios") })
+                : tr("Pokémon, Magic, One Piece, Yu-Gi-Oh! y más, actualizados cada lunes.")}
             </Text>
             <View style={{ flexDirection: "row", gap: 8 }}>
-              <Pressable onPress={() => router.navigate("/buscar")} style={[s.search, { flex: 1 }]} accessibilityRole="search" accessibilityLabel="Buscar cartas, sets o sellado">
+              <Pressable onPress={() => router.navigate("/buscar")} style={[s.search, { flex: 1 }]} accessibilityRole="search" accessibilityLabel={tr("Buscar cartas, sets o sellado")}>
                 <SearchIcon color={t.muted} size={18} />
-                <Text style={{ color: t.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>Busca una carta o set…</Text>
+                <Text style={{ color: t.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>{tr("Busca una carta o set…")}</Text>
               </Pressable>
-              <Pressable onPress={() => router.push("/escanear")} style={[s.scanBtn, holoFill()]} accessibilityRole="button" accessibilityLabel="Escanear carta con la cámara">
+              <Pressable onPress={() => router.push("/escanear")} style={[s.scanBtn, holoFill()]} accessibilityRole="button" accessibilityLabel={tr("Escanear carta con la cámara")}>
                 <CameraIcon color={t.accentText} size={20} />
               </Pressable>
             </View>
@@ -103,7 +103,7 @@ export default function HomeScreen() {
             {points.length >= 2 ? (
               <>
                 <View style={s.between}>
-                  <Text style={s.small}>Índice de todos los juegos · último mes</Text>
+                  <Text style={s.small}>{tr("Índice de todos los juegos · último mes")}</Text>
                   {monthChg !== null && <Text style={[s.small, { color: monthChg >= 0 ? t.up : t.down, fontWeight: "700" }]}>{signed(monthChg)}</Text>}
                 </View>
                 <AreaChart
@@ -112,7 +112,7 @@ export default function HomeScreen() {
                   height={wide ? 170 : 120}
                   format={(v) => signed(v - 100)}
                   reference={{ value: 100, label: `${points[0].label} = 0%` }}
-                  unit={`desde el ${points[0].label}`}
+                  unit={tr("desde el {label}", { label: points[0].label })}
                   showChange={false}
                 />
               </>
@@ -125,7 +125,7 @@ export default function HomeScreen() {
 
       {error && (
         <Pressable onPress={() => setReload((n) => n + 1)}>
-          <Text style={{ color: t.down }}>No se pudieron cargar los precios. Toca para reintentar.</Text>
+          <Text style={{ color: t.down }}>{tr("No se pudieron cargar los precios. Toca para reintentar.")}</Text>
         </Pressable>
       )}
 
@@ -140,10 +140,10 @@ export default function HomeScreen() {
           <View style={[s.panel, wide && { flex: 2, minWidth: 0 }]}>
             <View style={s.between}>
               <View style={{ flexShrink: 1 }}>
-                <Text style={s.h2}>Termómetro por juego</Text>
-                <Text style={s.small}>Verde sube, rojo baja; más intenso, más movimiento.</Text>
+                <Text style={s.h2}>{tr("Termómetro por juego")}</Text>
+                <Text style={s.small}>{tr("Verde sube, rojo baja; más intenso, más movimiento.")}</Text>
               </View>
-              <Segmented t={t} value={period} onChange={setPeriod} options={[{ key: "week", label: "Semana" }, { key: "month", label: "Mes" }]} />
+              <Segmented t={t} value={period} onChange={setPeriod} options={[{ key: "week", label: tr("Semana") }, { key: "month", label: tr("Mes") }]} />
             </View>
             <Heatmap t={t} markets={data.markets} period={period} fill={wide} />
           </View>
@@ -153,8 +153,8 @@ export default function HomeScreen() {
       {/* Cartas que más suben y bajan */}
       {data ? (
         <View style={wide ? s.split : { gap: 16 }}>
-          <Shelf t={t} title="Las que más suben" hint="vs. semana pasada" tone="up" cards={data.gainers} width={wide ? (inner - 16) / 2 : inner} wide={wide} money={money} />
-          <Shelf t={t} title="Las que más bajan" hint="vs. semana pasada" tone="down" cards={data.losers} width={wide ? (inner - 16) / 2 : inner} wide={wide} money={money} />
+          <Shelf t={t} title={tr("Las que más suben")} hint={tr("vs. semana pasada")} tone="up" cards={data.gainers} width={wide ? (inner - 16) / 2 : inner} wide={wide} money={money} />
+          <Shelf t={t} title={tr("Las que más bajan")} hint={tr("vs. semana pasada")} tone="down" cards={data.losers} width={wide ? (inner - 16) / 2 : inner} wide={wide} money={money} />
         </View>
       ) : !error ? (
         <Loading style={{ flexDirection: "row", gap: 12 }}>
@@ -174,15 +174,15 @@ export default function HomeScreen() {
       <Link href="/explorar" asChild>
         <Pressable style={StyleSheet.flatten([s.panel, s.exploreCta])}>
           <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-            <Text style={s.h2}>Todas las gráficas en Explorar</Text>
-            <Text style={s.small}>Índice por juego, tendencias, cartas debajo de su promedio, valores estables y más listas.</Text>
+            <Text style={s.h2}>{tr("Todas las gráficas en Explorar")}</Text>
+            <Text style={s.small}>{tr("Índice por juego, tendencias, cartas debajo de su promedio, valores estables y más listas.")}</Text>
           </View>
           {data && <Sparkline t={t} values={series.slice(-9).map((p) => p.value)} width={90} height={36} />}
           <Text style={{ color: t.accent, fontSize: 22 }}>›</Text>
         </Pressable>
       </Link>
 
-      <Text style={s.disclaimer}>Precios de mercado actualizados cada semana. No es consejo financiero.</Text>
+      <Text style={s.disclaimer}>{tr("Precios de mercado actualizados cada semana. No es consejo financiero.")}</Text>
       <LegalLinks center />
     </ScrollView>
   );
@@ -221,7 +221,7 @@ function Ticker({ t, cards }: { t: Theme; cards: ExploreCard[] }) {
     animationIterationCount: "infinite",
   } as object;
   return (
-    <View style={[tk.band, frame]} accessibilityLabel="Cartas que más se movieron esta semana">
+    <View style={[tk.band, frame]} accessibilityLabel={tr("Cartas que más se movieron esta semana")}>
       <View style={[tk.track, { width: "max-content" } as object, anim]} {...({ dataSet: { ticker: "1" } } as object)}>
         {row(0)}
         {row(1)}
@@ -288,7 +288,7 @@ function Heatmap({ t, markets, period, fill }: { t: Theme; markets: Explore["mar
             key={m.id}
             onPress={() => router.navigate(`/explorar?game=${m.id}`)}
             accessibilityRole="link"
-            accessibilityLabel={`${m.name}: ${m.change === null ? "sin datos" : signed(c)}`}
+            accessibilityLabel={`${m.name}: ${m.change === null ? tr("sin datos") : signed(c)}`}
             // Base un poco menor y que crezca: medio pixel de redondeo ya no manda un mosaico a la fila siguiente.
             style={(st) => [hm.tile, { flexBasis: tile - 2, flexGrow: 1, backgroundColor: bg, borderColor: isHovered(st) ? t.text : "rgba(255,255,255,0.06)" }]}
           >
@@ -384,8 +384,8 @@ function Podium({ t, cards, money, wide }: { t: Theme; cards: ExploreCard[]; mon
   const extra = wide && room && base ? Math.max(0, Math.min(140, room - base)) : 0;
   return (
     <View style={[panelStyle(t), wide && { flex: 1, minWidth: 0 }]}>
-      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18 }}>Las joyas de la semana</Text>
-      <Text style={{ color: t.muted, fontSize: 12 }}>Las cartas con mayor precio de mercado.</Text>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18 }}>{tr("Las joyas de la semana")}</Text>
+      <Text style={{ color: t.muted, fontSize: 12 }}>{tr("Las cartas con mayor precio de mercado.")}</Text>
       <View style={wide ? { flex: 1, justifyContent: "flex-end" } : undefined} onLayout={(e) => setRoom(Math.round(e.nativeEvent.layout.height))}>
       <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 8, marginTop: 8 }} onLayout={(e) => setBase(Math.round(e.nativeEvent.layout.height) + 8 - extra)}>
         {order.map((idx, col) => {
@@ -434,8 +434,8 @@ function NewSets({ t, sets, money, wide }: { t: Theme; sets: ExploreSet[]; money
   );
   return (
     <View style={[panelStyle(t), wide && { flex: 1, minWidth: 0 }]}>
-      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18 }}>Recién salidos</Text>
-      <Text style={{ color: t.muted, fontSize: 12 }}>Los sets más nuevos y cuánto vale el set completo.</Text>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18 }}>{tr("Recién salidos")}</Text>
+      <Text style={{ color: t.muted, fontSize: 12 }}>{tr("Los sets más nuevos y cuánto vale el set completo.")}</Text>
       {wide ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>{list.map((x) => tile(x))}</View>
       ) : (
@@ -469,20 +469,20 @@ function PortfolioCard({ t, fill }: { t: Theme; fill?: boolean }) {
   return (
     <Link href="/portafolio" asChild>
       <Pressable style={StyleSheet.flatten([panelStyle(t), { gap: 6 }, fill && { flex: 1 }])}>
-        <Text style={{ color: t.accent, fontSize: 11, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" }}>Tu colección</Text>
+        <Text style={{ color: t.accent, fontSize: 11, fontWeight: "700", letterSpacing: 1.2, textTransform: "uppercase" }}>{tr("Tu colección")}</Text>
         {!sum ? (
           <Loading style={{ gap: 8 }}><Bone t={t} w={180} h={32} /><Bone t={t} h={60} r={10} /></Loading>
         ) : sum.items === 0 ? (
           <>
-            <Text style={{ color: t.text, fontFamily: t.display, fontSize: 22 }}>Aún no tienes cartas</Text>
-            <Text style={{ color: t.muted, fontSize: 13 }}>Busca o escanea tus cartas y aquí verás cuánto vale tu colección cada semana.</Text>
+            <Text style={{ color: t.text, fontFamily: t.display, fontSize: 22 }}>{tr("Aún no tienes cartas")}</Text>
+            <Text style={{ color: t.muted, fontSize: 13 }}>{tr("Busca o escanea tus cartas y aquí verás cuánto vale tu colección cada semana.")}</Text>
           </>
         ) : (
           <>
             <Text style={{ color: t.text, fontFamily: t.display, fontSize: 32, letterSpacing: -0.8 }} numberOfLines={1} adjustsFontSizeToFit>{money(sum.value)}</Text>
             <Text style={{ color: t.muted, fontSize: 13 }}>
-              {sum.cards.toLocaleString("es-MX")} cartas ·{" "}
-              {sum.change_pct === null ? "sin cambio aún" : <Text style={{ color: sum.change_pct >= 0 ? t.up : t.down, fontWeight: "700" }}>{signed(sum.change_pct)} esta semana</Text>}
+              {trn(sum.cards, "{n} carta", "{n} cartas")} ·{" "}
+              {sum.change_pct === null ? tr("sin cambio aún") : <Text style={{ color: sum.change_pct >= 0 ? t.up : t.down, fontWeight: "700" }}>{tr("{v} esta semana", { v: signed(sum.change_pct) })}</Text>}
             </Text>
             {values.length >= 2 && <AreaLine t={t} values={values} grow={fill} />}
             {movers.length > 0 && (
@@ -500,7 +500,7 @@ function PortfolioCard({ t, fill }: { t: Theme; fill?: boolean }) {
         )}
         {/* Si la tarjeta es más alta que su contenido (junto al termómetro), el enlace baja al fondo. */}
         {fill && !(sum && sum.items > 0 && values.length >= 2) && <View style={{ flex: 1 }} />}
-        <Text style={{ color: t.accent, fontSize: 13, fontWeight: "600", marginTop: 4 }}>Ver mi portafolio ›</Text>
+        <Text style={{ color: t.accent, fontSize: 13, fontWeight: "600", marginTop: 4 }}>{tr("Ver mi portafolio ›")}</Text>
       </Pressable>
     </Link>
   );
@@ -530,12 +530,12 @@ function JoinCard({ t, fill }: { t: Theme; fill?: boolean }) {
           <View key={r} style={{ width: 50, height: 70, borderRadius: 7, marginLeft: i ? -18 : 0, transform: [{ rotate: `${r}deg` }], borderWidth: 2, borderColor: t.card, ...holoFill(), opacity: 0.6 + i * 0.2 }} />
         ))}
       </View>
-      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 22 }}>¿Cuánto vale tu colección?</Text>
-      <Text style={{ color: t.muted, fontSize: 13 }}>Agrega tus cartas y ve su valor en pesos cada semana, con alertas de precio.</Text>
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 22 }}>{tr("¿Cuánto vale tu colección?")}</Text>
+      <Text style={{ color: t.muted, fontSize: 13 }}>{tr("Agrega tus cartas y ve su valor en pesos cada semana, con alertas de precio.")}</Text>
       {/* Junto al termómetro la tarjeta es alta: lo que incluye la cuenta llena ese espacio. */}
       {fill && (
         <View style={{ gap: 6, marginVertical: 4 }}>
-          {["Valor de tu colección en pesos, cada lunes", "Escanea tus cartas con la cámara", "Alertas cuando una carta cambie de precio", "Varios portafolios y vista por set"].map((x) => (
+          {[tr("Valor de tu colección en pesos, cada lunes"), tr("Escanea tus cartas con la cámara"), tr("Alertas cuando una carta cambie de precio"), tr("Varios portafolios y vista por set")].map((x) => (
             <View key={x} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               <Text style={{ color: t.up, fontSize: 13, fontWeight: "700" }}>✓</Text>
               <Text style={{ color: t.text, fontSize: 13, flexShrink: 1 }}>{x}</Text>
@@ -544,10 +544,10 @@ function JoinCard({ t, fill }: { t: Theme; fill?: boolean }) {
         </View>
       )}
       <Pressable onPress={() => router.push("/portafolio?modo=registro")} style={[{ borderRadius: 999, paddingVertical: 11, alignItems: "center" }, holoFill()]}>
-        <Text style={{ color: t.accentText, fontWeight: "700" }}>Crear cuenta gratis</Text>
+        <Text style={{ color: t.accentText, fontWeight: "700" }}>{tr("Crear cuenta gratis")}</Text>
       </Pressable>
       <Pressable onPress={() => router.push("/portafolio?modo=entrar")} style={{ alignItems: "center", paddingVertical: 4 }}>
-        <Text style={{ color: t.text, fontSize: 13 }}>Ya tengo cuenta · <Text style={{ color: t.accent, fontWeight: "700" }}>Entrar</Text></Text>
+        <Text style={{ color: t.text, fontSize: 13 }}>{tr("Ya tengo cuenta")} · <Text style={{ color: t.accent, fontWeight: "700" }}>{tr("Entrar")}</Text></Text>
       </Pressable>
     </View>
   );
