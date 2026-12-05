@@ -25,7 +25,7 @@ export async function listPortfolios(userId: number) {
     `select p.id::int, p.name,
             count(pi.id)::int as items,
             coalesce(sum(pi.quantity), 0)::int as cards,
-            round(coalesce(sum(pi.quantity * pc.market), 0)::numeric, 2)::float8 as value
+            round(coalesce(sum(pi.quantity * coalesce(pc.market, pc.low)), 0)::numeric, 2)::float8 as value
      from portfolios p
      left join portfolio_items pi on pi.portfolio_id = p.id
      left join prices_current pc on pc.product_id = pi.product_id and pc.sub_type = pi.sub_type and pc.source in ('tcgplayer', 'ebay')
@@ -176,7 +176,8 @@ export async function getPortfolio(userId: number, portfolioId: number | null = 
     `select pi.id::int, pi.portfolio_id::int, pf.name as portfolio_name, pi.product_id, pi.sub_type, pi.quantity, pi.added_at,
             p.name, p.number, p.rarity, p.is_card, p.image_url,
             s.id as set_id, s.name as set_name, g.display_name as game_name,
-            pc.market, pc.market_prev, pc.change_pct
+            coalesce(pc.market, pc.low) as market, (pc.market is null and pc.low is not null) as listed,
+            pc.market_prev, case when pc.market is null then null else pc.change_pct end as change_pct
      from portfolio_items pi
      join portfolios pf on pf.id = pi.portfolio_id
      join products p on p.id = pi.product_id
@@ -184,7 +185,7 @@ export async function getPortfolio(userId: number, portfolioId: number | null = 
      join games g on g.id = p.game_id
      left join prices_current pc on pc.product_id = pi.product_id and pc.sub_type = pi.sub_type and pc.source in ('tcgplayer', 'ebay')
      where pi.user_id = $1 and ($2::bigint is null or pi.portfolio_id = $2)
-     order by pc.market * pi.quantity desc nulls last, pi.added_at desc, pi.id`,
+     order by coalesce(pc.market, pc.low) * pi.quantity desc nulls last, pi.added_at desc, pi.id`,
     [userId, portfolioId],
   );
   let value = 0;
@@ -194,9 +195,10 @@ export async function getPortfolio(userId: number, portfolioId: number | null = 
     cards += r.quantity;
     if (r.market != null) value += r.market * r.quantity;
     // El cambio compara solo las que tienen precio en ambas semanas.
-    if (r.market != null && r.market_prev != null) prev += r.market_prev * r.quantity;
+    // Un precio de listado (sin ventas) no se compara contra ventas anteriores.
+    if (r.market != null && r.market_prev != null && !r.listed) prev += r.market_prev * r.quantity;
   }
-  const comparable = rows.reduce((a, r) => a + (r.market != null && r.market_prev != null ? r.market * r.quantity : 0), 0);
+  const comparable = rows.reduce((a, r) => a + (r.market != null && r.market_prev != null && !r.listed ? r.market * r.quantity : 0), 0);
   const change_pct = prev > 0 ? Math.round((comparable / prev - 1) * 10000) / 100 : null;
   return {
     items: rows,

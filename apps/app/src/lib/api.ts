@@ -86,6 +86,8 @@ export interface SearchResult {
   id: number; name: string; number: string | null; rarity: string | null; is_card: boolean;
   image_url: string | null; set_id: number; set_name: string; game_id: number; game_name: string;
   sub_type: string | null; market: number | null; change_pct: number | null;
+  /** Sin ventas: market es el precio del listado más barato. */
+  listed?: boolean;
 }
 
 /** Candidato del escáner: un producto y qué tanto se parece su nombre a lo leído. */
@@ -131,7 +133,7 @@ export interface Card {
            avg_8w: number | null; vs_avg: number | null; weeks: number } | null;
   /** La misma carta (mismo número) en el otro idioma: One Piece en inglés <-> One Piece (Japón). */
   other_versions?: { lang: "jp" | "en"; game_id: number;
-    cards: { id: number; name: string; image_url: string | null; set_name: string; market: number | null }[] } | null;
+    cards: { id: number; name: string; image_url: string | null; set_name: string; market: number | null; listed?: boolean }[] } | null;
 }
 
 /** Error de la API con el mensaje en español que manda el servidor. */
@@ -247,6 +249,8 @@ export interface PortfolioItem {
   name: string; number: string | null; rarity: string | null; is_card: boolean; image_url: string | null;
   set_id: number; set_name: string; game_name: string;
   market: number | null; market_prev: number | null; change_pct: number | null;
+  /** Sin ventas: market es el precio del listado más barato. */
+  listed?: boolean;
 }
 
 export interface Portfolio {

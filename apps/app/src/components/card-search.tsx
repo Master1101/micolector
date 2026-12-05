@@ -357,6 +357,7 @@ export function CardSearch({
       : `${item.set_name}${item.number ? ` · ${item.number}` : ""}`,
     line2: locked ? (item.rarity ?? "") : `${item.game_name}${item.rarity ? ` · ${item.rarity}` : item.is_card ? "" : " · Sellado"}`,
     price: money(item.market),
+    listed: !!item.listed,
     change: item.change_pct,
     note: item.sub_type && item.sub_type !== "Normal" ? item.sub_type : null,
     selecting,

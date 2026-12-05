@@ -122,6 +122,8 @@ test("suelta japonesa: empata con la carta japonesa y le pone precio", async () 
   const JSET = 990952, JBASE = 990960, JALT = 990961;
   await pool.query("delete from products where set_id = $1", [JSET]);
   await pool.query("delete from sets where id = $1", [JSET]);
+  // En una base nueva (CI) el juego japonés todavía no existe: lo crea la sincronización.
+  await pool.query("insert into games (id, name, display_name, enabled) values (1080, 'Fusion World Japan', 'Dragon Ball Fusion World (Japón)', true) on conflict (id) do nothing");
   await pool.query("insert into sets (id, game_id, name, published_on) values ($1, 1080, 'Prueba JP', '2099-01-01')", [JSET]);
   await pool.query(
     "insert into products (id, game_id, set_id, name, number, rarity, is_card) values ($2, 1080, $1, 'Vegeta', 'ZZ01-066', 'R', true), ($3, 1080, $1, 'Vegeta (Alternate Art)', 'ZZ01-066', 'R', true)",

@@ -392,6 +392,7 @@ function PortfolioView({ t }: { t: Theme }) {
     // Viendo todos juntos, cada carta dice en qué portafolio está.
     line2: `${current === "all" && several ? `${item.portfolio_name} · ` : ""}${item.game_name} · ${item.sub_type}`,
     price: item.market == null ? "Sin precio" : money(item.market * item.quantity),
+    listed: item.market != null && !!item.listed,
     change: item.change_pct,
     note: item.quantity > 1 && item.market != null ? `${item.quantity} × ${money(item.market)}` : null,
     selecting,

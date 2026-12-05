@@ -215,7 +215,7 @@ export default function ScanScreen() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ color: t.text, fontWeight: "700" }} numberOfLines={2}>{c.name}</Text>
                     <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{c.set_name}{c.number ? ` · ${c.number}` : ""}</Text>
-                    <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? "Sin precio" : money(c.market)}</Text>
+                    <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? "Sin precio" : `${c.listed ? "⚠ " : ""}${money(c.market)}`}</Text>
                   </View>
                 </Pressable>
               ) : (
@@ -249,7 +249,7 @@ export default function ScanScreen() {
                     <CardImage url={o.image_url} style={{ width: 100, height: 140, borderRadius: 4 }} />
                     <Text style={{ color: t.text, fontSize: 11 }} numberOfLines={2}>{o.name}</Text>
                     <Text style={{ color: t.muted, fontSize: 10 }} numberOfLines={1}>{o.set_name}</Text>
-                    <Text style={{ color: t.text, fontSize: 11, fontWeight: "600" }}>{o.market == null ? "Sin precio" : money(o.market)}</Text>
+                    <Text style={{ color: t.text, fontSize: 11, fontWeight: "600" }}>{o.market == null ? "Sin precio" : `${o.listed ? "⚠ " : ""}${money(o.market)}`}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -296,7 +296,7 @@ export default function ScanScreen() {
             title={r.name}
             line1={`${r.set_name}${r.number ? ` · ${r.number}` : ""}`}
             line2={r.game_name}
-            price={r.market == null ? "Sin precio" : money(r.market)}
+            price={r.market == null ? "Sin precio" : `${r.listed ? "⚠ " : ""}${money(r.market)}`}
             change={r.change_pct}
           />
         ))
