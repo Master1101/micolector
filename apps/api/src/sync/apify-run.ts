@@ -38,5 +38,5 @@ const stats = await importApify(items as ApifyItem[], { dryRun: dry, label, read
 if (process.env.APIFY_MISSES) await writeFile(process.env.APIFY_MISSES, JSON.stringify(misses, null, 1));
 const { sample, ...rest } = stats;
 console.log(dry ? "Prueba (no se escribió nada):" : "Listo:", rest);
-for (const s of sample.slice(0, Number(process.env.APIFY_SAMPLE ?? 15))) console.log(`  ${s.photo ? "[foto] " : ""}${s.grade} #${s.product_id} ${s.name}  <=  ${s.title}`);
+for (const s of sample.slice(0, Number(process.env.APIFY_SAMPLE ?? 15))) console.log(`  ${s.photo ? "[foto] " : ""}${s.grade || "suelta"} #${s.product_id} ${s.name}  <=  ${s.title}`);
 await pool.end();
