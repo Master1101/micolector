@@ -152,11 +152,24 @@ export function setSessionToken(token: string | null) {
   sessionToken = token;
 }
 
+/**
+ * En la web, index.html pide los datos de la primera pantalla mientras baja el JavaScript (ver
+ * scripts/vercel-build.mjs). La primera vez que la app pide esa misma URL usa esa respuesta en vez de esperar otra.
+ */
+function takePreloaded(url: string): Promise<Response> | undefined {
+  if (Platform.OS !== "web" || typeof window === "undefined") return undefined;
+  const pre = (window as { __mcPre?: Record<string, Promise<Response>> }).__mcPre;
+  const p = pre?.[url];
+  if (p) delete pre[url];
+  return p;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["content-type"] = "application/json";
   if (sessionToken) headers.authorization = `Bearer ${sessionToken}`;
-  const res = await fetch(`${API_URL}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await ((method === "GET" && takePreloaded(`${API_URL}${path}`)) ||
+    fetch(`${API_URL}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) }));
   if (!res.ok) {
     const msg = await res.json().then((j: { error?: string }) => j.error).catch(() => undefined);
     throw new ApiError(res.status, tr(msg ?? `Error ${res.status}`));

@@ -1,5 +1,6 @@
 // Estadísticas de la sección Explorar: rendimiento y riesgo por carta, índice de mercado por juego,
 // valor de cada set y tipo de cambio. Se recalculan al final de la sincronización y del backfill.
+import { clearApiCache } from "../cache.js";
 import { pool } from "../db.js";
 
 /** Semanas de historial que usan las estadísticas (la actual + 8 anteriores). */
@@ -195,5 +196,6 @@ export async function refreshExploreStats() {
   const index = await refreshMarketIndex();
   const sets = await refreshSetStats();
   const fx = await refreshFx();
+  await clearApiCache();
   console.log(`explorar: ${cards} cartas con estadísticas, ${index} puntos de índice, ${sets} sets, MXN=${fx ?? "sin cambio"}`);
 }

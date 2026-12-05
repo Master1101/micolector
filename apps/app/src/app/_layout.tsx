@@ -4,7 +4,6 @@ import Head from "expo-router/head";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { Platform, Pressable, Text, View } from "react-native";
-import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import { BottomNav } from "@/components/bottom-nav";
 import { HeaderBack } from "@/components/header-back";
 import { InstallBanner } from "@/components/install-banner";
@@ -69,7 +68,8 @@ function RootStack() {
   useEffect(registerServiceWorker, []);
   useEffect(watchErrors, []);
   // La fuente de títulos se carga en segundo plano: el texto aparece de inmediato y cambia al estar lista.
-  useFonts({ SpaceGrotesk_700Bold });
+  // Space Grotesk 700 solo con letras latinas (pesa la mitad que la completa; ver assets/fonts).
+  useFonts({ SpaceGrotesk_700Bold: require("../../assets/fonts/SpaceGrotesk-700-latin.ttf") });
   useEffect(() => injectWebStyles(t), [t]);
   const path = usePathname();
   useEffect(() => trackView(path), [path]);

@@ -1,4 +1,5 @@
 import { pool } from "../db.js";
+import { clearApiCache } from "../cache.js";
 
 /** Precio mínimo para guardar historial semanal. */
 export const HISTORY_MIN_MARKET = 1;
@@ -27,6 +28,8 @@ export async function refreshMainPrices() {
        and (p.main_sub_type is distinct from x.sub_type or p.main_market is distinct from x.price
             or p.main_change_pct is distinct from x.change_pct or p.main_listed is distinct from x.listed)`,
   );
+  // Precios nuevos: las respuestas guardadas de Explorar y la lista de juegos ya no sirven.
+  await clearApiCache();
   return res.rowCount ?? 0;
 }
 
