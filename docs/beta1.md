@@ -80,6 +80,13 @@ One Piece en mica y en carpeta, Pokémon en inglés, español y japonés, Fusion
 
 Lo que sigue sin salir: títulos dorados o con reflejo (Nico Robin), fotos borrosas de carpeta (Vegito e Instant Kamehameha de arriba), y los nombres en japonés cuando el número no se ve (Cinccino, Charizard radiante). Leer la foto a más resolución lee un poco más en carpetas, pero tarda 2-3 veces más y empeora otras; se quedó igual.
 
+### Japonés y códigos chiquitos (5 dic, tarde)
+
+- **Cartas japonesas por nombre**: si la foto trae japonés, esas líneas se releen con un segundo lector (PP-OCRv5, ~16 MB, se baja solo la primera vez que escaneas algo en japonés) y el nombre del Pokémon se pasa a inglés, que es como está en la base: キュウコンV → Ninetales V, かがやくリザードン → Radiant Charizard, マリィのモルペコ → Marnie's Morpeko.
+- **Códigos que no se alcanzaban a leer**: a cada carta que salió sin código se le lee de cerca la zona del código, con la foto a más resolución, en segundo plano (las cartas ya se ven mientras). Solo se usa si el código es de una carta con el mismo nombre.
+- En tu carpeta de Pokémon: de 7 cartas con nombre o número visible, 7 salen y 6 en su versión exacta (antes 3 con nombre y ninguna japonesa por nombre). Nami ahora sale con su código OP11-041.
+- Sigue igual: el título dorado de Nico Robin y las cartas borrosas de carpeta: ni ampliando ni con más contraste se leen. Para esas, búscalas a mano abajo.
+
 ## Pulido visual y accesibilidad (3 dic)
 
 Revisado en celular (390 px), tablet (820 px) y escritorio con datos reales, axe-core y Lighthouse.
