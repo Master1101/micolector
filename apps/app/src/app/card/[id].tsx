@@ -358,7 +358,7 @@ const styles = (t: Theme) =>
     small: { color: t.muted, fontSize: 12 },
     label: { color: t.muted, fontSize: 13 },
     listedNote: { marginTop: 8, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255, 210, 122, 0.4)", backgroundColor: "rgba(255, 210, 122, 0.08)" },
-    priceBox: { backgroundColor: t.card, borderColor: "#3A3160", borderWidth: 1, borderRadius: 16, padding: 16, gap: 2 },
+    priceBox: { backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 16, padding: 16, gap: 2 },
     bigPrice: { color: t.text, fontFamily: t.display, fontSize: 30, fontWeight: "700" },
     section: { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },
     h2: { color: t.text, fontFamily: t.display, fontSize: 17, fontWeight: "700" },

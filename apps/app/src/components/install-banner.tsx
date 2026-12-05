@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { isIos, isStandalone, useInstallPrompt } from "@/lib/pwa";
-import { useTheme, holoFill } from "@/theme";
+import { useTheme, holoFill, sheetStyle } from "@/theme";
 import { BRAND } from "@/lib/brand";
 
 const KEY = "micolector.installBanner";
@@ -34,7 +34,7 @@ export function InstallBanner({ bottom = 16 }: { bottom?: number }) {
       accessibilityRole="alert"
       style={{
         position: "absolute", left: 12, right: 12, bottom, zIndex: 50,
-        backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 14, padding: 12,
+        ...sheetStyle(t), borderColor: t.border, borderWidth: 1, borderRadius: 14, padding: 12,
         flexDirection: "row", alignItems: "center", gap: 10,
         shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 4 },
       }}

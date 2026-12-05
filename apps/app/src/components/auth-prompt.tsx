@@ -2,7 +2,7 @@
 import { Modal, Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { PortfolioIcon } from "@/components/icons";
-import { type Theme, holoFill } from "@/theme";
+import { type Theme, holoFill, sheetStyle } from "@/theme";
 
 export function AuthPrompt({ t, visible, onClose, message }: { t: Theme; visible: boolean; onClose: () => void; message?: string }) {
   const router = useRouter();
@@ -15,7 +15,7 @@ export function AuthPrompt({ t, visible, onClose, message }: { t: Theme; visible
       <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center", padding: 16 }}>
         {/* Tocar dentro de la tarjeta no la cierra */}
         <Pressable onPress={() => {}} style={{
-          width: "100%", maxWidth: 380, backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 20, gap: 12,
+          width: "100%", maxWidth: 380, ...sheetStyle(t), borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 20, gap: 12,
         }}>
           <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: t.bg, alignItems: "center", justifyContent: "center" }}>
             <PortfolioIcon color={t.accent} />
