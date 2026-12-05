@@ -18,6 +18,7 @@ import { timingSafeEqual } from "node:crypto";
 import { allowedOrigin, check, clientIp, failed, limit } from "./security.js";
 import { pcQueue, saveSetResult, saveSets } from "./pricecharting.js";
 import { getExplore, getIndexHistory } from "./explore.js";
+import { cached } from "./cache.js";
 import { canUsePeriod, periodOf } from "./plans.js";
 import {
   addItems, createPortfolio, getCardHoldings, deletePortfolio, getPortfolio, getPortfolioHistory, getSetProgress, listPortfolios, moveItems,
@@ -300,7 +301,7 @@ export async function buildApp() {
     return { ok: true };
   });
 
-  app.get("/games", async () => ({ games: await listGames() }));
+  app.get("/games", async () => ({ games: await cached("games", listGames) }));
 
   // Fotos de sitios oficiales que no dejan mostrarse desde otro dominio (Union Arena, One Piece y Gundam
   // Japón mandan Cross-Origin-Resource-Policy: same-site). Solo hosts de la lista; el CDN de Vercel la guarda una semana.
@@ -332,13 +333,14 @@ export async function buildApp() {
   app.get<{ Params: { id: string } }>("/games/:id/sets", async (req, reply) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return reply.code(400).send({ error: "id inválido" });
-    return { sets: await listGameSets(id) };
+    return { sets: await cached(`game-sets:${id}`, () => listGameSets(id)) };
   });
 
   app.get<{ Querystring: { game?: string; set?: string } }>("/filters", async (req, reply) => {
     const game = num(req.query.game);
     if (!game) return reply.code(400).send({ error: "falta game" });
-    return getFilters(game, num(req.query.set));
+    const set = num(req.query.set);
+    return cached(`filters:${game}:${set ?? 0}`, () => getFilters(game, set));
   });
 
   // Búsqueda de sets por nombre o código (para sugerirlos arriba de los resultados de cartas).
@@ -497,7 +499,8 @@ export async function buildApp() {
   // Los datos cambian una vez por semana: el CDN de Vercel lo guarda 1 hora.
   app.get<{ Querystring: { game?: string } }>("/explore", async (req, reply) => {
     reply.header("cache-control", "public, s-maxage=3600, stale-while-revalidate=86400");
-    return getExplore(num(req.query.game));
+    const game = num(req.query.game);
+    return cached(`explore:${game ?? 0}`, () => getExplore(game));
   });
 
   // Gráfica del índice por periodo. 6 y 12 meses son del plan Coleccionista: se revisa el plan aquí, no en la app.

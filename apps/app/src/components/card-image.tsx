@@ -17,6 +17,8 @@ export function CardImage({ url, style, large = false, alt = "" }: { url: string
       contentFit="contain"
       alt={alt}
       transition={150}
+      // La foto grande de la ficha es lo principal de la página: se pide antes que todo lo demás.
+      priority={large ? "high" : "normal"}
       onError={() => !failed && big !== url && setFailed(true)}
     />
   );
