@@ -2,7 +2,7 @@
 // nombre más se parece (y, por código impreso, las que tienen ese número). El dispositivo decide qué
 // líneas son títulos y arma las cartas; aquí solo se busca en nuestra base, nunca en APIs de fuera.
 import { pool } from "./db.js";
-import { nameKey, nameScore } from "../../app/src/lib/scan-match.js";
+import { baseName, nameKey, nameScore } from "../../app/src/lib/scan-match.js";
 import { getIndex, searchIndex } from "./scan-index.js";
 
 export { baseName, nameKey, nameScore } from "../../app/src/lib/scan-match.js";
@@ -20,10 +20,16 @@ const COLS = `p.id, p.name, p.number, p.rarity, p.image_url, s.id as set_id, s.n
  * trae de la base los productos de esos nombres. `codes` se buscan exacto en products.number. Las
  * cartas del juego que más aparece en la foto van primero (en un lote casi siempre es un solo juego).
  */
-export async function scanMatch(input: { lines: string[]; codes: string[]; game?: number }) {
+export async function scanMatch(input: { lines: string[]; codes: string[]; weak?: string[]; game?: number }) {
   const lines = input.lines.map((l) => l.slice(0, 60)).slice(0, 60);
-  const codes = [...new Set(input.codes.map((c) => c.toUpperCase().slice(0, 20)))].slice(0, 30);
+  const codes = [...new Set(input.codes.map((c) => c.toUpperCase().slice(0, 20)))].slice(0, 40);
+  const weak = [...new Set((input.weak ?? []).filter((c) => /^\d{2,3}$/.test(c)))].slice(0, 30);
   const idx = await getIndex();
+  // Números sueltos ("052" de una promo SVP): solo entre las cartas con un nombre parecido a lo leído
+  // (con margen, para que "Eevee" encuentre "Eevee ex"), nunca en todo el catálogo.
+  const weakIds = weak.length
+    ? [...new Set(lines.flatMap((l) => searchIndex(idx, l, { game: input.game, limit: 8, min: 0.75 }).flatMap((h) => h.entry.ids)))].slice(0, 5000)
+    : [];
   const perLine = lines.map((l) => {
     const hits = searchIndex(idx, l, { game: input.game, limit: 4 });
     const best = hits[0]?.score ?? 0;
@@ -40,7 +46,7 @@ export async function scanMatch(input: { lines: string[]; codes: string[]; game?
   });
   const ids = [...scoreOf.keys()];
   const game = input.game ? `and p.game_id = ${Number(input.game)}` : "";
-  const [byId, byCode] = await Promise.all([
+  const [byId, byCode, byWeak] = await Promise.all([
     ids.length
       ? pool.query(`select ${COLS} from products p join sets s on s.id = p.set_id join games g on g.id = p.game_id where p.id = any($1::int[]) ${game}`, [ids])
       : { rows: [] },
@@ -53,11 +59,19 @@ export async function scanMatch(input: { lines: string[]; codes: string[]; game?
           [codes],
         )
       : { rows: [] },
+    weakIds.length
+      ? pool.query(
+          `select upper(p.number) as code, ${COLS}
+           from products p join sets s on s.id = p.set_id join games g on g.id = p.game_id
+           where p.id = any($1::int[]) and upper(p.number) = any($2::text[]) limit 200`,
+          [weakIds, weak],
+        )
+      : { rows: [] },
   ]);
   const rows = new Map<number, Omit<ScanMatch, "score">>(byId.rows.map((r) => [r.id, r]));
   const byLine: (Omit<ScanMatch, "score"> & { i: number })[] = [];
   lineOf.forEach((m, i) => { for (const id of m.keys()) { const r = rows.get(id); if (r) byLine.push({ ...r, i: i + 1 }); } });
-  return rankMatches(lines, byLine, codes, byCode.rows);
+  return rankMatches(lines, byLine, [...codes, ...weak], [...byCode.rows, ...byWeak.rows]);
 }
 
 /** El juego que más se repite entre los mejores candidatos (en un lote casi siempre es uno solo). */
@@ -102,11 +116,25 @@ export function rankMatches(
   const lineMatches = sorted.map((ms) =>
     // Empates de nombre: primero el juego de la foto y la versión normal (sin "(Alternate Art)" ni promo) y
     // la más barata: en un lote casi todo son cartas comunes. El desempate por imagen en el celular reordena.
-    ms.sort((a, b) => b.score - a.score || Number(b.game_id === g) - Number(a.game_id === g) || Number(plain(b.name)) - Number(plain(a.name)) || (a.market ?? 1e9) - (b.market ?? 1e9)).slice(0, 15),
+    diverse(ms.sort((a, b) => b.score - a.score || Number(b.game_id === g) - Number(a.game_id === g) || Number(plain(b.name)) - Number(plain(a.name)) || (a.market ?? 1e9) - (b.market ?? 1e9)), 15),
   );
   return { lines: lineMatches, codes: codeMatches, game: g };
 }
 
 const plain = (name: string) => !name.includes("(");
+/**
+ * Los primeros `n`, pero sin que un nombre con muchas impresiones ("Venusaur") se lleve todos los lugares:
+ * así "M Venusaur EX", que también se parece a "MVenusaur", sale en "¿No es esta?".
+ */
+function diverse(ms: ScanMatch[], n: number) {
+  const per = new Map<string, number>(), out: ScanMatch[] = [], rest: ScanMatch[] = [];
+  for (const m of ms) {
+    const k = baseName(m.name).toLowerCase();
+    const c = per.get(k) ?? 0;
+    per.set(k, c + 1);
+    (c < n - 4 ? out : rest).push(m);
+  }
+  return [...out.slice(0, n), ...rest].slice(0, n);
+}
 const num = (v: unknown) => (v == null ? null : Number(v));
 const round = (v: number) => Math.round(v * 1000) / 1000;

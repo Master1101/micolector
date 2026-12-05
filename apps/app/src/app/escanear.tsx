@@ -13,11 +13,11 @@ import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
 import type { RGBAImage } from "@/lib/ocr/paddle";
-import { codeLines, groupCards, nameLines, type Match, type ScannedCard } from "@/lib/scan";
+import { codeLines, codeQuery, groupCards, nameLines, type Match, type ScannedCard } from "@/lib/scan";
 import { useTheme, holoFill } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
 
-type Found = { key: number; thumb: string; read: string; candidates: ScanCandidate[]; pick: number; on: boolean; quantity: number; open: boolean };
+type Found = { key: number; thumb: string; read: string; candidates: ScanCandidate[]; pick: number; on: boolean; quantity: number; open: boolean; grade?: string };
 
 /** Desempate visual: entre los candidatos con el mismo puntaje de texto, primero el que más se parece en color. */
 async function reorderByLook(image: RGBAImage, card: ScannedCard): Promise<ScanCandidate[]> {
@@ -99,7 +99,8 @@ export default function ScanScreen() {
       if (me !== run.current) return;
       setStatus("Buscando las cartas…");
       const names = nameLines(lines), codes = codeLines(lines);
-      const r = await api.scanMatch(names.map((n) => n.text), [...new Set(codes.map((c) => c.code))]);
+      const q = codeQuery(codes);
+      const r = await api.scanMatch(names.map((n) => n.text), q.codes, q.weak);
       const byLine = new Map<number, Match[]>();
       names.forEach((n, k) => byLine.set(n.i, (r.lines[k] ?? []) as unknown as Match[]));
       const cards = groupCards(lines, byLine, new Map(Object.entries(r.codes) as [string, Match[]][]));
@@ -112,7 +113,7 @@ export default function ScanScreen() {
       }
       setFound(cards.map((c, key) => ({
         key, thumb: ocr.cropDataUrl(canvas, c.box), read: c.title.text,
-        candidates: c.candidates as unknown as ScanCandidate[], pick: 0, on: true, quantity: 1, open: false,
+        candidates: c.candidates as unknown as ScanCandidate[], pick: 0, on: true, quantity: 1, open: false, grade: c.grade,
       })));
       // Desempate por imagen, en segundo plano (si falla, se queda el orden por texto).
       cards.forEach((c, key) => {
@@ -140,7 +141,7 @@ export default function ScanScreen() {
     if (!user) { router.push("/portafolio?modo=registro"); return; }
     setBusy(true); setError(null);
     try {
-      const r = await api.addToPortfolio(chosen.map((f) => ({ product_id: f.candidates[f.pick].id, quantity: f.quantity })), target?.id);
+      const r = await api.addToPortfolio(chosen.map((f) => ({ product_id: f.candidates[f.pick].id, quantity: f.quantity, ...(f.grade ? { sub_type: f.grade } : {}) })), target?.id);
       setView(r.portfolio_id);
       refreshPortfolios();
       router.replace("/portafolio");
@@ -215,6 +216,11 @@ export default function ScanScreen() {
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ color: t.text, fontWeight: "700" }} numberOfLines={2}>{c.name}</Text>
                     <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{c.set_name}{c.number ? ` · ${c.number}` : ""}</Text>
+                    {f.grade && (
+                      <Text style={{ alignSelf: "flex-start", color: t.accent, borderColor: t.accent, borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, fontSize: 11, fontWeight: "700" }} accessibilityLabel={`Gradeada ${f.grade}`}>
+                        {f.grade}
+                      </Text>
+                    )}
                     <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? "Sin precio" : money(c.market)}</Text>
                   </View>
                 </Pressable>

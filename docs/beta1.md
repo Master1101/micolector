@@ -57,6 +57,29 @@ Qué revisar tú en vivo: abre /escanear en el celular, prueba una carta suelta 
 
 Límites conocidos: cartas japonesas (el modelo lee kanji pero los nombres de la base están en inglés), fotos muy de lado o con reflejo encima del nombre. Pruebas en `apps/api/test/scan.test.ts` con las líneas que salieron de tus fotos.
 
+### Pulido con tus 10 fotos nuevas (5 dic)
+
+One Piece en mica y en carpeta, Pokémon en inglés, español y japonés, Fusion World en PSA y en carpeta. Probado contra una copia local de la base (398 mil productos).
+
+- **PSA**: la etiqueta ya no sale como otra carta. Su código (#FB02-139) y su versión ("SUPER ALT ART") eligen la versión exacta, y la carta sale con **PSA 10**; al agregarla se guarda como PSA 10 en el portafolio.
+- **Pokémon (nombre arriba, número abajo)**: el número de abajo ya confirma el nombre aunque estén lejos (Lugia 149/147). Las promos con número suelto también ("052" del Mewtwo SVP, "174" del Eevee ex). Nunca se pega el número de la carta de al lado: solo si es de una carta con el mismo nombre.
+- **Códigos mal leídos**: "120098/09658" → 098/096, "3156/128" → 156/128, "PST24-0045" (con la rareza pegada) → ST24-004.
+- **Japonesas**: el nombre en japonés todavía no se lee, pero si el número sí, la carta sale por número y primero las versiones japonesas (Raikou 015/076, Ninetales V 098/096). Con texto en inglés alrededor, primero las versiones en inglés.
+- **Menos basura**: "STRIKE" (atributo de One Piece) ya no sale como la carta Striker, ni el ataque "Tipo Cristal" como la carta Fire Crystal.
+- **"¿No es esta?"**: un nombre con muchas impresiones ya no llena la lista; "MVenusaur" ahora ofrece también M Venusaur EX.
+
+| Foto | Antes | Ahora |
+|---|---|---|
+| Vegito en PSA | 3 cartas (etiqueta + carta + código) | 1 carta, versión exacta, PSA 10 |
+| Lugia en español | Lugia sin versión + "Fire Crystal" + carta repetida por el número | 1 carta, Lugia 149/147 |
+| Luffy promo en mica | Luffy + "Striker" | Luffy promo exacta |
+| Law & Bepo / Mr.2 en mica | Law sin código | las 2 con código |
+| Carpeta Pokémon (8) | 3 nombres, ninguna versión exacta, japonesas 0 | Salamence ex y Eevee ex exactas, Raikou y Ninetales V por número, Venusaur con opciones |
+| Mewtwo promo | Mewtwo de otro set | Mewtwo SVP 052 |
+| Lote One Piece (8), carpeta DBS, Shin, Nami | igual de bien (7, 5, 2, 1) | igual |
+
+Lo que sigue sin salir: títulos dorados o con reflejo (Nico Robin), fotos borrosas de carpeta (Vegito e Instant Kamehameha de arriba), y los nombres en japonés cuando el número no se ve (Cinccino, Charizard radiante). Leer la foto a más resolución lee un poco más en carpetas, pero tarda 2-3 veces más y empeora otras; se quedó igual.
+
 ## Pulido visual y accesibilidad (3 dic)
 
 Revisado en celular (390 px), tablet (820 px) y escritorio con datos reales, axe-core y Lighthouse.
