@@ -12,7 +12,7 @@ export async function checkAlerts(userId?: number) {
     `update price_alerts a set triggered_at = now(), triggered_price = pc.market, seen = false
      from prices_current pc
      where ($1::bigint is null or a.user_id = $1) and a.triggered_at is null
-       and pc.product_id = a.product_id and pc.sub_type = a.sub_type and pc.source in ('tcgplayer', 'ebay') and pc.market is not null
+       and pc.product_id = a.product_id and pc.sub_type = a.sub_type and pc.source in ('tcgplayer', 'ebay', 'pricecharting') and pc.market is not null
        and ((a.direction = 'below' and pc.market <= a.target) or (a.direction = 'above' and pc.market >= a.target))`,
     [userId ?? null],
   );
@@ -28,7 +28,7 @@ export async function listAlerts(userId: number) {
      join products p on p.id = a.product_id
      join sets s on s.id = p.set_id
      join games g on g.id = p.game_id
-     left join prices_current pc on pc.product_id = a.product_id and pc.sub_type = a.sub_type and pc.source in ('tcgplayer', 'ebay')
+     left join prices_current pc on pc.product_id = a.product_id and pc.sub_type = a.sub_type and pc.source in ('tcgplayer', 'ebay', 'pricecharting')
      where a.user_id = $1
      order by a.triggered_at desc nulls last, a.created_at desc`,
     [userId],

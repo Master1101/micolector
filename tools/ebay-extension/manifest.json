@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "MiColector · Ventas de eBay",
-  "version": "1.0.0",
-  "description": "Lee despacio las últimas ventas de eBay de las cartas que pide MiColector, con tu sesión de eBay, y las sube a la base.",
+  "name": "MiColector · eBay y PriceCharting",
+  "version": "1.1.0",
+  "description": "Lee despacio las últimas ventas de eBay y los precios de PriceCharting de las cartas japonesas que pide MiColector, y los sube a la base.",
   "permissions": [
     "alarms",
     "storage",
@@ -11,6 +11,7 @@
   ],
   "host_permissions": [
     "https://www.ebay.com/*",
+    "https://www.pricecharting.com/*",
     "https://micolector.vercel.app/*"
   ],
   "background": {

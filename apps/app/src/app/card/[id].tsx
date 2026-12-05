@@ -98,6 +98,11 @@ export default function CardScreen() {
             langs={JP_ONLY_GAMES.has(card.game_id) ? ["jp"] : JP_GAMES.has(card.game_id) ? ["en", "jp"] : ["en"]} />
           {stacked && <GradedBox t={t} card={card} />}
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={mainPrice} />
+          {main?.source === "pricecharting" && card.pc_url && (
+            <Pressable onPress={() => Linking.openURL(card.pc_url!)} accessibilityRole="link">
+              <Text style={[s.small, { color: t.accent }]}>{tr("Precio de PriceCharting (ventas en eBay y otras tiendas) ↗")}</Text>
+            </Pressable>
+          )}
           {card.extended?.jp_name && <Text style={s.small}>{tr("Nombre japonés: {jp_name}", { jp_name: card.extended.jp_name })}</Text>}
           {updated && <Text style={s.small}>{tr("Actualizado: {updated} · {v} en USD{v2}", { updated, v: mainListed ? tr("precio de listado") : tr("precio de mercado"), v2: rate ? tr(", convertido a {rate} {currency} por dólar", { rate: formatRate(rate), currency }) : "" })}</Text>}
         </View>

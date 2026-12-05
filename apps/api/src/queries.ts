@@ -1,3 +1,4 @@
+import { pcUrlOf } from "./pricecharting.js";
 import { byPopularity } from "./game-rank.js";
 import { pool } from "./db.js";
 import { setBanner, withBanner } from "./set-banner.js";
@@ -189,7 +190,7 @@ export async function getCard(id: number) {
     [id],
   );
   if (!rows[0]) return null;
-  const [prices, history, stats, versions] = await Promise.all([
+  const [prices, history, stats, versions, pcUrl] = await Promise.all([
     pool.query(
       `select sub_type, source, low, mid, high, market, market_prev, change_pct, direct_low, currency, updated_at
        from prices_current where product_id = $1 order by (market is null), market desc`,
@@ -205,8 +206,9 @@ export async function getCard(id: number) {
       [id],
     ),
     otherVersions(rows[0].game_id, rows[0].number),
+    pcUrlOf(id),
   ]);
-  return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null, other_versions: versions };
+  return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null, other_versions: versions, pc_url: pcUrl };
 }
 
 /** Juego en inglés (TCGplayer) <-> su versión japonesa de la lista oficial (id + 1000): misma numeración de cartas. */
