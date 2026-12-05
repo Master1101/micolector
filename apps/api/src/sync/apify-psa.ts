@@ -27,6 +27,29 @@ export function gamesFor(item: ApifyItem): [number, number | null] | null {
   return g ? [g[1], g[2]] : null;
 }
 
+/** Sellado, preventa o lotes: no son el precio de una carta suelta. */
+const NOT_SINGLE = /\b(booster\s*box|box|sealed|case|display|pre-?sale|pre-?order|lot|bundle|playset|w\/)\b|\[pre-?sale\]/i;
+
+/**
+ * Grado de la venta: 'psa10'... si es PSA, '' si es carta suelta sin certificar, o null si no sirve
+ * (otra casa certificadora, sellado, preventa, lote).
+ */
+export function gradeOfSale(title: string): Grade | null {
+  if (/\b(bgs|cgc|sgc|pcg|beckett|graded|tag\s?\d+|ace\s?\d+)\b/i.test(title)) return null;
+  const psa = gradeFromTitle(title);
+  if (psa) return psa;
+  if (/\bpsa\b/i.test(title) || NOT_SINGLE.test(title)) return null;
+  return "";
+}
+
+/** Abreviaturas de los vendedores a palabras que entienden los filtros: [PAR] = paralela (alterna), JAP/JPN = japonesa. */
+export function normalizeTitle(title: string) {
+  return title
+    .replace(/\[\s*PAR\s*\]|\bPAR\b|\bPARA\b/g, " Parallel ")
+    .replace(/\bJ(AP|PN|P)\b|\[JP\]|\[JPN\]/gi, " Japanese ")
+    .replace(/\s+/g, " ").trim();
+}
+
 /** Grado PSA del título ("PSA 10", "PSA10", "PSA GEM MINT 10"), o null si no es PSA o es de otra casa. */
 export function gradeFromTitle(title: string): Grade | null {
   if (/\b(bgs|cgc|sgc|pcg|beckett|tag\s?\d+|ace\s?\d+)\b/i.test(title)) return null;
@@ -146,6 +169,8 @@ const JP_WORDS = /\b(japan|japanese|jpn|jp|japon[eé]s)\b|japon[eé]s|日本/i;
 export interface ImportStats {
   items: number; valid: number; matched: number; byPhoto: number; photosRead: number; noNumber: number; noMatch: number; ambiguousOrOther: number;
   cards: number; written: number; skippedNewer: number;
+  /** Ventas empatadas por idioma y grado: "jp suelta", "jp psa10", "en psa10"... */
+  byKind: Record<string, number>;
   sample: { title: string; product_id: number; name: string; grade: string; photo?: boolean }[];
 }
 
@@ -169,15 +194,15 @@ type Outcome = { product: Candidate; lang: Lang } | "noNumber" | "noMatch" | "am
  * etiqueta + título. Las ventas de una carta van de la más reciente a la más vieja.
  */
 export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; label?: string; readLabel?: LabelReader; onMiss?: (m: { title: string; label: string | null; reason: string }) => void } = {}): Promise<ImportStats> {
-  const stats: ImportStats = { items: items.length, valid: 0, matched: 0, byPhoto: 0, photosRead: 0, noNumber: 0, noMatch: 0, ambiguousOrOther: 0, cards: 0, written: 0, skippedNewer: 0, sample: [] };
+  const stats: ImportStats = { items: items.length, valid: 0, matched: 0, byPhoto: 0, photosRead: 0, noNumber: 0, noMatch: 0, ambiguousOrOther: 0, cards: 0, written: 0, skippedNewer: 0, byKind: {}, sample: [] };
   type Row = { sale: Sale & { ended: string }; grade: Grade; games: [number, number | null]; photo: string | null };
   const rows: Row[] = [];
   const seen = new Set<string>();
   for (const it of items) {
     const sale = toSale(it);
     const games = gamesFor(it);
-    const grade = sale && gradeFromTitle(sale.title);
-    if (!sale || !games || !grade) continue;
+    const grade = sale && gradeOfSale(sale.title);
+    if (!sale || !games || grade == null) continue;
     const id = typeof it.itemId === "string" || typeof it.itemId === "number" ? String(it.itemId) : "";
     if (id && seen.has(id)) continue;
     if (id) seen.add(id);
@@ -200,7 +225,8 @@ export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; 
     }
     return numbers.flatMap((n) => cache.get(`${game}|${n}`) ?? []);
   }
-  async function resolve(text: string, r: Row): Promise<Outcome> {
+  async function resolve(raw: string, r: Row): Promise<Outcome> {
+    const text = normalizeTitle(raw);
     const numbers = numbersIn(text);
     if (numbers.length === 0) return "noNumber";
     const lang: Lang = JP_WORDS.test(text) && r.games[1] ? "jp" : "en";
@@ -215,7 +241,8 @@ export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; 
     let out = await resolve(r.sale.title, r);
     let photo = false;
     let labelText: string | null = null;
-    if (typeof out === "string" && r.photo && opts.readLabel) {
+    // La etiqueta solo existe en las PSA: a las sueltas no se les lee la foto.
+    if (typeof out === "string" && r.grade && r.photo && opts.readLabel) {
       const label = await opts.readLabel(r.photo).catch(() => null);
       labelText = label;
       if (label) {
@@ -233,6 +260,7 @@ export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; 
     if (photo) stats.byPhoto++;
     const p = out.product;
     if (stats.sample.length < 60 && (photo || stats.sample.length < 20)) stats.sample.push({ title: r.sale.title, product_id: p.id, name: p.name, grade: r.grade, photo });
+    stats.byKind[`${out.lang}${r.grade ? ` ${r.grade}` : " suelta"}`] = (stats.byKind[`${out.lang}${r.grade ? ` ${r.grade}` : " suelta"}`] ?? 0) + 1;
     const k = `${p.id}|${out.lang}|${r.grade}`;
     const g = groups.get(k) ?? { product_id: p.id, lang: out.lang, grade: r.grade, sales: [] };
     g.sales.push(r.sale);

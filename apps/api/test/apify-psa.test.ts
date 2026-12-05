@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { pool } from "../src/db.js";
 import { migrate } from "../src/migrate.js";
 import { getGraded } from "../src/ebay.js";
-import { gradeFromTitle, importApify, numbersIn, photoOf, pickProduct, type Candidate } from "../src/sync/apify-psa.js";
+import { gradeFromTitle, gradeOfSale, normalizeTitle, importApify, numbersIn, photoOf, pickProduct, type Candidate } from "../src/sync/apify-psa.js";
 import { looksLikeLabel } from "../src/sync/psa-label.js";
 
 const SET = 990950, SET2 = 990951, BASE = 990950, ALT = 990951, SUPER = 990952, TP = 990953, OTHER = 990954;
@@ -103,4 +103,43 @@ test("sin número en el título: lee la etiqueta PSA de la foto", async () => {
   assert.equal(stats.byPhoto, 1);
   assert.equal(stats.noNumber, 1);
   assert.equal(stats.sample[0].product_id, SUPER);
+});
+
+test("sueltas: grado vacío; fuera otras casas, sellado y preventa; abreviaturas japonesas", () => {
+  assert.equal(gradeOfSale("Vegeta R ST01-066 [PAR] Story Booster Dragon Ball Fusion World Japanese"), "");
+  assert.equal(gradeOfSale("Son Goku FB05-053 PSA 10"), "psa10");
+  assert.equal(gradeOfSale("Vegito SCR BGS 9.5 Japanese"), null);
+  assert.equal(gradeOfSale("Fusion World FB02 Blazing Aura Booster Box Japanese Sealed"), null);
+  assert.equal(gradeOfSale("[Pre-Sale]Dragon Ball Fusion World REACH THE GOD FB12 Japanese"), null);
+  assert.equal(gradeOfSale("Goku PSA 7.5 FB01-001"), null); // PSA sin grado entero
+  assert.match(normalizeTitle("Vegeta R ST01-066 [PAR] Story Booster"), /Parallel/);
+  assert.match(normalizeTitle("Goku #FB11-088 Jp"), /Japanese/);
+  assert.match(normalizeTitle("[JPN] Cell FB10-123"), /Japanese/);
+  assert.doesNotMatch(normalizeTitle("Gogeta JP FB09-122"), /\bJP\b/);
+});
+
+test("suelta japonesa: empata con la carta japonesa y le pone precio", async () => {
+  const JSET = 990952, JBASE = 990960, JALT = 990961;
+  await pool.query("delete from products where set_id = $1", [JSET]);
+  await pool.query("delete from sets where id = $1", [JSET]);
+  await pool.query("insert into sets (id, game_id, name, published_on) values ($1, 1080, 'Prueba JP', '2099-01-01')", [JSET]);
+  await pool.query(
+    "insert into products (id, game_id, set_id, name, number, rarity, is_card) values ($2, 1080, $1, 'Vegeta', 'ZZ01-066', 'R', true), ($3, 1080, $1, 'Vegeta (Alternate Art)', 'ZZ01-066', 'R', true)",
+    [JSET, JBASE, JALT],
+  );
+  try {
+    const items = [
+      { title: "Vegeta R ZZ01-066 [PAR] Story Booster Dragon Ball Fusion World Japanese", soldPrice: "12.00", soldCurrency: "USD", endedAt: "2026-12-04", itemId: "j1", keyword: "dragon ball fusion world japanese single" },
+      { title: "Vegeta ZZ01-066 Dragon Ball Fusion World JPN NM", soldPrice: "1.50", soldCurrency: "USD", endedAt: "2026-12-03", itemId: "j2", keyword: "dragon ball fusion world japanese single" },
+      { title: "Vegeta ZZ01-066 Dragon Ball Fusion World Japanese CGC 10", soldPrice: "50", soldCurrency: "USD", endedAt: "2026-12-03", itemId: "j3", keyword: "dragon ball fusion world japanese single" },
+    ];
+    const stats = await importApify(items, { label: "prueba-jp" });
+    assert.equal(stats.matched, 2);
+    assert.equal(stats.byKind["jp suelta"], 2);
+    const price = await pool.query("select product_id, market::float8 as m from prices_current where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay' order by product_id", [[JBASE, JALT]]);
+    assert.deepEqual(price.rows.map((r) => [r.product_id, r.m]), [[JBASE, 1.5], [JALT, 12]]);
+  } finally {
+    await pool.query("delete from products where set_id = $1", [JSET]);
+    await pool.query("delete from sets where id = $1", [JSET]);
+  }
 });
