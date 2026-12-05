@@ -33,7 +33,7 @@ export function BottomNav() {
   return (
     <View
       accessibilityRole="tablist"
-      style={[s.bar, { backgroundColor: "rgba(20, 17, 31, 0.94)", borderTopColor: t.border }, safe, glass]}
+      style={[s.bar, { backgroundColor: t.navSolid, borderTopColor: t.border }, safe, glass]}
     >
       {NAV_ITEMS.map((it) => {
         const active = it.match(path);
@@ -51,7 +51,7 @@ export function BottomNav() {
             style={s.item}
           >
             {scan ? (
-              <View style={[s.scan, holoFill()]}>
+              <View style={[s.scan, holoFill(), { shadowColor: t.accent }]}>
                 <CameraIcon color={t.accentText} size={22} />
               </View>
             ) : (
@@ -69,7 +69,7 @@ export function BottomNav() {
   );
 }
 
-const glass = (Platform.OS === "web" ? { backdropFilter: "blur(14px)" } : {}) as object;
+const glass = (Platform.OS === "web" ? { backdropFilter: "blur(24px) saturate(180%)" } : {}) as object;
 
 const s = StyleSheet.create({
   bar: {
@@ -81,6 +81,6 @@ const s = StyleSheet.create({
   label: { fontSize: 11 },
   scan: {
     width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", marginTop: -18,
-    shadowColor: "#B39DFF", shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 8,
+    shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 8,
   },
 });

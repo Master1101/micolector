@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { useCurrency, useMoney } from "@/lib/currency";
 import { useContentWidth } from "@/lib/layout";
 import { usePageTitle } from "@/lib/page-title";
-import { HOLO_GRADIENT, PAGE_MAX, holoFill, holoText, useTheme, type Theme } from "@/theme";
+import { PAGE_MAX, holoFill, holoText, useTheme, type Theme } from "@/theme";
 import { tr, trn } from "@/lib/i18n";
 
 type Period = "week" | "month";
@@ -68,7 +68,7 @@ export default function HomeScreen() {
     >
       {/* Pulso del mercado */}
       <View style={[s.hero, { padding: pad }]}>
-        <View style={[s.heroGlow, glow]} />
+        <View style={[s.heroGlow, glow(t)]} />
         <View style={[s.heroLine, holoFill()]} />
         <View style={[wide ? s.heroRowWide : { gap: 14 }]}>
           <View style={{ flex: wide ? 1 : undefined, gap: 12, minWidth: 0 }}>
@@ -556,13 +556,13 @@ function JoinCard({ t, fill }: { t: Theme; fill?: boolean }) {
 const panelStyle = (t: Theme) => ({ backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.border, padding: 16, gap: 10 });
 
 // Brillo foil difuminado detrás del pulso (solo web).
-const glow = (Platform.OS === "web" ? { backgroundImage: HOLO_GRADIENT, filter: "blur(70px)", opacity: 0.18 } : { opacity: 0 }) as object;
+const glow = (t: Theme) => (Platform.OS === "web" ? { backgroundImage: t.gradient, filter: "blur(70px)", opacity: t.glass ? 0 : 0.18 } : { opacity: 0 }) as object;
 
 const styles = (t: Theme) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.screen },
     content: { padding: 16, paddingBottom: 32, gap: 16, maxWidth: PAGE_MAX, width: "100%", alignSelf: "center" },
-    hero: { backgroundColor: t.card, borderRadius: 22, borderWidth: 1, borderColor: "#3A3160", overflow: "hidden" },
+    hero: { backgroundColor: t.card, borderRadius: 22, borderWidth: 1, borderColor: t.borderStrong, overflow: "hidden" },
     heroGlow: { position: "absolute", top: -80, right: -60, width: 320, height: 220, borderRadius: 160 },
     heroLine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
     heroRowWide: { flexDirection: "row", gap: 28, alignItems: "center" },

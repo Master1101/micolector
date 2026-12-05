@@ -161,7 +161,7 @@ const styles = (t: Theme) =>
       backgroundColor: t.card, borderRadius: 12, borderWidth: 1, borderColor: t.border,
     },
     // Lo seleccionado se pinta de lavanda (fondo y borde) para que se note de un vistazo.
-    selected: { borderColor: t.accent, borderWidth: 2, backgroundColor: "rgba(179, 157, 255, 0.2)" },
+    selected: { borderColor: t.accent, borderWidth: 2, backgroundColor: t.accentSelected },
     thumb: { width: 52, height: 72, borderRadius: 4 },
     name: { color: t.text, fontSize: 15, fontWeight: "600" },
     muted: { color: t.muted, fontSize: 13 },

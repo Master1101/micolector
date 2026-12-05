@@ -87,7 +87,7 @@ export function SetProgressList({ t, refreshKey, panel, portfolio = "all" }: {
 
   if (panel) {
     return (
-      <View style={{ flex: 1, minHeight: 280, backgroundColor: t.card, borderColor: "#3A3160", borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }}>
+      <View style={{ flex: 1, minHeight: 280, backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "baseline" }}>
           <Text style={[title, { color: t.accent, flex: 1 }]}>{tr("Tus sets")}</Text>
           {rows.length > 0 && <Text style={{ color: t.muted, fontSize: 12 }}>{trn(rows.length, "{n} set", "{n} sets")}</Text>}

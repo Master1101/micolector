@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Tabs } from "expo-router";
 import { Platform, View } from "react-native";
 import { CurrencyToggle } from "@/components/currency-toggle";
+import { ThemePicker } from "@/components/theme-picker";
 import { AccountMenu, Logo, useIsWide } from "@/components/top-nav";
 import { useTheme } from "@/theme";
 import { tr } from "@/lib/i18n";
@@ -17,12 +18,13 @@ export default function TabsLayout() {
       screenOptions={{
         // Web ancha: el menú superior reemplaza encabezado y pestañas.
         headerShown: !wide,
-        headerStyle: { backgroundColor: t.card },
+        headerStyle: { backgroundColor: t.glass ? t.navSolid : t.card },
         headerShadowVisible: false,
         headerTitleStyle: { fontFamily: t.display },
         headerTintColor: t.text,
         headerRight: () => (
           <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <ThemePicker t={t} />
             <CurrencyToggle t={t} />
             <AccountMenu t={t} compact />
           </View>

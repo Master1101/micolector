@@ -20,7 +20,7 @@ import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
 import { TargetButton } from "@/components/portfolio-picker";
 import { useMoney } from "@/lib/currency";
 import { WideItems, WidePage, WIDE, useWideGrid } from "@/components/wide-layout";
-import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
+import { PAGE_MAX, useTheme, type Theme, holoFill, sheetStyle } from "@/theme";
 import { pressed } from "@/lib/a11y";
 import { tr, trn } from "@/lib/i18n";
 
@@ -500,7 +500,7 @@ const styles = (t: Theme) =>
     bar: {
       position: "absolute", left: 16, right: 16, bottom: 16, maxWidth: 760, marginHorizontal: "auto",
       flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12,
-      padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.accent, backgroundColor: t.raised,
+      padding: 12, borderRadius: 14, borderWidth: 1, borderColor: t.accent, ...sheetStyle(t),
       shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
     },
     primary: { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10 },

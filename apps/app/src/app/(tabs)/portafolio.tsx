@@ -661,7 +661,7 @@ const styles = (t: Theme) =>
     primary: { ...holoFill(), borderRadius: 10, paddingHorizontal: 16, paddingVertical: 12, alignItems: "center" },
     primaryText: { color: t.accentText, fontWeight: "700", fontSize: 15 },
     link: { color: t.accent, fontSize: 14, textAlign: "center" },
-    summary: { backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: "#3A3160", padding: 16, paddingTop: 18, gap: 4, overflow: "hidden" },
+    summary: { backgroundColor: t.card, borderRadius: 18, borderWidth: 1, borderColor: t.borderStrong, padding: 16, paddingTop: 18, gap: 4, overflow: "hidden" },
     shine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
     kicker: { color: t.accent, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
     big: { color: t.text, fontFamily: t.display, fontSize: 32, fontWeight: "700" },

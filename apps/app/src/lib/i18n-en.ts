@@ -22,6 +22,8 @@ export const EN: Record<string, string> = {
   "Entrar": "Log in",
   "Crear cuenta": "Sign up",
   "Volver": "Back",
+  "Cambiar tema": "Change theme",
+  "Tema": "Theme",
   "‹ Volver": "‹ Back",
   "Regresar": "Go back",
   "Ir al inicio": "Go to home",

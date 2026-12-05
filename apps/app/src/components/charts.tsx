@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Text, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Stop, Text as SvgText } from "react-native-svg";
-import type { Theme } from "@/theme";
+import { sheetStyle, type Theme } from "@/theme";
 import { locale, tr } from "@/lib/i18n";
 
 function pathFor(values: number[], w: number, h: number, pad = 2) {
@@ -146,7 +146,7 @@ export function AreaChart({
                 <View
                   pointerEvents="none"
                   style={{
-                    position: "absolute", top: 0, left: tipLeft, width: tipW, backgroundColor: t.raised,
+                    position: "absolute", top: 0, left: tipLeft, width: tipW, ...sheetStyle(t),
                     borderRadius: 10, borderWidth: 1, borderColor: t.border, paddingHorizontal: 10, paddingVertical: 6,
                   }}
                 >
