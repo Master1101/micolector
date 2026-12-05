@@ -147,6 +147,7 @@ export const EN: Record<string, string> = {
   // Filtros
   "Precio ({v})": "Price ({v})",
   "Mín.": "Min.",
+  "a": "to",
   "Máx.": "Max.",
   "Elige un juego para filtrar por rareza, set o variante.": "Pick a game to filter by rarity, set or variant.",
   "Cargando opciones…": "Loading options…",

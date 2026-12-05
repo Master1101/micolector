@@ -176,7 +176,7 @@ export function PortfolioFilterPanel({
       <View style={s.priceRow}>
         <TextInput style={s.priceInput} placeholder={tr("Mín.")} placeholderTextColor={t.muted} keyboardType="decimal-pad"
           value={min} onChangeText={setMin} onBlur={applyPrice} onSubmitEditing={applyPrice} />
-        <Text style={s.small}>a</Text>
+        <Text style={s.small}>{tr("a")}</Text>
         <TextInput style={s.priceInput} placeholder={tr("Máx.")} placeholderTextColor={t.muted} keyboardType="decimal-pad"
           value={max} onChangeText={setMax} onBlur={applyPrice} onSubmitEditing={applyPrice} />
       </View>

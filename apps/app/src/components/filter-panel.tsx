@@ -74,7 +74,7 @@ export function FilterPanel({
           onBlur={applyPrice}
           onSubmitEditing={applyPrice}
         />
-        <Text style={s.muted}>a</Text>
+        <Text style={s.muted}>{tr("a")}</Text>
         <TextInput
           style={s.priceInput}
           placeholder={tr("Máx.")}

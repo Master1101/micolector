@@ -87,7 +87,8 @@ export default function ExploreScreen() {
     return () => { alive = false; };
   }, [game, reload]);
 
-  const periods = data?.periods ?? DEFAULT_PERIODS;
+  // Las etiquetas vienen de la API en español: se traducen aquí.
+  const periods = (data?.periods ?? DEFAULT_PERIODS).map((p) => ({ ...p, label: tr(p.label) }));
   const sel = periods.find((p) => p.key === period) ?? periods[1];
   const unlocked = !sel.pro || !!data?.pro_open || user?.plan === "pro";
 
