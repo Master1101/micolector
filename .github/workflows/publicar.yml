@@ -45,6 +45,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm run revisar-japonesas -w api
+      # Monedas del selector (si las fuentes fallan se quedan las anteriores; no detiene la publicación).
+      - name: Actualizar tipos de cambio
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run fx -w api
 
       - name: Pedir despliegue a Vercel
         env:
