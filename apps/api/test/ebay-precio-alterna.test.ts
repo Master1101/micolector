@@ -66,3 +66,21 @@ test("al guardar: una venta con precio de alterna no cuenta", async () => {
   const { rows } = await pool.query("select status, avg_price::float8 as avg from ebay_sales where product_id = 991001 and lang = 'jp' and grade = ''");
   assert.deepEqual(rows[0], { status: "ok", avg: 9 });
 });
+
+test("PSA: fuera premios de torneo y precios de otra versión", async () => {
+  await pool.query(
+    `insert into ebay_sales (product_id, lang, grade, status, sales, avg_price, fetched_at) values (991003, 'jp', 'psa10', 'ok', $1::jsonb, 293, now())`,
+    [JSON.stringify([
+      { price: 200.5, date: "Dec 1, 2026", title: "2025 DRAGON BALL SUPER FUSION WORLD JAPANESE #FB07-104 SON GOKU PSA 10" },
+      { price: 293, date: "Nov 13, 2026", title: "2025 DRAGON BALL SUPER FUSION WORLD JAPANESE #FB07-104 SON GOKU PSA 10" },
+      { price: 342.4, date: "Nov 5, 2026", title: "PSA 10 Son Goku FB07-104 SR Ultimate Battle Promo Dragon Ball Fusion World Japan" },
+    ])],
+  );
+  await pool.query("insert into prices_current (product_id, sub_type, source, market) values (991003, 'PSA 10', 'ebay', 293)");
+  assert.equal(await normalCeiling(991003, "psa10"), 3.71 + 100);
+  await recheckJapanese();
+  const { rows } = await pool.query("select status from ebay_sales where product_id = 991003 and grade = 'psa10'");
+  assert.equal(rows[0].status, "none");
+  const pc = await pool.query("select 1 from prices_current where product_id = 991003 and sub_type = 'PSA 10'");
+  assert.equal(pc.rowCount, 0);
+});
