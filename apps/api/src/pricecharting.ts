@@ -186,34 +186,114 @@ export async function saveSetResult(slug: string, result: { blocked: true } | { 
     [game, keys],
   );
   const ours: Ours[] = found.map((p) => ({ ...p, key: numberKey(p.number), kind: kindOfName(p.name) }));
-  // Alternas primero: su precio sirve de tope para la normal del mismo número.
-  const pairs = matchRows(slug, rows, ours).sort((a, b) => Number(a[1].kind === "normal") - Number(b[1].kind === "normal"));
-  let priced = 0, capped = 0;
+  // Todo en pocas consultas: Vercel corta cada llamada a los 10 s y un set trae hasta ~300 cartas.
+  const pairs = matchRows(slug, rows, ours);
   const setVotes = new Map<number, number>();
-  for (const [row, p] of pairs) {
-    setVotes.set(p.set_id, (setVotes.get(p.set_id) ?? 0) + 1);
+  for (const [, p] of pairs) setVotes.set(p.set_id, (setVotes.get(p.set_id) ?? 0) + 1);
+  if (pairs.length) {
     await pool.query(
-      `insert into pc_cards (pc_id, product_id, slug, url, title, price, updated_at) values ($1, $2, $3, $4, $5, $6, now())
+      `insert into pc_cards (pc_id, product_id, slug, url, title, price, updated_at)
+       select t.pc_id, t.product_id, $1, t.url, t.title, t.price, now()
+       from unnest($2::int[], $3::int[], $4::text[], $5::text[], $6::numeric[]) as t(pc_id, product_id, url, title, price)
        on conflict (pc_id) do update set product_id = excluded.product_id, slug = excluded.slug, url = excluded.url,
          title = excluded.title, price = excluded.price, updated_at = now()`,
-      [row.pcId, p.id, slug, row.url, row.title, row.price],
+      [slug, pairs.map(([r]) => r.pcId), pairs.map(([, p]) => p.id), pairs.map(([r]) => r.url), pairs.map(([r]) => r.title), pairs.map(([r]) => r.price)],
     );
-    if (row.price == null) continue;
-    if (p.kind === "normal" && !(await normalPriceOk(p.id, row.price))) {
-      await clearPcPrice(p.id);
-      capped++;
-      continue;
-    }
-    await applyPcPrice(p.id, row.price);
-    priced++;
   }
+  const withPrice = pairs.filter(([r]) => r.price != null);
+  // Alternas primero: su precio sirve de tope para la normal del mismo número.
+  const alts = withPrice.filter(([, p]) => p.kind === "alt");
+  await applyPcPrices(alts.map(([r, p]) => ({ id: p.id, price: r.price! })));
+  const normals = withPrice.filter(([, p]) => p.kind === "normal");
+  const caps = await normalCaps(game, [...new Set(normals.map(([, p]) => p.key))]);
+  const ok = normals.filter(([r, p]) => priceUnderCap(r.price!, caps.get(p.key)));
+  const capped = normals.filter((x) => !ok.includes(x)).map(([, p]) => p.id);
+  await applyPcPrices(ok.map(([r, p]) => ({ id: p.id, price: r.price! })));
+  await clearPcPrices(capped);
+  const priced = alts.length + ok.length;
   const setId = [...setVotes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const status = rows.length ? "ok" : "empty";
   await pool.query(
     "update pc_sets set status = $2, rows = $3, matched = $4, set_id = $5, fetched_at = now() where slug = $1",
     [slug, status, rows.length, pairs.length, setId],
   );
-  return { status, rows: rows.length, matched: pairs.length, priced, capped };
+  return { status, rows: rows.length, matched: pairs.length, priced, capped: capped.length };
+}
+
+/** Juego en inglés (TCGplayer) de cada juego japonés, como en ebay-queue. */
+const EN_OF_JP: Record<number, number> = { 85: 3, 1063: 63, 1068: 68, 1080: 80, 1081: 81, 1086: 86 };
+const NK = (col: string) => `regexp_replace(upper(split_part(trim(${col}), ' ', 1)), '^[A-Z0-9]+/', '')`;
+interface Cap { jpAlt: number | null; enNormal: number | null; alts: number }
+
+/** Referencias de precio por número de carta (igual que normalCeiling, pero de todo el set en dos consultas). */
+async function normalCaps(game: number, keys: string[]) {
+  const out = new Map<string, Cap>();
+  if (!keys.length) return out;
+  const { rows: a } = await pool.query<{ k: string; jp_alt: number | null; n: number }>(
+    `select ${NK("number")} as k, min(main_market) filter (where main_market > 0)::float8 as jp_alt, count(*)::int as n
+     from products where game_id = $1 and is_card and name ~* 'alternate art|parallel' and ${NK("number")} = any($2::text[])
+     group by 1`,
+    [game, keys],
+  );
+  const { rows: e } = await pool.query<{ k: string; en: number }>(
+    `select ${NK("number")} as k, min(main_market)::float8 as en
+     from products where game_id = $1 and is_card and main_market > 0 and name not like '%(%' and ${NK("number")} = any($2::text[])
+     group by 1`,
+    [EN_OF_JP[game] ?? -1, keys],
+  );
+  for (const k of keys) out.set(k, { jpAlt: null, enNormal: null, alts: 0 });
+  for (const r of a) Object.assign(out.get(r.k) ?? {}, { jpAlt: r.jp_alt, alts: r.n });
+  for (const r of e) Object.assign(out.get(r.k) ?? {}, { enNormal: r.en });
+  return out;
+}
+
+/** Mismo tope que normalPriceOk con referencias ya leídas. */
+export function priceUnderCap(price: number, c: Cap | undefined) {
+  const en = c?.enNormal ?? null;
+  const caps = [c?.jpAlt ?? null, en == null ? null : Math.max(en * 5, en + 10)].filter((x): x is number => x != null && x > 0);
+  if (caps.length) return price < Math.min(...caps);
+  return (c?.alts ?? 0) === 0 || price <= JP_NORMAL_MAX_WITH_ALTS;
+}
+
+/** applyPcPrice para muchas cartas a la vez. */
+export async function applyPcPrices(items: { id: number; price: number }[]) {
+  if (!items.length) return;
+  const ids = items.map((x) => x.id), prices = items.map((x) => x.price);
+  await pool.query(
+    `insert into prices_current (product_id, sub_type, source, market, updated_at)
+     select t.id, 'Normal', $3, t.price, now() from unnest($1::int[], $2::numeric[]) as t(id, price)
+     on conflict (product_id, sub_type, source) do update set
+       market_prev = case when prices_current.updated_at < now() - interval '5 days'
+                          then prices_current.market else prices_current.market_prev end,
+       market = excluded.market, updated_at = now()`,
+    [ids, prices, PC_SOURCE],
+  );
+  await pool.query(
+    `insert into price_history (product_id, sub_type, source, week, market)
+     select t.id, 'Normal', $3, date_trunc('week', current_date)::date, t.price
+     from unnest($1::int[], $2::numeric[]) as t(id, price) where t.price >= $4
+     on conflict (product_id, sub_type, source, week) do update set market = excluded.market`,
+    [ids, prices, PC_SOURCE, HISTORY_MIN_MARKET],
+  );
+  await pool.query("delete from prices_current where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay'", [ids]);
+  await pool.query("delete from price_history where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay'", [ids]);
+  await pool.query(
+    `update products p set main_sub_type = 'Normal', main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
+     from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = $2 and p.id = any($1::int[])`,
+    [ids, PC_SOURCE],
+  );
+}
+
+/** clearPcPrice para muchas cartas a la vez. */
+export async function clearPcPrices(ids: number[]) {
+  if (!ids.length) return;
+  await pool.query("delete from prices_current where product_id = any($1::int[]) and sub_type = 'Normal' and source = $2", [ids, PC_SOURCE]);
+  await pool.query("delete from price_history where product_id = any($1::int[]) and sub_type = 'Normal' and source = $2", [ids, PC_SOURCE]);
+  await pool.query(
+    `update products set main_sub_type = null, main_market = null, main_change_pct = null, main_listed = false
+     where id = any($1::int[]) and not exists (select 1 from prices_current pc where pc.product_id = products.id and pc.sub_type = 'Normal')`,
+    [ids],
+  );
 }
 
 /** En japonés una normal casi nunca pasa de US$10 (~200 pesos) si la carta tiene alternas: ese precio es de la alterna. */
