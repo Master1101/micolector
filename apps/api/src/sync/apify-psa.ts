@@ -30,11 +30,15 @@ export function gamesFor(item: ApifyItem): [number, number | null] | null {
 /** Sellado, preventa o lotes: no son el precio de una carta suelta. */
 const NOT_SINGLE = /\b(booster\s*box|box|sealed|case|display|pre-?sale|pre-?order|lot|bundle|playset|w\/)\b|\[pre-?sale\]/i;
 
+const OTHER_LANG = /\b(chinese|s-chinese|t-chinese|korean|indonesian|thai|french|german|italian|spanish|portuguese)\b/i;
+
 /**
  * Grado de la venta: 'psa10'... si es PSA, '' si es carta suelta sin certificar, o null si no sirve
  * (otra casa certificadora, sellado, preventa, lote).
  */
 export function gradeOfSale(title: string): Grade | null {
+  // Otros idiomas (china, coreana...): no son ni la versión en inglés ni la japonesa.
+  if (OTHER_LANG.test(title)) return null;
   if (/\b(bgs|cgc|sgc|pcg|beckett|graded|tag\s?\d+|ace\s?\d+)\b/i.test(title)) return null;
   const psa = gradeFromTitle(title);
   if (psa) return psa;

@@ -174,3 +174,9 @@ test("Pokémon y One Piece: número suelto de la etiqueta PSA (#104) con el set 
   assert.equal(pick("2026 ONE PIECE OP17-THE WORLD'S STRONGEST WARRIORS #084 TONY TONY.CHOPPER PSA 10",
     [op(10, "Tony Tony.Chopper", "OP17-084", "OP17: The World's Strongest Warriors", "OP17"), op(11, "Nami", "OP16-084", "OP16: The Time of Battle", "OP16")]), 10);
 });
+
+test("otros idiomas no cuentan", () => {
+  assert.equal(gradeOfSale("2022 ONE PIECE CHINESE OP01-ROMANCE DAWN #120 SHANKS PSA 10"), null);
+  assert.equal(gradeOfSale("2026 ONE PIECE KOREAN OP13 #118 MONKEY D LUFFY PSA10"), null);
+  assert.equal(gradeOfSale("2024 POKEMON INDONESIAN SV-P PROMO #190 PIKACHU PSA 10"), null);
+});
