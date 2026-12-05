@@ -149,8 +149,8 @@ function SalesColumn({ t, card, lang, titled }: { t: Theme; card: Card; lang: "e
       {titled && <Text style={s.colTitle}>{jp ? "Versión japonesa" : "Versión en inglés"}</Text>}
       {ebay?.status === "ok" && ebay.avg != null ? (
         <>
-          <Text style={s.midPrice}>{money(ebay.avg)}</Text>
-          <Text style={s.small}>Precio medio de las últimas {ebay.sales.length || 3}, sin certificadas ni lotes{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
+          <Text style={s.midPrice}>{money(ebay.sales[0]?.price ?? ebay.avg)}</Text>
+          <Text style={s.small}>{ebay.sales[0] ? `Última venta${ebay.sales[0].date ? `, ${ebay.sales[0].date}` : ""}` : "Precio de las últimas ventas"}, sin certificadas ni lotes{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
           {ebay.sales.map((sale, i) => (
             <Text key={i} style={s.small} numberOfLines={1}>
               {money(sale.price)}{sale.date ? ` · ${sale.date}` : ""} · {sale.title}
