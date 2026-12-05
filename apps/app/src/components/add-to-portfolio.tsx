@@ -8,6 +8,7 @@ import { api, type CardHolding, type Price } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
 import { type Theme, holoFill } from "@/theme";
+import { tr, trn } from "@/lib/i18n";
 
 export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
   t: Theme; productId: number; prices: Price[]; defaultSubType?: string;
@@ -36,10 +37,10 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
   if (!user) {
     return (
       <View style={box}>
-        <Text style={{ color: t.text, fontWeight: "700" }}>Portafolio</Text>
-        <Text style={{ color: t.muted, fontSize: 13 }}>Crea tu cuenta gratis para guardar esta carta y seguir su valor.</Text>
+        <Text style={{ color: t.text, fontWeight: "700" }}>{tr("Portafolio")}</Text>
+        <Text style={{ color: t.muted, fontSize: 13 }}>{tr("Crea tu cuenta gratis para guardar esta carta y seguir su valor.")}</Text>
         <Pressable onPress={() => router.push("/portafolio")} style={button}>
-          <Text style={{ color: t.accentText, fontWeight: "700" }}>Crear cuenta o entrar</Text>
+          <Text style={{ color: t.accentText, fontWeight: "700" }}>{tr("Crear cuenta o entrar")}</Text>
         </Pressable>
       </View>
     );
@@ -52,7 +53,7 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
       await api.addToPortfolio([{ product_id: productId, sub_type: psa ? `PSA ${psa}` : sub, quantity: qty }], target?.id);
       refreshPortfolios();
       loadHeld();
-      setMsg(`Agregada${qty > 1 ? `s ${qty}` : ""} a ${target && (list?.length ?? 0) > 1 ? target.name : "tu portafolio"}.`);
+      setMsg(trn(qty, "Agregada a {dest}.", "Agregadas {n} a {dest}.", { dest: target && (list?.length ?? 0) > 1 ? target.name : tr("tu portafolio") }));
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
@@ -65,17 +66,17 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
     <View style={box}>
       {held && held.length > 0 && (
         <View style={{ gap: 6, paddingBottom: 10, borderBottomWidth: 1, borderColor: t.border }}>
-          <Text style={{ color: t.text, fontWeight: "700" }}>✓ Ya la tienes</Text>
+          <Text style={{ color: t.text, fontWeight: "700" }}>{tr("✓ Ya la tienes")}</Text>
           {held.map((h) => (
             <HeldRow key={h.id} t={t} item={h} showPortfolio={(list?.length ?? 0) > 1}
               portfolios={list ?? []} onChange={() => { loadHeld(); refreshPortfolios(); }} />
           ))}
         </View>
       )}
-      <Text style={{ color: t.text, fontWeight: "700" }}>{held && held.length > 0 ? "Agregar más" : "Agregar al portafolio"}</Text>
+      <Text style={{ color: t.text, fontWeight: "700" }}>{held && held.length > 0 ? tr("Agregar más") : tr("Agregar al portafolio")}</Text>
       {list && list.length > 1 && (
         <View style={{ gap: 4 }}>
-          <Text style={{ color: t.muted, fontSize: 12 }}>¿En cuál portafolio?</Text>
+          <Text style={{ color: t.muted, fontSize: 12 }}>{tr("¿En cuál portafolio?")}</Text>
           <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
             {list.map((p) => <Chip key={p.id} t={t} label={p.name} active={target?.id === p.id} onPress={() => setTarget(p.id)} />)}
           </View>
@@ -84,32 +85,32 @@ export function AddToPortfolio({ t, productId, prices, defaultSubType }: {
       <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
         {variants.length > 1
           ? variants.map((v) => <Chip key={v} t={t} label={v} active={!psa && sub === v} onPress={() => { setSub(v); setPsa(null); }} />)
-          : <Chip t={t} label="Sin gradear" active={!psa} onPress={() => setPsa(null)} />}
-        <Chip t={t} label="Gradeada PSA" active={!!psa} onPress={() => setPsa((g) => g ?? 10)} />
+          : <Chip t={t} label={tr("Sin gradear")} active={!psa} onPress={() => setPsa(null)} />}
+        <Chip t={t} label={tr("Gradeada PSA")} active={!!psa} onPress={() => setPsa((g) => g ?? 10)} />
       </View>
       {psa && (
         <View style={{ gap: 4 }}>
-          <Text style={{ color: t.muted, fontSize: 12 }}>Grado PSA</Text>
+          <Text style={{ color: t.muted, fontSize: 12 }}>{tr("Grado PSA")}</Text>
           <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
             {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((g) => <Chip key={g} t={t} label={String(g)} active={psa === g} onPress={() => setPsa(g)} />)}
           </View>
         </View>
       )}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Pressable style={step} onPress={() => setQty((q) => Math.max(1, q - 1))} accessibilityLabel="Menos">
+        <Pressable style={step} onPress={() => setQty((q) => Math.max(1, q - 1))} accessibilityLabel={tr("Menos")}>
           <Text style={{ color: t.text, fontSize: 16, fontWeight: "700" }}>−</Text>
         </Pressable>
         <Text style={{ color: t.text, fontWeight: "700", minWidth: 24, textAlign: "center" }}>{qty}</Text>
-        <Pressable style={step} onPress={() => setQty((q) => Math.min(9999, q + 1))} accessibilityLabel="Más">
+        <Pressable style={step} onPress={() => setQty((q) => Math.min(9999, q + 1))} accessibilityLabel={tr("Más")}>
           <Text style={{ color: t.text, fontSize: 16, fontWeight: "700" }}>+</Text>
         </Pressable>
         <Pressable onPress={add} disabled={busy} style={[button, { flex: 1 }, busy && { opacity: 0.6 }]}>
-          <Text style={{ color: t.accentText, fontWeight: "700" }}>{busy ? "Agregando…" : "Agregar"}</Text>
+          <Text style={{ color: t.accentText, fontWeight: "700" }}>{busy ? tr("Agregando…") : tr("Agregar")}</Text>
         </Pressable>
       </View>
       {msg && (
         <Pressable onPress={() => router.push("/portafolio")}>
-          <Text style={{ color: t.accent, fontSize: 13 }}>{msg} Ver portafolio ›</Text>
+          <Text style={{ color: t.accent, fontSize: 13 }}>{tr("{msg} Ver portafolio ›", { msg })}</Text>
         </Pressable>
       )}
     </View>
@@ -150,31 +151,31 @@ function HeldRow({ t, item, showPortfolio, portfolios, onChange }: {
           {showPortfolio ? <Text style={{ color: t.muted }}> · {item.portfolio_name}</Text> : null}
         </Text>
         <Pressable onPress={() => setOpen((o) => !o)} style={small} aria-expanded={open}
-          accessibilityLabel={`${open ? "Cerrar" : "Editar"} ${item.sub_type}${showPortfolio ? ` en ${item.portfolio_name}` : ""}`}>
-          <Text style={{ color: t.accent, fontWeight: "600", fontSize: 13 }}>{open ? "Cerrar" : "Editar"}</Text>
+          accessibilityLabel={`${open ? tr("Cerrar") : tr("Editar")} ${item.sub_type}${showPortfolio ? " " + tr("en {name}", { name: item.portfolio_name }) : ""}`}>
+          <Text style={{ color: t.accent, fontWeight: "600", fontSize: 13 }}>{open ? tr("Cerrar") : tr("Editar")}</Text>
         </Pressable>
       </View>
       {open && (
         <View style={{ gap: 8, paddingLeft: 4 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <Pressable style={step} onPress={() => setQty((q) => Math.max(1, q - 1))} accessibilityLabel="Quitar una">
+            <Pressable style={step} onPress={() => setQty((q) => Math.max(1, q - 1))} accessibilityLabel={tr("Quitar una")}>
               <Text style={{ color: t.text, fontWeight: "700" }}>−</Text>
             </Pressable>
             <Text style={{ color: t.text, fontWeight: "700", minWidth: 24, textAlign: "center" }}>{qty}</Text>
-            <Pressable style={step} onPress={() => setQty((q) => Math.min(9999, q + 1))} accessibilityLabel="Sumar una">
+            <Pressable style={step} onPress={() => setQty((q) => Math.min(9999, q + 1))} accessibilityLabel={tr("Sumar una")}>
               <Text style={{ color: t.text, fontWeight: "700" }}>+</Text>
             </Pressable>
             <Pressable disabled={busy || qty === item.quantity} onPress={() => run(() => api.setQuantity(item.id, qty))}
               style={[{ ...holoFill(), borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }, (busy || qty === item.quantity) && { opacity: 0.5 }]}>
-              <Text style={{ color: t.accentText, fontWeight: "700", fontSize: 13 }}>Guardar</Text>
+              <Text style={{ color: t.accentText, fontWeight: "700", fontSize: 13 }}>{tr("Guardar")}</Text>
             </Pressable>
             <Pressable disabled={busy} onPress={() => run(() => api.removeFromPortfolio(item.id))} style={small}>
-              <Text style={{ color: t.down, fontWeight: "600", fontSize: 13 }}>Quitar del portafolio</Text>
+              <Text style={{ color: t.down, fontWeight: "600", fontSize: 13 }}>{tr("Quitar del portafolio")}</Text>
             </Pressable>
           </View>
           {others.length > 0 && (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <Text style={{ color: t.muted, fontSize: 12 }}>Mover a:</Text>
+              <Text style={{ color: t.muted, fontSize: 12 }}>{tr("Mover a:")}</Text>
               {others.map((p) => (
                 <Pressable key={p.id} disabled={busy} onPress={() => run(() => api.moveItems([item.id], p.id))} style={small}>
                   <Text style={{ color: t.text, fontSize: 13 }}>{p.name}</Text>

@@ -9,11 +9,11 @@ export { baseName, nameKey, nameScore } from "../../app/src/lib/scan-match.js";
 
 export type ScanMatch = {
   id: number; name: string; number: string | null; rarity: string | null; image_url: string | null;
-  set_id: number; set_name: string; game_id: number; game_name: string; market: number | null; change_pct: number | null; score: number;
+  set_id: number; set_name: string; game_id: number; game_name: string; market: number | null; change_pct: number | null; listed?: boolean; score: number;
 };
 
 const COLS = `p.id, p.name, p.number, p.rarity, p.image_url, s.id as set_id, s.name as set_name,
-  g.id as game_id, g.display_name as game_name, p.main_market as market, p.main_change_pct as change_pct`;
+  g.id as game_id, g.display_name as game_name, p.main_market as market, p.main_change_pct as change_pct, p.main_listed as listed`;
 
 /**
  * Candidatos por línea leída: busca en el índice en memoria de nombres (tolerante a letras mal leídas) y

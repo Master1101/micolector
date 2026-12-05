@@ -4,11 +4,13 @@ import { useState } from "react";
 import { Platform, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { CurrencyToggle } from "@/components/currency-toggle";
+import { ThemePicker } from "@/components/theme-picker";
 import { CameraIcon, ExploreIcon, HomeIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
 import { NAV_WIDE } from "@/lib/layout";
-import { PAGE_MAX, useTheme, type Theme, holoFill, holoText } from "@/theme";
+import { PAGE_MAX, useTheme, type Theme, holoFill, holoText, sheetStyle } from "@/theme";
 import { BRAND } from "@/lib/brand";
+import { tr } from "@/lib/i18n";
 
 // react-native-web agrega "hovered" al estado de Pressable (no viene en los tipos de React Native).
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
@@ -20,11 +22,11 @@ export function useIsWide() {
 }
 
 const LINKS = [
-  { href: "/", label: "Inicio", icon: HomeIcon, match: (p: string) => p === "/" },
-  { href: "/explorar", label: "Explorar", icon: ExploreIcon, match: (p: string) => p.startsWith("/explorar") },
-  { href: "/buscar", label: "Buscar", icon: SearchIcon, match: (p: string) => p.startsWith("/buscar") || p.startsWith("/set") || p.startsWith("/card") },
-  { href: "/escanear", label: "Escanear", icon: CameraIcon, match: (p: string) => p.startsWith("/escanear") },
-  { href: "/portafolio", label: "Portafolio", icon: PortfolioIcon, match: (p: string) => p.startsWith("/portafolio") },
+  { href: "/", label: tr("Inicio"), icon: HomeIcon, match: (p: string) => p === "/" },
+  { href: "/explorar", label: tr("Explorar"), icon: ExploreIcon, match: (p: string) => p.startsWith("/explorar") },
+  { href: "/buscar", label: tr("Buscar"), icon: SearchIcon, match: (p: string) => p.startsWith("/buscar") || p.startsWith("/set") || p.startsWith("/card") },
+  { href: "/escanear", label: tr("Escanear"), icon: CameraIcon, match: (p: string) => p.startsWith("/escanear") },
+  { href: "/portafolio", label: tr("Portafolio"), icon: PortfolioIcon, match: (p: string) => p.startsWith("/portafolio") },
 ] as const;
 
 export function TopNav() {
@@ -45,9 +47,9 @@ export function TopNav() {
   };
 
   return (
-    <View style={[{ backgroundColor: "rgba(20, 17, 31, 0.78)", borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
+    <View style={[{ backgroundColor: t.nav, borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: tight ? 10 : 18, paddingHorizontal: tight ? 14 : 20, height: 60, maxWidth: PAGE_MAX, width: "100%", alignSelf: "center" }}>
-        <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel={`${BRAND.name}, inicio`}>
+        <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel={tr("{name}, inicio", { name: BRAND.name })}>
           <Logo t={t} />
         </Pressable>
         <View style={{ flexDirection: "row", gap: 4 }}>
@@ -76,14 +78,15 @@ export function TopNav() {
             value={q}
             onChangeText={setQ}
             onSubmitEditing={search}
-            placeholder="Buscar cartas o sets…"
+            placeholder={tr("Buscar cartas o sets…")}
             placeholderTextColor={t.muted}
             returnKeyType="search"
             style={{ flex: 1, minWidth: 0, color: t.text, paddingVertical: 9, fontSize: 14 }}
-            accessibilityLabel="Búsqueda rápida"
+            accessibilityLabel={tr("Búsqueda rápida")}
           />
         </View>}
         <View style={{ flexGrow: 1 }} />
+        <ThemePicker t={t} />
         <CurrencyToggle t={t} />
         <AccountMenu t={t} hideLogin={tight} />
       </View>
@@ -104,14 +107,14 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
       <View style={{ flexDirection: "row", gap: 8, marginRight: compact ? 12 : 0 }}>
         {!compact && !hideLogin && (
           <Pressable onPress={() => router.push("/portafolio?modo=entrar")} style={{ paddingHorizontal: 10, paddingVertical: 7 }}>
-            <Text style={{ color: t.text, fontWeight: "600", fontSize: 14 }}>Entrar</Text>
+            <Text style={{ color: t.text, fontWeight: "600", fontSize: 14 }}>{tr("Entrar")}</Text>
           </Pressable>
         )}
         <Pressable
           onPress={() => router.push("/portafolio?modo=registro")}
           style={{ ...holoFill(), borderRadius: 999, paddingHorizontal: compact ? 12 : 16, paddingVertical: 7 }}
         >
-          <Text style={{ color: t.accentText, fontWeight: "700", fontSize: compact ? 12 : 14 }}>{compact ? "Entrar" : "Crear cuenta"}</Text>
+          <Text style={{ color: t.accentText, fontWeight: "700", fontSize: compact ? 12 : 14 }}>{compact ? tr("Entrar") : tr("Crear cuenta")}</Text>
         </Pressable>
       </View>
     );
@@ -121,14 +124,14 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
   const item = (label: string, onPress: () => void) => (
     <Pressable
       onPress={() => { setOpen(false); onPress(); }}
-      style={(st) => ({  paddingHorizontal: 14, paddingVertical: 10, backgroundColor: isHovered(st) ? t.bg : "transparent" })}
+      style={(st) => ({  paddingHorizontal: 14, paddingVertical: 10, backgroundColor: isHovered(st) ? t.raised : "transparent" })}
     >
       <Text style={{ color: t.text, fontSize: 14 }}>{label}</Text>
     </Pressable>
   );
   return (
     <View style={{ marginRight: compact ? 12 : 0 }}>
-      <Pressable onPress={() => setOpen((v) => !v)} accessibilityLabel="Menú de cuenta" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Pressable onPress={() => setOpen((v) => !v)} accessibilityLabel={tr("Menú de cuenta")} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <View style={{ width: 32, height: 32, borderRadius: 16, ...holoFill(), alignItems: "center", justifyContent: "center" }}>
           <Text style={{ color: t.accentText, fontWeight: "800" }}>{initial}</Text>
         </View>
@@ -136,16 +139,16 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
       </Pressable>
       {open && (
         <View style={{
-          position: "absolute", top: 40, right: 0, minWidth: 200, backgroundColor: t.card, borderRadius: 10, borderWidth: 1, borderColor: t.border,
+          position: "absolute", top: 40, right: 0, minWidth: 200, ...sheetStyle(t), borderRadius: 10, borderWidth: 1, borderColor: t.border,
           paddingVertical: 6, shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8, zIndex: 20,
         }}>
           <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 14, paddingVertical: 6 }} numberOfLines={1}>{user.email}</Text>
-          {item("Mi portafolio", () => router.navigate("/portafolio"))}
-          {item("Mi cuenta", () => router.push("/cuenta"))}
-          {item("Buscar cartas", () => router.navigate("/buscar"))}
-          {item("Planes", () => router.push("/planes"))}
-          {item("Ayuda", () => router.push("/ayuda"))}
-          {item("Cerrar sesión", () => { logout(); })}
+          {item(tr("Mi portafolio"), () => router.navigate("/portafolio"))}
+          {item(tr("Mi cuenta"), () => router.push("/cuenta"))}
+          {item(tr("Buscar cartas"), () => router.navigate("/buscar"))}
+          {item(tr("Planes"), () => router.push("/planes"))}
+          {item(tr("Ayuda"), () => router.push("/ayuda"))}
+          {item(tr("Cerrar sesión"), () => { logout(); })}
         </View>
       )}
     </View>
@@ -153,7 +156,7 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
 }
 
 // Barra translúcida con desenfoque en la web (efecto vidrio).
-const glass = (Platform.OS === "web" ? { backdropFilter: "blur(14px)" } : {}) as object;
+const glass = (Platform.OS === "web" ? { backdropFilter: "blur(24px) saturate(180%)" } : {}) as object;
 
 /** Logo: una mini carta foil inclinada (igual que el ícono de la app) y "MiColector" con brillo holográfico en "Colector". */
 export function Logo({ t, size = 20 }: { t: Theme; size?: number }) {

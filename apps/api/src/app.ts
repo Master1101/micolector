@@ -25,7 +25,7 @@ import { SORTS, getCard, getFilters, getSet, lastSync, listGameSets, listGames, 
 
 /** Hosts de fotos que pasan por /img. */
 // tcgplayer-cdn: el escáner compara la foto con la imagen de cada candidato y necesita leer sus pixeles.
-const PROXY_HOSTS = new Set(["www.unionarena-tcg.com", "tcgplayer-cdn.tcgplayer.com"]);
+const PROXY_HOSTS = new Set(["www.unionarena-tcg.com", "www.onepiece-cardgame.com", "www.gundam-gcg.com", "tcgplayer-cdn.tcgplayer.com"]);
 
 type SearchQuery = {
   q?: string; game?: string; set?: string; rarity?: string; variant?: string; cards?: string;
@@ -259,8 +259,8 @@ export async function buildApp() {
 
   app.get("/games", async () => ({ games: await listGames() }));
 
-  // Fotos de sitios oficiales que no dejan mostrarse desde otro dominio (Union Arena Japón manda
-  // Cross-Origin-Resource-Policy: same-site). Solo hosts de la lista; el CDN de Vercel la guarda una semana.
+  // Fotos de sitios oficiales que no dejan mostrarse desde otro dominio (Union Arena, One Piece y Gundam
+  // Japón mandan Cross-Origin-Resource-Policy: same-site). Solo hosts de la lista; el CDN de Vercel la guarda una semana.
   app.get<{ Querystring: { u?: string } }>("/img", async (req, reply) => {
     let url: URL;
     try { url = new URL(req.query.u ?? ""); } catch { return reply.code(400).send({ error: "url inválida" }); }
@@ -422,6 +422,15 @@ export async function buildApp() {
     reply.header("cache-control", "public, s-maxage=3600, stale-while-revalidate=86400");
     const { rows } = await (await import("./db.js")).pool.query("select currency, rate, updated_at from fx_rates");
     return { rates: Object.fromEntries(rows.map((r) => [r.currency, Number(r.rate)])) };
+  });
+
+  // País del visitante (Vercel lo manda en x-vercel-ip-country) para elegir moneda e idioma por defecto.
+  // No se guarda en ningún lado; cada visitante recibe el suyo (sin caché compartida).
+  app.get("/geo", async (req, reply) => {
+    reply.header("cache-control", "private, no-store");
+    const raw = req.headers["x-vercel-ip-country"];
+    const country = typeof raw === "string" && /^[A-Z]{2}$/.test(raw) ? raw : null;
+    return { country };
   });
 
   app.get("/sync/status", async () => ({ last: await lastSync() }));

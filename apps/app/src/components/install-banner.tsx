@@ -2,8 +2,9 @@
 import { useEffect, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { isIos, isStandalone, useInstallPrompt } from "@/lib/pwa";
-import { useTheme, holoFill } from "@/theme";
+import { useTheme, holoFill, sheetStyle } from "@/theme";
 import { BRAND } from "@/lib/brand";
+import { tr } from "@/lib/i18n";
 
 const KEY = "micolector.installBanner";
 
@@ -34,17 +35,17 @@ export function InstallBanner({ bottom = 16 }: { bottom?: number }) {
       accessibilityRole="alert"
       style={{
         position: "absolute", left: 12, right: 12, bottom, zIndex: 50,
-        backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 14, padding: 12,
+        ...sheetStyle(t), borderColor: t.border, borderWidth: 1, borderRadius: 14, padding: 12,
         flexDirection: "row", alignItems: "center", gap: 10,
         shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 12, shadowOffset: { width: 0, height: 4 },
       }}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: t.text, fontWeight: "700" }}>Instala {BRAND.name}</Text>
+        <Text style={{ color: t.text, fontWeight: "700" }}>{tr("Instala {name}", { name: BRAND.name })}</Text>
         <Text style={{ color: t.muted, fontSize: 13 }}>
           {canPrompt
-            ? "Tenla en tu pantalla de inicio, como una app."
-            : "En Safari toca Compartir y luego \"Agregar a inicio\"."}
+            ? tr("Tenla en tu pantalla de inicio, como una app.")
+            : tr("En Safari toca Compartir y luego \"Agregar a inicio\".")}
         </Text>
       </View>
       {canPrompt && (
@@ -52,10 +53,10 @@ export function InstallBanner({ bottom = 16 }: { bottom?: number }) {
           onPress={() => install().then(close)}
           style={{ ...holoFill(), borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 }}
         >
-          <Text style={{ color: t.accentText, fontWeight: "700" }}>Instalar</Text>
+          <Text style={{ color: t.accentText, fontWeight: "700" }}>{tr("Instalar")}</Text>
         </Pressable>
       )}
-      <Pressable onPress={close} accessibilityLabel="Cerrar aviso" style={{ padding: 6 }}>
+      <Pressable onPress={close} accessibilityLabel={tr("Cerrar aviso")} style={{ padding: 6 }}>
         <Text style={{ color: t.muted, fontSize: 16 }}>✕</Text>
       </Pressable>
     </View>

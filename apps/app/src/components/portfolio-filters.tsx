@@ -7,6 +7,7 @@ import { ChipRail } from "@/components/chip-rail";
 import type { PortfolioItem } from "@/lib/api";
 import { useCurrency } from "@/lib/currency";
 import type { Theme } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 export type PortfolioSort = "value_desc" | "value_asc" | "change_desc" | "change_asc" | "recent" | "name";
 type Kind = "all" | "cards" | "sealed";
@@ -25,17 +26,17 @@ export interface PortfolioFilter {
 }
 
 const SORTS: { value: PortfolioSort; label: string }[] = [
-  { value: "value_desc", label: "Valor: más alto" },
-  { value: "value_asc", label: "Valor: más bajo" },
-  { value: "change_desc", label: "Más subieron" },
-  { value: "change_asc", label: "Más bajaron" },
-  { value: "recent", label: "Agregadas hace poco" },
-  { value: "name", label: "Nombre A-Z" },
+  { value: "value_desc", label: tr("Valor: más alto") },
+  { value: "value_asc", label: tr("Valor: más bajo") },
+  { value: "change_desc", label: tr("Más subieron") },
+  { value: "change_asc", label: tr("Más bajaron") },
+  { value: "recent", label: tr("Agregadas hace poco") },
+  { value: "name", label: tr("Nombre A-Z") },
 ];
 const KINDS: { value: Kind; label: string }[] = [
-  { value: "all", label: "Todo" },
-  { value: "cards", label: "Cartas" },
-  { value: "sealed", label: "Sellado" },
+  { value: "all", label: tr("Todo") },
+  { value: "cards", label: tr("Cartas") },
+  { value: "sealed", label: tr("Sellado") },
 ];
 
 /** Cuántos filtros (sin contar orden ni texto) están puestos. */
@@ -86,7 +87,7 @@ export function PortfolioFilterPanel({
 }: { t: Theme; items: PortfolioItem[]; f: PortfolioFilter; onChange: (p: Partial<PortfolioFilter>) => void; sidebar?: boolean }) {
   const s = useMemo(() => styles(t), [t]);
   const { currency, rate } = useCurrency();
-  const fx = currency === "MXN" && rate ? rate : 1;
+  const fx = rate ?? 1;
   const shown = (usd?: number) => (usd === undefined ? "" : String(Math.round(usd * fx * 100) / 100));
   const [min, setMin] = useState(shown(f.min));
   const [max, setMax] = useState(shown(f.max));
@@ -125,16 +126,16 @@ export function PortfolioFilterPanel({
   return (
     <View style={sidebar ? s.bare : s.panel}>
       {games.length > 1 && <>
-        <Text style={s.label}>Juego</Text>
+        <Text style={s.label}>{tr("Juego")}</Text>
         {row(<>
-          <Chip t={t} label="Todos" active={!f.game} onPress={() => onChange({ game: undefined, set: undefined, rarity: undefined, variant: undefined })} />
+          <Chip t={t} label={tr("Todos")} active={!f.game} onPress={() => onChange({ game: undefined, set: undefined, rarity: undefined, variant: undefined })} />
           {games.map((g) => (
             <Chip key={g} t={t} label={g} active={f.game === g} onPress={() => onChange({ game: g, set: undefined, rarity: undefined, variant: undefined })} />
           ))}
         </>)}
       </>}
 
-      <Text style={s.label}>Set</Text>
+      <Text style={s.label}>{tr("Set")}</Text>
       {selectedSet ? (
         <View style={s.wrap}>
           <Chip t={t} label={`${selectedSet.name}  ✕`} active onPress={() => onChange({ set: undefined, rarity: undefined, variant: undefined })} />
@@ -142,7 +143,7 @@ export function PortfolioFilterPanel({
       ) : (
         <>
           {sets.length > 6 && (
-            <TextInput style={s.input} placeholder={`Buscar entre tus ${sets.length} sets…`} placeholderTextColor={t.muted} value={setQuery} onChangeText={setSetQuery} />
+            <TextInput style={s.input} placeholder={tr("Buscar entre tus {length} sets…", { length: sets.length })} placeholderTextColor={t.muted} value={setQuery} onChangeText={setSetQuery} />
           )}
           <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
             {setList.map((x) => (
@@ -156,27 +157,27 @@ export function PortfolioFilterPanel({
       )}
 
       {rarities.length > 0 && <>
-        <Text style={s.label}>Rareza</Text>
+        <Text style={s.label}>{tr("Rareza")}</Text>
         {row(<>
-          <Chip t={t} label="Todas" active={!f.rarity} onPress={() => onChange({ rarity: undefined })} />
+          <Chip t={t} label={tr("Todas")} active={!f.rarity} onPress={() => onChange({ rarity: undefined })} />
           {rarities.map((r) => <Chip key={r} t={t} label={r} active={f.rarity === r} onPress={() => onChange({ rarity: r })} />)}
         </>)}
       </>}
 
       {variants.length > 1 && <>
-        <Text style={s.label}>Variante</Text>
+        <Text style={s.label}>{tr("Variante")}</Text>
         {row(<>
-          <Chip t={t} label="Todas" active={!f.variant} onPress={() => onChange({ variant: undefined })} />
+          <Chip t={t} label={tr("Todas")} active={!f.variant} onPress={() => onChange({ variant: undefined })} />
           {variants.map((v) => <Chip key={v} t={t} label={v} active={f.variant === v} onPress={() => onChange({ variant: v })} />)}
         </>)}
       </>}
 
-      <Text style={s.label}>Precio por pieza ({fx === 1 ? "USD" : "MXN"})</Text>
+      <Text style={s.label}>{tr("Precio por pieza ({v})", { v: currency })}</Text>
       <View style={s.priceRow}>
-        <TextInput style={s.priceInput} placeholder="Mín." placeholderTextColor={t.muted} keyboardType="decimal-pad"
+        <TextInput style={s.priceInput} placeholder={tr("Mín.")} placeholderTextColor={t.muted} keyboardType="decimal-pad"
           value={min} onChangeText={setMin} onBlur={applyPrice} onSubmitEditing={applyPrice} />
-        <Text style={s.small}>a</Text>
-        <TextInput style={s.priceInput} placeholder="Máx." placeholderTextColor={t.muted} keyboardType="decimal-pad"
+        <Text style={s.small}>{tr("a")}</Text>
+        <TextInput style={s.priceInput} placeholder={tr("Máx.")} placeholderTextColor={t.muted} keyboardType="decimal-pad"
           value={max} onChangeText={setMax} onBlur={applyPrice} onSubmitEditing={applyPrice} />
       </View>
     </View>

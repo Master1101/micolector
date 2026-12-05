@@ -1,5 +1,6 @@
 // Cliente de nuestra API. La app nunca consulta fuentes externas directamente.
 import { Platform } from "react-native";
+import { locale, tr } from "@/lib/i18n";
 
 // Web en desarrollo usa la API local; en celular (Expo Go o la app instalada) la de producción,
 // porque "localhost" ahí sería el propio teléfono. EXPO_PUBLIC_API_URL siempre manda.
@@ -8,7 +9,7 @@ const API_URL = (
 ).replace(/\/$/, "");
 
 /** Fotos de sitios que no se dejan mostrar desde otro dominio: pasan por nuestra API (/img). */
-const PROXIED = /^https:\/\/www\.unionarena-tcg\.com\//;
+const PROXIED = /^https:\/\/www\.(unionarena-tcg|onepiece-cardgame|gundam-gcg)\.com\//;
 export function imageSrc(url: string | null): string | null {
   return url && PROXIED.test(url) ? `${API_URL}/img?u=${encodeURIComponent(url)}` : url;
 }
@@ -86,6 +87,8 @@ export interface SearchResult {
   id: number; name: string; number: string | null; rarity: string | null; is_card: boolean;
   image_url: string | null; set_id: number; set_name: string; game_id: number; game_name: string;
   sub_type: string | null; market: number | null; change_pct: number | null;
+  /** Sin ventas: market es el precio del listado más barato. */
+  listed?: boolean;
 }
 
 /** Candidato del escáner: un producto y qué tanto se parece su nombre a lo leído. */
@@ -131,7 +134,7 @@ export interface Card {
            avg_8w: number | null; vs_avg: number | null; weeks: number } | null;
   /** La misma carta (mismo número) en el otro idioma: One Piece en inglés <-> One Piece (Japón). */
   other_versions?: { lang: "jp" | "en"; game_id: number;
-    cards: { id: number; name: string; image_url: string | null; set_name: string; market: number | null }[] } | null;
+    cards: { id: number; name: string; image_url: string | null; set_name: string; market: number | null; listed?: boolean }[] } | null;
 }
 
 /** Error de la API con el mensaje en español que manda el servidor. */
@@ -154,7 +157,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   const res = await fetch(`${API_URL}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) {
     const msg = await res.json().then((j: { error?: string }) => j.error).catch(() => undefined);
-    throw new ApiError(res.status, msg ?? `Error ${res.status}`);
+    throw new ApiError(res.status, tr(msg ?? `Error ${res.status}`));
   }
   return res.json() as Promise<T>;
 }
@@ -231,6 +234,7 @@ export const api = {
   exploreHistory: (period: string, game?: number) =>
     get<ExploreHistory>(`/explore/history?period=${period}${game ? `&game=${game}` : ""}`),
   fx: () => get<{ rates: Record<string, number> }>("/fx").then((r) => r.rates),
+  geo: () => get<{ country: string | null }>("/geo"),
 };
 
 export interface User { id: number; email: string; name: string | null; plan?: string }
@@ -247,6 +251,8 @@ export interface PortfolioItem {
   name: string; number: string | null; rarity: string | null; is_card: boolean; image_url: string | null;
   set_id: number; set_name: string; game_name: string;
   market: number | null; market_prev: number | null; change_pct: number | null;
+  /** Sin ventas: market es el precio del listado más barato. */
+  listed?: boolean;
 }
 
 export interface Portfolio {
@@ -304,7 +310,7 @@ export interface Explore {
 
 export function money(v: number | null | undefined, currency = "USD") {
   if (v === null || v === undefined) return "—";
-  return new Intl.NumberFormat("es-MX", { style: "currency", currency, minimumFractionDigits: 2 }).format(v);
+  return new Intl.NumberFormat(locale(), { style: "currency", currency, minimumFractionDigits: 2 }).format(v);
 }
 
 /** "+12.5%" / "−3.0%"; null si no hay dato. */

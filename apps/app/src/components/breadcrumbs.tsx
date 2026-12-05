@@ -2,6 +2,7 @@
 import { Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { Link, useRouter } from "expo-router";
 import type { Theme } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 export function Breadcrumbs({ t, items }: { t: Theme; items: { label: string; href?: string }[] }) {
   const router = useRouter();
@@ -17,9 +18,9 @@ export function Breadcrumbs({ t, items }: { t: Theme; items: { label: string; hr
         onPress={() => (router.canGoBack() ? router.back() : router.push("/"))}
         style={{ borderWidth: 1, borderColor: t.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4, marginRight: 4, backgroundColor: t.card }}
         accessibilityRole="button"
-        accessibilityLabel="Volver"
+        accessibilityLabel={tr("Volver")}
       >
-        <Text style={{ color: t.text, fontSize: 13, fontWeight: "600" }}>‹ Volver</Text>
+        <Text style={{ color: t.text, fontSize: 13, fontWeight: "600" }}>{tr("‹ Volver")}</Text>
       </Pressable>}
       {shown.map((it, i) => (
         <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>

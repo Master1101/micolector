@@ -19,7 +19,8 @@ const pageErrors = [];
 
 before(async () => {
   browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+  // El sitio elige idioma y moneda por el dispositivo: las pruebas usan español de México (textos en español, pesos).
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, locale: "es-MX", timezoneId: "America/Mexico_City" });
   ctx.setDefaultTimeout(15_000);
   page = await ctx.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${page.url()}: ${e.message}`));

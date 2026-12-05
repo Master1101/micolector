@@ -5,7 +5,8 @@ import { Modal, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from
 import { Chip } from "@/components/chip";
 import { CheckIcon } from "@/components/icons";
 import type { Game } from "@/lib/api";
-import type { Theme } from "@/theme";
+import { sheetStyle, type Theme } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 const MAX_ROWS = 3;
 const GAP = 8;
@@ -20,7 +21,7 @@ export function GameChips({ t, games, active, onPick }: {
   const [moreWidth, setMoreWidth] = useState(0);
   const [open, setOpen] = useState(false);
 
-  const all = useMemo(() => [{ id: -1, name: "Todos los juegos", products: 0 } as Game, ...games], [games]);
+  const all = useMemo(() => [{ id: -1, name: tr("Todos los juegos"), products: 0 } as Game, ...games], [games]);
   const measured = all.every((g) => tops[g.id] !== undefined);
 
   // Cuántas fichas caben en las primeras MAX_ROWS filas dejando lugar para el botón "más".
@@ -74,11 +75,11 @@ export function GameChips({ t, games, active, onPick }: {
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable onPress={() => setOpen(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
           <Pressable onPress={() => {}} style={{
-            backgroundColor: t.card, borderTopLeftRadius: 18, borderTopRightRadius: 18, borderWidth: 1, borderColor: t.border,
+            ...sheetStyle(t), borderTopLeftRadius: 18, borderTopRightRadius: 18, borderWidth: 1, borderColor: t.border,
             maxHeight: "70%", paddingTop: 8, paddingBottom: 16, width: "100%", maxWidth: 560, alignSelf: "center",
           }}>
             <View style={{ alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: t.border, marginBottom: 8 }} />
-            <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 20, paddingBottom: 6 }}>Más juegos · por popularidad</Text>
+            <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 20, paddingBottom: 6 }}>{tr("Más juegos · por popularidad")}</Text>
             <ScrollView>
               {hidden.map((g) => {
                 const on = active === g.id;
@@ -110,13 +111,13 @@ function MoreButton({ t, label, count, on, onPress }: { t: Theme; label?: string
       onPress={onPress}
       accessibilityRole="button"
       aria-expanded={false}
-      accessibilityLabel={`Más juegos (${count})`}
+      accessibilityLabel={tr("Más juegos ({count})", { count })}
       style={{
         paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1,
         borderColor: on ? t.accent : t.border, backgroundColor: on ? t.accent : "transparent", borderStyle: on ? "solid" : "dashed",
       }}
     >
-      <Text style={{ color: on ? t.accentText : t.muted, fontSize: 13 }}>{label ?? `+${count} juegos`} ▾</Text>
+      <Text style={{ color: on ? t.accentText : t.muted, fontSize: 13 }}>{label ?? tr("+{count} juegos", { count })} ▾</Text>
     </Pressable>
   );
 }

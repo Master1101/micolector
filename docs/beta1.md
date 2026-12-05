@@ -101,6 +101,12 @@ Qué revisar tú en vivo: abre un link de carta en el celular (debe salir "‹ I
 - **Barra de abajo** (components/bottom-nav.tsx): Inicio, Explorar, Escanear (botón foil al centro), Buscar y Portafolio. Vive en el _layout raíz, así que también se ve en cartas, sets y cuenta; respeta el área segura del iPhone y usa 100dvh para que la barra del navegador no la tape.
 - **Cuadrículas**: se calculaban con el ancho de la ventana incluyendo la barra de desplazamiento y la última columna no cabía (una sola columna con medio espacio vacío). Ahora usan `useContentWidth()` (lib/layout.ts) y en pantallas angostas no se muestra barra de desplazamiento.
 
+## Temas de vidrio (5 dic)
+
+- Botón de paleta junto a MXN/USD (arriba en PC, en el encabezado en celular): elige entre **Holo** (el de siempre, sigue siendo el que ve todo mundo al entrar) y seis temas de vidrio: Ember & Slate, Ocean Frost, Soft Bloom, Warm Sunset, Emerald Mist y Liquid Glass (claro).
+- Los temas de vidrio siguen el estilo glassmorphism: fondo con manchas de color grandes y difuminadas que flotan despacio, paneles de vidrio blanco translúcido (el color lo da el fondo), botones principales sólidos del color de acento, y menús/ventanas casi opacos con desenfoque. Sin animación si el sistema pide menos movimiento.
+- La elección se guarda en el navegador. Código: `apps/app/src/theme.ts` (temas, `ThemeProvider`, `sheetStyle`) y `components/theme-picker.tsx`.
+
 ## Lo que te falta a ti, en orden
 
 Cada paso dice cuánto cuesta y cuánto tarda. Los primeros 3 bastan para abrir la beta gratis a amigos. Los demás hacen falta para cobrar y para las tiendas.

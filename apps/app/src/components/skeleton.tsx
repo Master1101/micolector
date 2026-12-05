@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, View, type DimensionValue, type ViewStyle } from "react-native";
 import type { Theme } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 export function Bone({ t, w = "100%", h = 14, r = 8, style }: { t: Theme; w?: DimensionValue; h?: DimensionValue; r?: number; style?: ViewStyle }) {
   const pulse = useRef(new Animated.Value(0.55)).current;
@@ -24,7 +25,7 @@ export function Bone({ t, w = "100%", h = 14, r = 8, style }: { t: Theme; w?: Di
 /** Contenedor que avisa a lectores de pantalla que se está cargando. */
 export function Loading({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   return (
-    <View accessibilityLabel="Cargando" aria-busy style={style}>
+    <View accessibilityLabel={tr("Cargando")} aria-busy style={style}>
       {children}
     </View>
   );

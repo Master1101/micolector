@@ -6,15 +6,16 @@ import { usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CameraIcon, ExploreIcon, HomeIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useTheme, holoFill } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 type Item = { href: string; label: string; icon: typeof HomeIcon; match: (p: string) => boolean };
 
 export const NAV_ITEMS: Item[] = [
-  { href: "/", label: "Inicio", icon: HomeIcon, match: (p) => p === "/" },
-  { href: "/explorar", label: "Explorar", icon: ExploreIcon, match: (p) => p.startsWith("/explorar") },
-  { href: "/escanear", label: "Escanear", icon: CameraIcon, match: (p) => p.startsWith("/escanear") },
-  { href: "/buscar", label: "Buscar", icon: SearchIcon, match: (p) => p.startsWith("/buscar") || p.startsWith("/set") || p.startsWith("/card") },
-  { href: "/portafolio", label: "Portafolio", icon: PortfolioIcon, match: (p) => p.startsWith("/portafolio") || p.startsWith("/lote") },
+  { href: "/", label: tr("Inicio"), icon: HomeIcon, match: (p) => p === "/" },
+  { href: "/explorar", label: tr("Explorar"), icon: ExploreIcon, match: (p) => p.startsWith("/explorar") },
+  { href: "/escanear", label: tr("Escanear"), icon: CameraIcon, match: (p) => p.startsWith("/escanear") },
+  { href: "/buscar", label: tr("Buscar"), icon: SearchIcon, match: (p) => p.startsWith("/buscar") || p.startsWith("/set") || p.startsWith("/card") },
+  { href: "/portafolio", label: tr("Portafolio"), icon: PortfolioIcon, match: (p) => p.startsWith("/portafolio") || p.startsWith("/lote") },
 ];
 
 /** Alto de la barra sin el área segura. */
@@ -32,7 +33,7 @@ export function BottomNav() {
   return (
     <View
       accessibilityRole="tablist"
-      style={[s.bar, { backgroundColor: "rgba(20, 17, 31, 0.94)", borderTopColor: t.border }, safe, glass]}
+      style={[s.bar, { backgroundColor: t.navSolid, borderTopColor: t.border }, safe, glass]}
     >
       {NAV_ITEMS.map((it) => {
         const active = it.match(path);
@@ -50,7 +51,7 @@ export function BottomNav() {
             style={s.item}
           >
             {scan ? (
-              <View style={[s.scan, holoFill()]}>
+              <View style={[s.scan, holoFill(), { shadowColor: t.accent }]}>
                 <CameraIcon color={t.accentText} size={22} />
               </View>
             ) : (
@@ -68,7 +69,7 @@ export function BottomNav() {
   );
 }
 
-const glass = (Platform.OS === "web" ? { backdropFilter: "blur(14px)" } : {}) as object;
+const glass = (Platform.OS === "web" ? { backdropFilter: "blur(24px) saturate(180%)" } : {}) as object;
 
 const s = StyleSheet.create({
   bar: {
@@ -80,6 +81,6 @@ const s = StyleSheet.create({
   label: { fontSize: 11 },
   scan: {
     width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", marginTop: -18,
-    shadowColor: "#B39DFF", shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 8,
+    shadowOpacity: 0.45, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 8,
   },
 });

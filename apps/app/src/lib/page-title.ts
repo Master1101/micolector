@@ -5,8 +5,9 @@ import { useCallback } from "react";
 import { Platform } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { BRAND } from "./brand";
+import { tr } from "./i18n";
 
-export const DEFAULT_TITLE = `${BRAND.name} · ${BRAND.tagline}`;
+export const DEFAULT_TITLE = `${BRAND.name} · ${tr(BRAND.tagline)}`;
 
 export function usePageTitle(title?: string | null) {
   useFocusEffect(
