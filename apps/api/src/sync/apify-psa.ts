@@ -30,11 +30,15 @@ export function gamesFor(item: ApifyItem): [number, number | null] | null {
 /** Sellado, preventa o lotes: no son el precio de una carta suelta. */
 const NOT_SINGLE = /\b(booster\s*box|box|sealed|case|display|pre-?sale|pre-?order|lot|bundle|playset|w\/)\b|\[pre-?sale\]/i;
 
+const OTHER_LANG = /\b(chinese|s-chinese|t-chinese|korean|indonesian|thai|french|german|italian|spanish|portuguese)\b/i;
+
 /**
  * Grado de la venta: 'psa10'... si es PSA, '' si es carta suelta sin certificar, o null si no sirve
  * (otra casa certificadora, sellado, preventa, lote).
  */
 export function gradeOfSale(title: string): Grade | null {
+  // Otros idiomas (china, coreana...): no son ni la versión en inglés ni la japonesa.
+  if (OTHER_LANG.test(title)) return null;
   if (/\b(bgs|cgc|sgc|pcg|beckett|graded|tag\s?\d+|ace\s?\d+)\b/i.test(title)) return null;
   const psa = gradeFromTitle(title);
   if (psa) return psa;
@@ -69,12 +73,33 @@ export function numbersIn(title: string): string[] {
   return [...out];
 }
 
+/** Clave corta del número de una carta para buscarla cuando el título solo trae "#104" o "TG19":
+ *  "104/108" -> "104", "ST29-001" -> "1", "TG19/TG30" -> "TG19", "SWSH050" -> "SWSH50". Igual que NUM_KEY_SQL. */
+export function numKey(number: string) {
+  const primary = number.split("/")[0].replace(/^.*-/, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return primary.replace(/^([A-Z]*)0*([0-9]+)$/, "$1$2");
+}
+const NUM_KEY_SQL = `regexp_replace(regexp_replace(upper(regexp_replace(split_part(p.number, '/', 1), '^.*-', '')), '[^A-Z0-9]', '', 'g'), '^([A-Z]*)0*([0-9]+)$', '\\1\\2')`;
+
+/** Números sueltos del título, como los pone la etiqueta PSA: "#104", "SV11W #045", "#GG40" o códigos de galería
+ *  y promos de Pokémon sin "#" ("TG19", "GG07", "SWSH050", "XY60"). Solo valen junto con el set en el título. */
+export function looseKeysIn(title: string): string[] {
+  const out = new Set<string>();
+  for (const m of title.matchAll(/#\s?([A-Z]{0,5}\d{1,4})(?![0-9-])/gi)) out.add(numKey(m[1]));
+  for (const m of title.matchAll(/(?:^|[^A-Z0-9])((?:TG|GG|RC|SWSH|XY|SM|BW|DP|SVP|SV)\d{1,3})(?![0-9A-Z])/gi)) out.add(numKey(m[1]));
+  return [...out].filter((k) => /\d/.test(k));
+}
+
+/** Pokémon (inglés y Japón): rarezas y "alt art" de los vendedores que no son parte del nombre de la carta. */
+const POKEMON = new Set([3, 85]);
+const POKEMON_RARITY = /special\s+illus\w*\.?(\s+rare)?|special\s+art(\s+rare)?|\bS\.?I\.?R\b|\bSAR\b/gi;
+
 export interface Candidate { id: number; game_id: number; name: string; number: string; set_name: string; set_code?: string | null }
 
 const DBS = /dragon ball super|\bDBS\b/gi;
 const SUPER_ALT = /\bsuper\s*(alt(ernate)?\.?\s?art|parallel|aa)\b|\bSAA\b|\bSPR\b/i;
 const ALT_TAG = /alternate art|alt art|parallel/i;
-const STOP = new Set(["the", "and", "of", "art", "card", "cards", "pack", "version", "foil", "holo", "set", "edition", "ver", "alternate", "super", "game", "booster", "dragon", "ball", "fusion", "world"]);
+const STOP = new Set(["the", "and", "of", "art", "card", "cards", "pack", "version", "foil", "holo", "set", "edition", "ver", "alternate", "super", "game", "booster", "dragon", "ball", "fusion", "world", "pattern"]);
 const words = (s: string) => s.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w));
 
 /** Etiquetas de versión entre paréntesis. "(Tournament Pack 06)" pide "tournament" en el título; en las alternas
@@ -98,8 +123,12 @@ function withoutSet(title: string, setName: string) {
 /** Texto para el filtro de siempre: sin el set y, si la carta es la versión de aniversario, sin "anniversary"
  *  (ese filtro lo toma como reimpresión). */
 function forKeep(title: string, c: Candidate) {
-  const t = withoutSet(title, c.set_name);
-  return /anniversary/i.test(c.name) ? t.replace(/\d*(st|nd|rd|th)?\s*anniv(ersary)?\.?/gi, " ") : t;
+  let t = withoutSet(title, c.set_name);
+  if (POKEMON.has(c.game_id)) {
+    t = t.replace(POKEMON_RARITY, " ");
+    if (!ALT_TAG.test(c.name)) t = t.replace(/\balt(ernate)?\.?\s?art\b/gi, " ");
+  }
+  return /anniversary/i.test(c.name) || /anniversary/i.test(c.set_name) ? t.replace(/\d*(st|nd|rd|th)?\s*anniv(ersary)?\.?/gi, " ") : t;
 }
 
 /** Texto de la etiqueta PSA leído con OCR, corregido: "STO1" -> "ST01", "4OTH" -> "40TH"; "SB02JP" marca japonesa. */
@@ -122,17 +151,30 @@ export function normalizeLabel(label: string) {
  * "Super Alternate Art" solo con "super alt / SPR". Entre las que quedan gana la más específica (más etiquetas y
  * palabras del set en el título); si hay empate no se adivina.
  */
-export function pickProduct(title: string, lang: Lang, grade: Grade, candidates: Candidate[]): Candidate | null {
+export function pickProduct(title: string, lang: Lang, grade: Grade, candidates: Candidate[], loose: string[] = []): Candidate | null {
   const t = title.toLowerCase().replace(/[^a-z0-9]+/g, " ");
   const has = (w: string) => ` ${t} `.includes(` ${w} `) || t.includes(w);
   const superAlt = SUPER_ALT.test(title.replace(DBS, " "));
+  // Número suelto ("#104"): vale si el título no trae ese número completo con otro total ("104/113") y si nombra el set.
+  const fullKeys = new Set(numbersIn(title).map(numKey));
+  const strict = (c: Candidate) => hasNumber(title, c.number);
+  const setWords = (c: Candidate) => words(c.set_name.replace(/^[A-Z0-9_-]+:\s*/, "").replace(/\([^()]*\)/g, " "));
+  const codeIn = (c: Candidate) => !!c.set_code && c.set_code.replace(/[^a-z0-9]/gi, "").length >= 2
+    && new RegExp(`(^|[^a-z0-9])${c.set_code.toLowerCase().replace(/[^a-z0-9]/g, "")}([^a-z0-9]|jp|$)`).test(t);
+  const looseOk = (c: Candidate) => {
+    const k = numKey(c.number);
+    return loose.includes(k) && !fullKeys.has(k) && (codeIn(c) || setWords(c).some((w) => has(w) || has(w.replace(/s$/, ""))));
+  };
   const ok = candidates
-    .filter((c) => hasNumber(title, c.number) && keepSale(forKeep(title, c), lang, c.name, c.set_name, c.number, grade))
+    .filter((c) => strict(c) || looseOk(c))
+    .filter((c) => keepSale(forKeep(title, c), lang, c.name, c.set_name, strict(c) ? c.number : null, grade))
+    // Pokémon: "Base Set (Shadowless)", "(1st Edition)": la versión del set debe venir en el título.
+    .filter((c) => !POKEMON.has(c.game_id) || [...c.set_name.matchAll(/\(([^()]*)\)/g)].flatMap((m) => words(m[1])).every(has))
     .filter((c) => /super alternate art|super parallel/i.test(c.name) === superAlt)
     .filter((c) => !/\(alternate art \d+\)/i.test(c.name)) // alterna 2, 3...: el título no las distingue
     .filter((c) => { const b = baseWords(c.name); return b.length === 0 || b.some(has); })
     .map((c) => ({ c, ...tagWords(c.name) }))
-    .filter(({ required }) => required.every(has))
+    .filter(({ required }) => required.every((w) => ` ${t} `.includes(` ${w} `)))
     .map((x) => {
       // Set: palabras que están suman, las que faltan restan un poco ("Manga Booster 01" gana a "... Release Event Cards");
       // el código del set ("SB01", "FB05") en el texto suma más.
@@ -141,7 +183,7 @@ export function pickProduct(title: string, lang: Lang, grade: Grade, candidates:
         + (x.c.set_code && new RegExp(`(^|[^a-z0-9])${x.c.set_code.toLowerCase().replace(/[^a-z0-9]/g, "")}([^a-z0-9]|jp|$)`).test(t.replace(/\s+/g, " ")) ? 2 : 0);
       // Alterna con alterna: suma cuando el título y la carta coinciden (el filtro no lo revisa en las "Special ...").
       const alt = ALT_TAG.test(x.c.name) === /\balt(ernate)?\.?\s?art\b|\bparallel\b|\baa\b/i.test(title) ? 5 : 0;
-      return { c: x.c, score: x.required.length * 100 + x.optional.filter(has).length * 10 + alt + setScore };
+      return { c: x.c, score: (strict(x.c) ? 1000 : 0) + x.required.length * 100 + x.optional.filter(has).length * 10 + alt + setScore };
     });
   if (ok.length === 0) return null;
   const best = Math.max(...ok.map((x) => x.score));
@@ -225,14 +267,32 @@ export async function importApify(items: ApifyItem[], opts: { dryRun?: boolean; 
     }
     return numbers.flatMap((n) => cache.get(`${game}|${n}`) ?? []);
   }
+  // Cartas por número corto ("#104" -> todas las 104 del juego), para los títulos con número suelto.
+  const keyCache = new Map<string, Candidate[]>();
+  async function byKey(game: number, keys: string[]) {
+    const missing = keys.filter((k) => !keyCache.has(`${game}|${k}`));
+    if (missing.length) {
+      const { rows: cands } = await pool.query<Candidate>(
+        `select p.id, p.game_id, p.name, p.number, s.name as set_name, s.abbreviation as set_code from products p join sets s on s.id = p.set_id
+         where p.is_card and p.game_id = $1 and p.number is not null and ${NUM_KEY_SQL} = any($2::text[])`,
+        [game, missing],
+      );
+      for (const k of missing) keyCache.set(`${game}|${k}`, []);
+      for (const c of cands) keyCache.get(`${game}|${numKey(c.number)}`)?.push(c);
+    }
+    return keys.flatMap((k) => keyCache.get(`${game}|${k}`) ?? []);
+  }
   async function resolve(raw: string, r: Row): Promise<Outcome> {
     const text = normalizeTitle(raw);
     const numbers = numbersIn(text);
-    if (numbers.length === 0) return "noNumber";
+    const loose = looseKeysIn(text);
+    if (numbers.length === 0 && loose.length === 0) return "noNumber";
     const lang: Lang = JP_WORDS.test(text) && r.games[1] ? "jp" : "en";
-    const cands = await candidates(lang === "jp" ? r.games[1]! : r.games[0], numbers);
+    const game = lang === "jp" ? r.games[1]! : r.games[0];
+    const cands = [...await candidates(game, numbers), ...(loose.length ? await byKey(game, loose) : [])]
+      .filter((c, i, all) => all.findIndex((x) => x.id === c.id) === i);
     if (cands.length === 0) return "noMatch";
-    const p = pickProduct(text, lang, r.grade, cands);
+    const p = pickProduct(text, lang, r.grade, cands, loose);
     return p ? { product: p, lang } : "ambiguous";
   }
 
