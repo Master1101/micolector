@@ -187,13 +187,13 @@ export async function buildApp() {
     return matchLines(req.body?.lines, Number.isInteger(game) && game > 0 ? game : undefined);
   });
   // Escáner: el dispositivo lee el texto de la foto y aquí se buscan los nombres y códigos (sin cuenta).
-  app.post<{ Body: { lines?: unknown; codes?: unknown; game?: unknown } }>("/scan/match", async (req, reply) => {
+  app.post<{ Body: { lines?: unknown; codes?: unknown; weak?: unknown; game?: unknown } }>("/scan/match", async (req, reply) => {
     const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-    const lines = strs(req.body?.lines), codes = strs(req.body?.codes);
-    if (lines.length > 80 || codes.length > 40) return reply.code(400).send({ error: "Demasiadas líneas." });
+    const lines = strs(req.body?.lines), codes = strs(req.body?.codes), weak = strs(req.body?.weak);
+    if (lines.length > 80 || codes.length > 40 || weak.length > 30) return reply.code(400).send({ error: "Demasiadas líneas." });
     const game = Number(req.body?.game);
     reply.header("cache-control", "no-store");
-    return scanMatch({ lines, codes, game: Number.isInteger(game) && game > 0 ? game : undefined });
+    return scanMatch({ lines, codes, weak, game: Number.isInteger(game) && game > 0 ? game : undefined });
   });
   // Cron diario de Vercel: avisa por correo las alertas cumplidas. Cada alerta se avisa una sola vez,
   // así que llamarla de más no hace daño; con CRON_SECRET puesto en Vercel solo la acepta del cron.

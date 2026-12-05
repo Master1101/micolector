@@ -222,8 +222,8 @@ export const api = {
   removeItems: (ids: number[]) => request<{ removed: number }>("POST", "/portfolio/items/delete", { ids }),
   matchLines: (lines: string[]) =>
     request<{ lines: { query: string; quantity: number; candidates: SearchResult[] }[] }>("POST", "/portfolio/match", { lines }),
-  scanMatch: (lines: string[], codes: string[], game?: number) =>
-    request<{ lines: ScanCandidate[][]; codes: Record<string, ScanCandidate[]>; game: number | null }>("POST", "/scan/match", { lines, codes, game }),
+  scanMatch: (lines: string[], codes: string[], weak: string[] = [], game?: number) =>
+    request<{ lines: ScanCandidate[][]; codes: Record<string, ScanCandidate[]>; game: number | null }>("POST", "/scan/match", { lines, codes, weak, game }),
   addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[], portfolioId?: number) =>
     request<{ added: number; portfolio_id: number }>("POST", "/portfolio/items", { items, portfolio_id: portfolioId }),
   cardHoldings: (productId: number) => get<{ items: CardHolding[] }>(`/portfolio/card/${productId}`).then((r) => r.items),
