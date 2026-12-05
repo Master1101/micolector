@@ -4,6 +4,7 @@
 // Empate seguro o nada: por número de carta y versión (normal / alterna). Si hay dos posibles, se salta.
 import { pool } from "./db.js";
 import { HISTORY_MIN_MARKET } from "./sync/derived.js";
+import { normalCeiling } from "./sync/ebay-queue.js";
 
 export const PC_SOURCE = "pricecharting";
 export const PC_BASE = "https://www.pricecharting.com";
@@ -185,8 +186,9 @@ export async function saveSetResult(slug: string, result: { blocked: true } | { 
     [game, keys],
   );
   const ours: Ours[] = found.map((p) => ({ ...p, key: numberKey(p.number), kind: kindOfName(p.name) }));
-  const pairs = matchRows(slug, rows, ours);
-  let priced = 0;
+  // Alternas primero: su precio sirve de tope para la normal del mismo número.
+  const pairs = matchRows(slug, rows, ours).sort((a, b) => Number(a[1].kind === "normal") - Number(b[1].kind === "normal"));
+  let priced = 0, capped = 0;
   const setVotes = new Map<number, number>();
   for (const [row, p] of pairs) {
     setVotes.set(p.set_id, (setVotes.get(p.set_id) ?? 0) + 1);
@@ -196,10 +198,14 @@ export async function saveSetResult(slug: string, result: { blocked: true } | { 
          title = excluded.title, price = excluded.price, updated_at = now()`,
       [row.pcId, p.id, slug, row.url, row.title, row.price],
     );
-    if (row.price != null) {
-      await applyPcPrice(p.id, row.price);
-      priced++;
+    if (row.price == null) continue;
+    if (p.kind === "normal" && !(await normalPriceOk(p.id, row.price))) {
+      await clearPcPrice(p.id);
+      capped++;
+      continue;
     }
+    await applyPcPrice(p.id, row.price);
+    priced++;
   }
   const setId = [...setVotes].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   const status = rows.length ? "ok" : "empty";
@@ -207,7 +213,55 @@ export async function saveSetResult(slug: string, result: { blocked: true } | { 
     "update pc_sets set status = $2, rows = $3, matched = $4, set_id = $5, fetched_at = now() where slug = $1",
     [slug, status, rows.length, pairs.length, setId],
   );
-  return { status, rows: rows.length, matched: pairs.length, priced };
+  return { status, rows: rows.length, matched: pairs.length, priced, capped };
+}
+
+/** En japonés una normal casi nunca pasa de US$10 (~200 pesos) si la carta tiene alternas: ese precio es de la alterna. */
+export const JP_NORMAL_MAX_WITH_ALTS = 10;
+
+/**
+ * ¿El precio de PriceCharting para la versión normal japonesa es creíble? PriceCharting a veces junta ventas de la
+ * alterna (o de un premio) en la normal. Mismo tope que eBay (normalCeiling: menos que su alterna japonesa y no más de
+ * 5 veces la normal en inglés); sin esa referencia, si la carta tiene alternas, no más de US$10.
+ */
+export async function normalPriceOk(productId: number, price: number) {
+  const cap = await normalCeiling(productId);
+  if (cap != null) return price < cap;
+  const { rows } = await pool.query<{ alts: number }>(
+    `select count(*)::int as alts from products a join products p on p.id = $1
+     where a.game_id = p.game_id and a.id <> p.id and a.is_card and a.name ~* 'alternate art|parallel'
+       and regexp_replace(upper(split_part(trim(a.number), ' ', 1)), '^[A-Z0-9]+/', '')
+         = regexp_replace(upper(split_part(trim(p.number), ' ', 1)), '^[A-Z0-9]+/', '')`,
+    [productId],
+  );
+  return (rows[0]?.alts ?? 0) === 0 || price <= JP_NORMAL_MAX_WITH_ALTS;
+}
+
+/** Quita el precio de PriceCharting de una carta (y su historial) y su precio principal si venía de ahí. */
+export async function clearPcPrice(productId: number) {
+  await pool.query("delete from prices_current where product_id = $1 and sub_type = 'Normal' and source = $2", [productId, PC_SOURCE]);
+  await pool.query("delete from price_history where product_id = $1 and sub_type = 'Normal' and source = $2", [productId, PC_SOURCE]);
+  await pool.query(
+    `update products set main_sub_type = null, main_market = null, main_change_pct = null, main_listed = false
+     where id = $1 and not exists (select 1 from prices_current pc where pc.product_id = products.id and pc.sub_type = 'Normal')`,
+    [productId],
+  );
+}
+
+/** Vuelve a revisar los precios de PriceCharting de las normales japonesas ya guardados; quita los que no pasan el tope. */
+export async function recheckPcNormals() {
+  const { rows } = await pool.query<{ product_id: number; name: string; market: number }>(
+    `select pc.product_id, p.name, pc.market::float8 as market from prices_current pc join products p on p.id = pc.product_id
+     where pc.source = $1 and pc.sub_type = 'Normal' and p.name not like '%(%'`,
+    [PC_SOURCE],
+  );
+  let cleared = 0;
+  for (const r of rows) {
+    if (await normalPriceOk(r.product_id, r.market)) continue;
+    await clearPcPrice(r.product_id);
+    cleared++;
+  }
+  return { checked: rows.length, cleared };
 }
 
 /**
