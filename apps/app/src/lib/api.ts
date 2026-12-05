@@ -204,7 +204,7 @@ export const api = {
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
   ebay: (id: number, lang: "en" | "jp" = "en") => get<EbaySales>(`/cards/${id}/ebay${lang === "jp" ? "?lang=jp" : ""}`),
-  graded: (id: number) => get<Graded>(`/cards/${id}/graded`),
+  graded: (id: number, grade?: string) => get<Graded>(`/cards/${id}/graded${grade ? `?grade=${grade}` : ""}`),
   alerts: () => get<Alerts>("/alerts"),
   createAlert: (a: { product_id: number; sub_type?: string; direction: "below" | "above"; target: number }) =>
     request<{ id: number }>("POST", "/alerts", a),

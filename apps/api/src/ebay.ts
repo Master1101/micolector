@@ -49,6 +49,7 @@ const SPECIAL: [RegExp, RegExp][] = [
   [/\bSP\b|special/i, /\bSP\b|\bspecial\b/i],
   // Premios de torneo ("Ultimate Battle ... Winner", "Championship Finals"): valen cientos de dólares y comparten número.
   [/ultimate battle|winner|championship|finals|tournament|prize/i, /\bultimate\s*battle\b|\bwinner\b|\bchampionship\b|\bfinals?\b|\btournament\b|\bprize\b/i],
+  [/\bjudge\b/i, /\bjudge\b/i],
 ];
 const REPRINT_SET = /premium booster|the best|\bPRB|celebration|classic collection/i;
 const REPRINT_TITLE = /\bPRB-?\d*|premium booster|the best|\bPB\b|anniversary|celebration|classic collection/i;
@@ -63,11 +64,43 @@ export function hasNumber(title: string, number: string) {
 
 /** ¿El título es de la misma versión que la carta? Normal con normal, alterna con alterna, reimpresión con reimpresión. */
 export function sameVariant(cardName: string, title: string, setName = "") {
-  if (REPRINT_SET.test(setName) !== REPRINT_TITLE.test(title)) return false;
+  // La versión de aniversario ("1st Anniversary Event Winner") no es reimpresión: ahí "anniversary" no cuenta como tal.
+  const forReprint = /anniversary/i.test(cardName) ? title.replace(/\d*(st|nd|rd|th)?\s*anniv(ersary)?\.?/gi, " ") : title;
+  if (REPRINT_SET.test(setName) !== REPRINT_TITLE.test(forReprint)) return false;
+  // Lo de un evento de lanzamiento no es la carta normal del set.
+  if (!/release/i.test(`${cardName} ${setName}`) && /\brelease\s*event\b/i.test(title)) return false;
+  if (!eventWords(cardName, setName).every((w) => new RegExp(`\\b${w}`, "i").test(title))) return false;
   const specials = SPECIAL.filter(([inName]) => inName.test(cardName));
   if (SPECIAL.some(([inName, inTitle]) => inName.test(cardName) !== inTitle.test(title))) return false;
   // Las manga, wanted y SP también se anuncian como "alt art": ahí no se revisa.
   return specials.length > 0 || ALT[0].test(cardName) === ALT[1].test(title);
+}
+
+/** Etiquetas de torneo, evento o pack especial: "(1st Anniversary Event Winner)", "(Tournament Pack -Winner- 06)", "(Store Judge)".
+ *  Comparten número con la carta normal y valen muy distinto, así que van completas en la búsqueda de eBay. */
+const EVENT_TAG = /event|tournament|championship|champion|winner|finalist|regional|finals?\b|prize|judge|store|release|anniversary|promo|pack\b|ultimate battle|celebration|staff|participation|place\b|limited|selection|campaign|top\s?\d/i;
+/** Palabras de esas etiquetas que no distinguen la versión (los vendedores casi nunca las ponen). */
+const EVENT_STOP = new Set(["pack", "event", "cards", "card", "ver", "version", "vol", "the", "of", "and", "promo", "special", "edition"]);
+
+/** Etiquetas de evento de la carta, sin paréntesis. Las cartas de un set "... Release Event Cards" llevan "Release Event". */
+export function eventTags(name: string, setName = ""): string[] {
+  const tags = [...name.matchAll(/\(([^()]*)\)/g)].map((m) => m[1].trim()).filter((t) => EVENT_TAG.test(t) && !ALT[0].test(t));
+  if (/release event/i.test(setName) && !tags.some((t) => /release/i.test(t))) tags.push("Release Event");
+  return tags;
+}
+
+/** Texto de las etiquetas para la búsqueda: "Tournament Pack -Winner- 06" -> "Tournament Pack Winner 06"; sin años ("2024-2025", "26-27"). */
+export function eventQuery(name: string, setName = ""): string[] {
+  return eventTags(name, setName)
+    .map((t) => t.replace(/\b\d{2,4}\s?-\s?\d{2,4}\b|\b(19|20)\d{2}\b/g, " ").replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/** Palabras de esas etiquetas que el título de la venta debe traer: "anniversary", "winner", "tournament", "store", "judge"... */
+export function eventWords(name: string, setName = ""): string[] {
+  const out = eventTags(name, setName).flatMap((t) => t.toLowerCase().split(/[^a-z0-9]+/))
+    .filter((w) => w.length >= 4 && !/\d/.test(w) && !EVENT_STOP.has(w));
+  return [...new Set(out)];
 }
 
 /** Palabras de la versión especial de la carta que van en la búsqueda de eBay (vienen en su nombre, casi siempre entre paréntesis):
@@ -110,7 +143,10 @@ export function cleanName(name: string, number: string | null) {
 export function ebayQuery(name: string, number: string | null, setName: string, lang: Lang = "en", grade: Grade = "") {
   const clean = cleanName(name, number);
   // La alterna no se pide aquí: en eBay también se anuncia como "AA" o "Parallel"; el filtro de títulos la separa.
-  const words = [clean, ...variantWords(name, { altArt: false }), number || setName];
+  // Torneos, eventos y packs especiales: la etiqueta completa ("1st Anniversary Event Winner"); lo demás, sus palabras clave.
+  const events = eventQuery(name, setName);
+  const joined = events.join(" ").toLowerCase();
+  const words = [clean, ...events, ...variantWords(name, { altArt: false }).filter((w) => !joined.includes(w.toLowerCase())), number || setName];
   if (grade) words.push(gradeLabel(grade));
   if (lang === "jp") words.push("japanese");
   words.push(...(grade ? EXCLUDE_GRADED : EXCLUDE).map((w) => `-${w}`));
@@ -235,14 +271,14 @@ export async function getEbay(productId: number, wanted: Lang = "en") {
 export const VIEW_GRADES: Grade[] = ["psa10"];
 
 /** Para el cuadro "Gradeadas (PSA)" de la ficha: lo guardado de cada grado, y pide PSA 10 si falta o es viejo. */
-export async function getGraded(productId: number) {
+export async function getGraded(productId: number, wanted?: Grade) {
   const game = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [productId]);
   if (!game.rows[0]) return null;
   const lang = langFor(game.rows[0].game_id, "en")!;
   await pool.query(
     `insert into ebay_sales (product_id, lang, grade, priority) select $1, $2, g, 1 from unnest($3::text[]) g
      on conflict (product_id, lang, grade) do update set requested_at = now(), priority = least(ebay_sales.priority, 1)`,
-    [productId, lang, VIEW_GRADES],
+    [productId, lang, wanted && !VIEW_GRADES.includes(wanted) ? [...VIEW_GRADES, wanted] : VIEW_GRADES],
   );
   const { rows } = await pool.query(
     `select grade, status, avg_price::float8 as avg, sales, fetched_at from ebay_sales

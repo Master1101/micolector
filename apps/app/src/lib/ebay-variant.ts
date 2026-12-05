@@ -24,3 +24,16 @@ export function variantWords(name: string, opts: { altArt?: boolean } = {}) {
   const plain = n.replace(/\([^()]*\)/g, " ");
   return out.filter((w) => !plain.includes(w.toLowerCase()));
 }
+
+// Igual que eventQuery de apps/api/src/ebay.ts: si cambias una, cambia la otra.
+const EVENT_TAG = /event|tournament|championship|champion|winner|finalist|regional|finals?\b|prize|judge|store|release|anniversary|promo|pack\b|ultimate battle|celebration|staff|participation|place\b|limited|selection|campaign|top\s?\d/i;
+const ALT_TAG = /alternate art|parallel|alt art/i;
+/** Etiqueta de torneo, evento o pack especial sin paréntesis ni años ("1st Anniversary Event Winner"), para la búsqueda de eBay.
+ *  Las cartas de un set "... Release Event Cards" llevan "Release Event". */
+export function eventQuery(name: string, setName = ""): string[] {
+  const tags = [...name.matchAll(/\(([^()]*)\)/g)].map((m) => m[1].trim()).filter((t) => EVENT_TAG.test(t) && !ALT_TAG.test(t));
+  if (/release event/i.test(setName) && !tags.some((t) => /release/i.test(t))) tags.push("Release Event");
+  return tags
+    .map((t) => t.replace(/\b\d{2,4}\s?-\s?\d{2,4}\b|\b(19|20)\d{2}\b/g, " ").replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
