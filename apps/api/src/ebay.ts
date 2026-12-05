@@ -125,11 +125,11 @@ export function keepSale(title: string, lang: Lang, cardName?: string, setName?:
     // Solo PSA con ese grado exacto ("PSA 10", "PSA10", "PSA GEM MINT 10"), sin otras casas ni lotes.
     const n = grade.slice(3);
     if (!new RegExp(`\\bPSA\\s?(?:(?:gem\\s)?mint\\s|nm-mt\\s|nm\\s|ex-mt\\s)?${n}(?![0-9.])`, "i").test(title)) return false;
-    if (/\b(bgs|cgc|sgc|pcg|beckett|tag\s?\d+|ace\s?\d+|lot|proxy|custom|\d+\s?cards?|set of \d+)\b/i.test(title)) return false;
+    if (/\b(bgs|cgc|sgc|pcg|beckett|tag\s?\d+|ace\s?\d+|lot|proxy|custom|(?<![/\d-])\d+\s?cards?|set of \d+)\b/i.test(title)) return false;
     return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
   }
   // Certificadas (PSA, TAG 9, ACE 10...) y lotes ("10 Cards", "3 set", "set of 4").
-  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|tag\\s?\\d+|ace\\s?\\d+|\\d+\\s?cards?|\\d+\\s?set|set of \\d+|x\\s?[2-9]|[2-9]\\s?x)\\b`, "i").test(title)) return false;
+  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|tag\\s?\\d+|ace\\s?\\d+|(?<![/\\d-])\\d+\\s?cards?|\\d+\\s?set|set of \\d+|x\\s?[2-9]|[2-9]\\s?x)\\b`, "i").test(title)) return false;
   return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
 }
 

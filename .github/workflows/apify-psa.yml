@@ -9,7 +9,10 @@ on:
     inputs:
       url:
         description: "URL del dataset de Apify (https://api.apify.com/v2/datasets/<id>/items?...)"
-        required: true
+        required: false
+      archivo:
+        description: "O un dataset guardado en el repo: nombre en datos/apify/ (ej. psa10-pokemon-2026-12-05.json.gz)"
+        required: false
       prueba:
         description: "Solo contar, sin escribir en la base"
         type: boolean
@@ -38,6 +41,13 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATASET_URL: ${{ inputs.url }}
+          ARCHIVO: ${{ inputs.archivo }}
           PRUEBA: ${{ inputs.prueba && '--dry' || '' }}
           SIN_FOTOS: ${{ !inputs.fotos && '--sin-fotos' || '' }}
-        run: npm run apify -w api -- --url "$DATASET_URL" $PRUEBA $SIN_FOTOS
+        run: |
+          if [ -n "$ARCHIVO" ]; then
+            case "$ARCHIVO" in */*|*..*) echo "El archivo va sin carpeta, solo el nombre en datos/apify/"; exit 1;; esac
+            npm run apify -w api -- --file "$GITHUB_WORKSPACE/datos/apify/$ARCHIVO" $PRUEBA $SIN_FOTOS
+          else
+            npm run apify -w api -- --url "$DATASET_URL" $PRUEBA $SIN_FOTOS
+          fi
