@@ -3,8 +3,10 @@
 import { crop, hasCJK, loadModels, loadRecognizer, readLines, rereadLines, resize, type OcrLine, type OrtLike, type PaddleModels, type RGBAImage } from "./paddle";
 import { lookOf, looksInPhoto, lookSimilarity, type Look } from "./look";
 
-const ORT_VERSION = "1.22.0";
-const ORT_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const ORT_VERSION = "1.22.0"; // igual que en apps/api/package.json
+// En la web publicada el motor sale de nuestro dominio (scripts/copy-ort.mjs; la CSP no deja correr scripts de
+// otros sitios). En desarrollo (expo start) no existe esa copia y se usa jsDelivr.
+const ORT_BASE = __DEV__ ? `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/` : "/vendor/ort/";
 const MODELS = "https://cdn.jsdelivr.net/npm/@gutenye/ocr-models@1.4.2/assets/";
 
 type OrtGlobal = OrtLike & { env: { wasm: { wasmPaths?: string; numThreads?: number } } };

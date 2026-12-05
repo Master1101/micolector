@@ -817,6 +817,7 @@ export const EN: Record<string, string> = {
 
   // Errores que manda la API (se traducen en lib/api.ts)
   "Correo o contraseña incorrectos.": "Incorrect email or password.",
+  "Demasiados intentos. Espera unos minutos y vuelve a intentar.": "Too many attempts. Wait a few minutes and try again.",
   "Cuéntanos un poco más (al menos 10 letras)": "Tell us a bit more (at least 10 characters)",
   "Demasiadas a la vez.": "Too many at once.",
   "El mensaje es muy largo (máximo 4,000 letras).": "The message is too long (4,000 characters max).",

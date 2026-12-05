@@ -15,6 +15,7 @@ import { pool } from "./db.js";
 import { ebayQuery, getEbay, getGraded, type Grade, type Lang, saleFromParts } from "./ebay.js";
 import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.js";
 import { timingSafeEqual } from "node:crypto";
+import { allowedOrigin, check, clientIp, failed, limit } from "./security.js";
 import { pcQueue, saveSetResult, saveSets } from "./pricecharting.js";
 import { getExplore, getIndexHistory } from "./explore.js";
 import { canUsePeriod, periodOf } from "./plans.js";
@@ -48,8 +49,15 @@ async function pickOne(productId: number, lang: Lang, grade: Grade) {
 
 // Todas las consultas de usuarios leen solo nuestra BD; nunca se llama a fuentes externas aquí.
 export async function buildApp() {
-  const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
-  await app.register(cors, { origin: process.env.CORS_ORIGIN?.split(",") ?? true });
+  const app = Fastify({ logger: process.env.NODE_ENV !== "test", bodyLimit: 1024 * 1024 });
+  // Solo nuestros orígenes pueden leer respuestas desde otro dominio (ver allowedOrigin).
+  await app.register(cors, { origin: (origin, cb) => cb(null, allowedOrigin(origin)) });
+
+  // Que el navegador no adivine tipos (las demás cabeceras de seguridad las pone Vercel: scripts/security-headers.mjs).
+  app.addHook("onSend", async (_req, reply, payload) => {
+    reply.header("x-content-type-options", "nosniff");
+    return payload;
+  });
 
   app.get("/health", async () => ({ ok: true }));
 
@@ -69,6 +77,7 @@ export async function buildApp() {
 
   // Analítica anónima: la app avisa qué tipo de página se abrió. Si falla, no afecta nada.
   app.post<{ Body: { path?: unknown } }>("/events/view", async (req, reply) => {
+    try { await limit(`view|${clientIp(req)}`, 300, 60); } catch { return reply.code(204).send(); }
     await recordView(req.body?.path).catch(() => {});
     return reply.code(204).send();
   });
@@ -79,6 +88,7 @@ export async function buildApp() {
     const minute = Math.floor(Date.now() / 60000);
     if (minute !== errMinute) { errMinute = minute; errHits = 0; }
     const hits = ++errHits;
+    try { await limit(`err|${clientIp(req)}`, 20, 60); } catch { return reply.code(204).send(); }
     if (hits <= 60) await recordError("web", req.body?.message, req.body?.stack, req.body?.path).catch(() => {});
     return reply.code(204).send();
   });
@@ -114,12 +124,23 @@ export async function buildApp() {
 
   app.post<{ Body: { email?: string; password?: string; name?: string } }>("/auth/register", async (req, reply) => {
     reply.header("cache-control", "no-store");
+    await limit(`register|${clientIp(req)}`, 20, 3600);
     return reply.code(201).send(await register(req.body ?? {}));
   });
 
   app.post<{ Body: { email?: string; password?: string } }>("/auth/login", async (req, reply) => {
     reply.header("cache-control", "no-store");
-    return login(req.body ?? {});
+    // Contra adivinar contraseñas: 10 fallos por correo y 50 intentos por IP cada 15 minutos.
+    const ip = clientIp(req);
+    const who = `login-fail|${String(req.body?.email ?? "").trim().toLowerCase().slice(0, 200)}`;
+    await limit(`login|${ip}`, 50, 900);
+    await check(who, 10, 900);
+    try {
+      return await login(req.body ?? {});
+    } catch (e) {
+      if (e instanceof AuthError && e.status === 401) await failed(who, 900);
+      throw e;
+    }
   });
 
   app.post("/auth/logout", async (req, reply) => {
@@ -131,12 +152,14 @@ export async function buildApp() {
   // "Olvidé mi contraseña": manda el link por correo.
   app.post<{ Body: { email?: unknown } }>("/auth/forgot", async (req, reply) => {
     reply.header("cache-control", "no-store");
+    await limit(`forgot|${clientIp(req)}`, 10, 3600);
     return requestPasswordReset(req.body ?? {});
   });
 
   // Restablecer contraseña con el link (token de un solo uso).
   app.post<{ Body: { token?: unknown; password?: unknown } }>("/auth/reset", async (req, reply) => {
     reply.header("cache-control", "no-store");
+    await limit(`reset|${clientIp(req)}`, 20, 3600);
     return resetPassword(req.body ?? {});
   });
 
@@ -144,14 +167,22 @@ export async function buildApp() {
 
   // Mi cuenta: nombre, contraseña, cerrar otras sesiones y borrar la cuenta (derechos ARCO).
   app.patch<{ Body: { name?: unknown } }>("/me", async (req, reply) => updateProfile((await requireUser(req, reply)).id, req.body ?? {}));
-  app.post<{ Body: { current?: unknown; next?: unknown } }>("/me/password", async (req, reply) =>
-    changePassword((await requireUser(req, reply)).id, req.body ?? {}, req.headers.authorization));
+  app.post<{ Body: { current?: unknown; next?: unknown } }>("/me/password", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await limit(`me-pass|${user.id}`, 10, 900);
+    return changePassword(user.id, req.body ?? {}, req.headers.authorization);
+  });
   app.post("/me/logout-others", async (req, reply) => logoutOthers((await requireUser(req, reply)).id, req.headers.authorization));
-  app.post<{ Body: { password?: unknown } }>("/me/delete", async (req, reply) => deleteAccount((await requireUser(req, reply)).id, req.body ?? {}));
+  app.post<{ Body: { password?: unknown } }>("/me/delete", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await limit(`me-pass|${user.id}`, 10, 900);
+    return deleteAccount(user.id, req.body ?? {});
+  });
 
   // Ayuda: el formulario de contacto guarda el mensaje (con o sin sesión).
   app.post<{ Body: Record<string, unknown> }>("/support", async (req, reply) => {
     reply.header("cache-control", "no-store");
+    await limit(`support|${clientIp(req)}`, 10, 3600);
     const user = await userFromHeader(req.headers.authorization);
     return reply.code(201).send(await createSupportMessage(req.body ?? {}, user));
   });
@@ -183,7 +214,8 @@ export async function buildApp() {
     return { ok: true };
   });
   app.post<{ Body: { lines?: unknown; game?: unknown } }>("/portfolio/match", async (req, reply) => {
-    await requireUser(req, reply);
+    const user = await requireUser(req, reply);
+    await limit(`match|${user.id}`, 60, 600);
     const game = Number(req.body?.game);
     return matchLines(req.body?.lines, Number.isInteger(game) && game > 0 ? game : undefined);
   });
@@ -192,6 +224,8 @@ export async function buildApp() {
     const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
     const lines = strs(req.body?.lines), codes = strs(req.body?.codes), weak = strs(req.body?.weak);
     if (lines.length > 80 || codes.length > 40 || weak.length > 30) return reply.code(400).send({ error: "Demasiadas líneas." });
+    if ([...lines, ...codes, ...weak].some((l) => l.length > 300)) return reply.code(400).send({ error: "Demasiadas líneas." });
+    await limit(`scan|${clientIp(req)}`, 120, 600);
     const game = Number(req.body?.game);
     reply.header("cache-control", "no-store");
     return scanMatch({ lines, codes, weak, game: Number.isInteger(game) && game > 0 ? game : undefined });
@@ -200,8 +234,16 @@ export async function buildApp() {
   // así que llamarla de más no hace daño; con CRON_SECRET puesto en Vercel solo la acepta del cron.
   app.get("/cron/avisos", async (req, reply) => {
     reply.header("cache-control", "no-store");
+    // Con CRON_SECRET (recomendado) solo pasa el cron de Vercel. Sin él, solo una vez cada 12 h, para que nadie
+    // pueda mandar el correo de errores una y otra vez.
     const secret = process.env.CRON_SECRET;
-    if (secret && req.headers.authorization !== `Bearer ${secret}`) return reply.code(401).send({ error: "No autorizado." });
+    if (secret) {
+      const given = Buffer.from(req.headers.authorization ?? "");
+      const expected = Buffer.from(`Bearer ${secret}`);
+      if (given.length !== expected.length || !timingSafeEqual(given, expected)) return reply.code(401).send({ error: "No autorizado." });
+    } else if (process.env.NODE_ENV !== "test") {
+      try { await limit("cron-avisos", 1, 12 * 3600); } catch { return reply.code(429).send({ error: "Ya corrió hace poco." }); }
+    }
     if (!emailEnabled()) return { sent: 0, pending: 0, email: false };
     const errors = await emailErrorDigest().catch(() => 0);
     return { ...(await emailTriggeredAlerts()), errors };
@@ -266,13 +308,24 @@ export async function buildApp() {
     let url: URL;
     try { url = new URL(req.query.u ?? ""); } catch { return reply.code(400).send({ error: "url inválida" }); }
     if (url.protocol !== "https:" || !PROXY_HOSTS.has(url.hostname)) return reply.code(400).send({ error: "host no permitido" });
-    const r = await fetch(url, { headers: { referer: `${url.origin}/` } }).catch(() => null);
-    const type = r?.headers.get("content-type") ?? "";
-    if (!r?.ok || !type.startsWith("image/")) return reply.code(404).send({ error: "sin imagen" });
+    // Sin seguir redirecciones (no saltar a otro host), con tiempo límite y tope de tamaño; nada de SVG (puede traer scripts).
+    let r: Response | null = null;
+    for (let hop = 0; hop < 3; hop++) {
+      r = await fetch(url, { headers: { referer: `${url.origin}/` }, redirect: "manual", signal: AbortSignal.timeout(8000) }).catch(() => null);
+      const loc = r && r.status >= 300 && r.status < 400 ? r.headers.get("location") : null;
+      if (!loc) break;
+      try { url = new URL(loc, url); } catch { r = null; break; }
+      if (url.protocol !== "https:" || !PROXY_HOSTS.has(url.hostname)) { r = null; break; }
+    }
+    const type = (r?.headers.get("content-type") ?? "").toLowerCase();
+    if (!r?.ok || !/^image\/(jpeg|png|webp|gif|avif)\b/.test(type)) return reply.code(404).send({ error: "sin imagen" });
+    const body = Buffer.from(await r.arrayBuffer());
+    if (body.length > 8 * 1024 * 1024) return reply.code(404).send({ error: "sin imagen" });
     return reply
       .header("content-type", type)
+      .header("content-security-policy", "default-src 'none'; sandbox")
       .header("cache-control", "public, max-age=604800, s-maxage=604800, immutable")
-      .send(Buffer.from(await r.arrayBuffer()));
+      .send(body);
   });
 
   // Todos los sets de un juego con su imagen (vista de sets en Buscar).
@@ -367,8 +420,12 @@ export async function buildApp() {
       return reply.code(400).send({ error: "JSON inválido" });
     }
     const given = Buffer.from(String(body?.token ?? ""));
-    if (!expected || given.length !== expected.length || !timingSafeEqual(given, Buffer.from(expected)))
+    const tokenKey = `ingest-fail|${clientIp(req)}`;
+    await check(tokenKey, 20, 3600);
+    if (!expected || given.length !== expected.length || !timingSafeEqual(given, Buffer.from(expected))) {
+      await failed(tokenKey, 3600);
       return reply.code(401).send({ error: "token inválido" });
+    }
     const results = Array.isArray(body.results) ? body.results.slice(0, 600) : [];
     const mxnPerUsd = await mxnRate();
     const saved: Record<string, number> = {};
@@ -392,10 +449,15 @@ export async function buildApp() {
   });
 
   // PriceCharting (cartas japonesas): la extensión de la PC pide qué sets leer y manda sus filas. Mismo token que eBay.
-  const ingestOk = (token: unknown) => {
+  // Tras 20 tokens equivocados en una hora desde la misma IP, se deja de aceptar (contra adivinarlo).
+  const ingestOk = async (req: { ip: string; headers: Record<string, string | string[] | undefined> }, token: unknown) => {
+    const key = `ingest-fail|${clientIp(req)}`;
+    await check(key, 20, 3600);
     const expected = process.env.EBAY_INGEST_TOKEN ?? "";
     const given = Buffer.from(String(token ?? ""));
-    return !!expected && given.length === expected.length && timingSafeEqual(given, Buffer.from(expected));
+    const ok = !!expected && given.length === expected.length && timingSafeEqual(given, Buffer.from(expected));
+    if (!ok) await failed(key, 3600);
+    return ok;
   };
   const jsonBody = (body: unknown) => {
     try {
@@ -412,14 +474,14 @@ export async function buildApp() {
   app.post("/pc/sets", async (req, reply) => {
     const body = jsonBody(req.body);
     if (!body) return reply.code(400).send({ error: "JSON inválido" });
-    if (!ingestOk(body.token)) return reply.code(401).send({ error: "token inválido" });
+    if (!(await ingestOk(req, body.token))) return reply.code(401).send({ error: "token inválido" });
     return { saved: await saveSets(body.slugs) };
   });
   // { token, slug, blocked?: true, rows?: [[id, título, precio, "/game/..."], ...] } de un set.
   app.post("/pc/results", async (req, reply) => {
     const body = jsonBody(req.body);
     if (!body) return reply.code(400).send({ error: "JSON inválido" });
-    if (!ingestOk(body.token)) return reply.code(401).send({ error: "token inválido" });
+    if (!(await ingestOk(req, body.token))) return reply.code(401).send({ error: "token inválido" });
     const slug = String(body.slug ?? "");
     return saveSetResult(slug, body.blocked ? { blocked: true } : { rows: body.rows });
   });

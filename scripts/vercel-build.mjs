@@ -4,6 +4,7 @@
 import { execSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
+import { SECURITY_HEADERS } from "./security-headers.mjs";
 
 const out = ".vercel/output";
 rmSync(out, { recursive: true, force: true });
@@ -77,6 +78,11 @@ writeFileSync(
       // Avisos de alertas de precio por correo, diario a las 9:00 a.m. de CDMX (15:00 UTC).
       crons: [{ path: "/api/cron/avisos", schedule: "0 15 * * *" }],
       routes: [
+        // Cabeceras de seguridad (CSP, HSTS, etc.) en todo el sitio: ver scripts/security-headers.mjs.
+        { src: "^/(.*)$", headers: SECURITY_HEADERS, continue: true },
+        // Motor del escáner (copiado por scripts/copy-ort.mjs).
+        { src: "^/vendor/ort/.*\\.mjs$", headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=86400" }, continue: true },
+        { src: "^/vendor/ort/.*\\.wasm$", headers: { "content-type": "application/wasm", "cache-control": "public, max-age=86400" }, continue: true },
         // Los archivos de la app llevan su huella en el nombre: el navegador puede guardarlos para siempre.
         { src: "^/_expo/static/(.*)$", headers: { "cache-control": "public, max-age=31536000, immutable" }, continue: true },
         // El service worker siempre se revisa en la red, para que las versiones nuevas lleguen.

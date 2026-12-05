@@ -16,6 +16,10 @@ concurrency:
   group: ebay
   cancel-in-progress: false
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   ebay:
     if: vars.EBAY_ENABLED == '1'
@@ -31,4 +35,5 @@ jobs:
       - name: Consultar eBay
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: npm run ebay -w api -- --limit "${{ inputs.limit || '120' }}"
+          LIMITE: ${{ inputs.limit || '120' }}
+        run: npm run ebay -w api -- --limit "$LIMITE"
