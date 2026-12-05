@@ -9,7 +9,9 @@ function renderPc(s) {
   const st = s.pcStatus;
   if (!st) return;
   const lines = [!st.finished ? `PriceCharting: corriendo… ${st.sets ?? 0} de ${st.total || "?"} sets` : `PriceCharting: ${when(st.ended || st.started)}`];
-  if (st.finished) lines.push(`${st.sets ?? 0} de ${st.total ?? 0} sets · ${st.rows ?? 0} cartas leídas · ${st.matched ?? 0} empatadas · ${st.priced ?? 0} con precio`);
+  if (st.finished) lines.push(`${st.sets ?? 0} de ${st.total ?? 0} sets · ${st.rows ?? 0} cartas leídas · ${st.matched ?? 0} empatadas · ${st.priced ?? 0} con precio` +
+    (st.capped ? ` · ${st.capped} normales con precio de alterna (no se usaron)` : ""));
+  if (st.failed) lines.push(`⚠ ${st.failed} sets no se pudieron subir (${st.lastError ?? "sin respuesta"}); se reintentan la próxima vez.`);
   if (st.stopped) lines.push("⚠ " + st.stopped);
   $("pcStatus").textContent = lines.join("\n");
 }

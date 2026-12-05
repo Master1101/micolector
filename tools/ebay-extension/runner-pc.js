@@ -2,7 +2,7 @@
 // que pide MiColector (una cada 10 a 20 segundos) y manda sus filas: id, nombre, precio sin certificar y liga.
 // Si PriceCharting pide verificación o responde 403/429, se detiene de inmediato. No se evade nada.
 export async function runPcInPage(API, token, limit) {
-  const st = { started: new Date().toISOString(), sets: 0, total: 0, rows: 0, matched: 0, priced: 0, stopped: null, finished: false };
+  const st = { started: new Date().toISOString(), sets: 0, total: 0, rows: 0, matched: 0, priced: 0, capped: 0, failed: 0, stopped: null, finished: false };
   const report = () => chrome.runtime.sendMessage({ type: "avance-pc", status: { ...st } }).catch(() => {});
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const pause = () => sleep(10000 + Math.random() * 10000);
@@ -15,7 +15,8 @@ export async function runPcInPage(API, token, limit) {
   class Blocked extends Error {}
   // Una página de PriceCharting; si es la de verificación (o 403/429), se detiene.
   const load = async (url, init) => {
-    const r = await fetch(url, { credentials: "include", ...init });
+    const r = await fetch(url, { credentials: "include", ...init })
+      .catch(async () => { await sleep(10000); return fetch(url, { credentials: "include", ...init }); });
     const html = await r.text();
     const doc = new DOMParser().parseFromString(html, "text/html");
     const challenge = /challenge-platform|cf-chl|Just a moment|Un momento/i.test(html) && !doc.querySelector("#console-page, #search-results, .home-box, #games_table");
@@ -66,11 +67,20 @@ export async function runPcInPage(API, token, limit) {
         if (!more.length) break;
         rows.push(...more);
       }
-      const res = await post("/pc/results", { slug: s, rows });
+      // Si MiColector no contesta (red o se tardó), un reintento; si vuelve a fallar, ese set se salta y se sigue.
+      let res = {};
+      try {
+        res = await post("/pc/results", { slug: s, rows });
+      } catch (e) {
+        if (/token/.test(e.message)) throw e;
+        await sleep(5000);
+        res = await post("/pc/results", { slug: s, rows }).catch((e2) => { st.failed = (st.failed ?? 0) + 1; st.lastError = e2.message; return {}; });
+      }
       st.sets = i + 1;
       st.rows += rows.length;
       st.matched += res.matched ?? 0;
       st.priced += res.priced ?? 0;
+      st.capped += res.capped ?? 0;
       report();
       if (i < q.sets.length - 1) await pause();
     }
