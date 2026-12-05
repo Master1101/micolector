@@ -1,0 +1,21 @@
+# Cuántas cartas hay en la base por juego (total, con precio, con PSA 10). Solo lectura; el resultado sale en el resumen de la corrida.
+name: Conteo de cartas
+
+on:
+  workflow_dispatch:
+
+jobs:
+  conteo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --workspace api --include-workspace-root
+      - name: Contar
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run conteo -w api
