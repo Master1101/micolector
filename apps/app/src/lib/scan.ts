@@ -3,6 +3,7 @@
 // carta (un post-it, la mesa) se descarta solo porque no se parece a ningún nombre del catálogo.
 // Sin React Native: se prueba en Node desde apps/api/test.
 import { nameScore } from "./scan-match";
+import { isKana, pokemonFromJapanese } from "./scan-ja";
 
 export type ScanLine = { text: string; score: number; x: number; y: number; w: number; h: number };
 
@@ -12,6 +13,8 @@ const NUMBER_PATTERNS = [
   /(\d{3})\s*\/\s*(\d{3})/,
   /\b(\d{1,3}[a-z]?)\s*\/\s*(\d{2,3})\b/i,
   /\b([A-Z]{1,4}\d{0,3}-[A-Z]{0,2}\d{2,4})(?![0-9])/,
+  // Sin guion, como sale al leer de cerca: "OP110411" = "OP11-041" + rareza.
+  /\b(OP|ST|EB|PRB|FB|FS|BT|SB|EX)(\d{2})(\d{3})/,
   /\b(SV|SWSH|SM|XY|BW|TG|GG)\s?(\d{1,3})\b/,
 ];
 
@@ -30,7 +33,8 @@ export function findNumber(text: string): string | null {
     const m = clean.match(re);
     if (!m) continue;
     if (re === NUMBER_PATTERNS[0] || re === NUMBER_PATTERNS[1]) return `${m[1]}/${m[2]}`;
-    if (re === NUMBER_PATTERNS[3]) return `${m[1]}${m[2]}`;
+    if (re === NUMBER_PATTERNS[3]) return `${m[1]}${m[2]}-${m[3]}`;
+    if (re === NUMBER_PATTERNS[4]) return `${m[1]}${m[2]}`;
     // Un código con letras al inicio y al menos 2 dígitos, para no confundir "FB03" sin guion.
     if (!/[A-Z]/.test(m[1].split("-")[0])) continue;
     return m[1];
@@ -58,6 +62,19 @@ export function looksLikeName(raw: string) {
   const bare = line.replace(/'/g, "");
   const rest = bare.replace(new RegExp(RULE_WORDS.source, "gi"), "").replace(/[^\p{L}]/gu, "");
   return !(RULE_WORDS.test(bare) && rest.length < 4);
+}
+
+/**
+ * Títulos japoneses de Pokémon pasados al inglés ("キュウコンV" → "Ninetales V"), que es como están en la
+ * base. Se hace antes de todo lo demás para que el resto compare nombres en inglés. El texto de reglas en
+ * japonés no se parece a ningún Pokémon y se queda igual.
+ */
+export function translateJapanese(lines: ScanLine[]): ScanLine[] {
+  return lines.map((l) => {
+    if (!isKana(l.text)) return l;
+    const en = pokemonFromJapanese(l.text);
+    return en ? { ...l, text: en } : l;
+  });
 }
 
 /** Líneas que vale la pena buscar en el catálogo (texto limpio, en el orden de la foto). */
@@ -99,7 +116,11 @@ export function codeAlts(code: string): string[] {
  * para confirmar una carta cuyo nombre ya se leyó, nunca forma una carta por sí solo (también son PS o daño).
  */
 function weakNumber(text: string) {
-  const m = text.normalize("NFKC").trim().match(/^[^\p{N}]{0,3}?(\d{2,3})[^\p{N}]{0,2}$/u);
+  const t = text.normalize("NFKC").trim();
+  // "0017038": la diagonal de "001/038" leída como 7 o 1. Solo como número débil (debe coincidir el nombre).
+  const slash = t.match(/^[^\p{N}]{0,3}?(\d{3})[71](\d{3})[^\p{N}]{0,2}$/u);
+  if (slash) return `${slash[1]}/${slash[2]}`;
+  const m = t.match(/^[^\p{N}]{0,3}?(\d{2,3})[^\p{N}]{0,2}$/u);
   return m ? m[1] : null;
 }
 
@@ -363,6 +384,42 @@ export function groupCards(lines: ScanLine[], matches: Map<number, Match[]>, cod
   // En el orden de lectura: renglón por renglón, de izquierda a derecha.
   const rowH = cards.length ? Math.min(...cards.map((c) => c.box.h)) / 2 : 1;
   return cards.sort((a, b) => Math.round(a.title.y / rowH) - Math.round(b.title.y / rowH) || a.title.x - b.title.x);
+}
+
+/**
+ * Dónde suele ir el código de una carta que salió sin él, para leer ese pedazo de cerca (en la foto
+ * completa sale muy chico). One Piece y Dragon Ball: a la derecha del nombre, abajo. Pokémon: abajo a la izquierda.
+ */
+export function codeZone(card: ScannedCard): { x: number; y: number; w: number; h: number } {
+  if (topTitle(card.candidates)) {
+    const b = card.box;
+    return { x: b.x, y: b.y + b.h * 0.84, w: b.w * 0.65, h: b.h * 0.17 };
+  }
+  const l = card.title, W = l.h * 15 * CARD_RATIO;
+  return { x: l.x + l.w / 2, y: l.y - 0.3 * l.h, w: 0.55 * W, h: 3 * l.h };
+}
+
+/** Los códigos (y sus otras lecturas) que salieron al leer de cerca la zona de una carta. */
+export function zoneCodes(texts: string[]): string[] {
+  return [...new Set(texts.flatMap((t) => {
+    const c = findNumber(t);
+    return c ? [c, ...codeAlts(c)] : [];
+  }))];
+}
+
+/**
+ * Le pone a la carta el código leído de cerca, solo si es de una carta con el mismo nombre (así un número
+ * de daño o de otra carta no cambia nada). Devuelve true si cambió.
+ */
+export function attachZoneCode(card: ScannedCard, codes: string[], codeMatches: Map<string, Match[]>): boolean {
+  for (const c of codes) {
+    const ms = (codeMatches.get(c) ?? []).filter((m) => nameScore(card.title.text, m.name) >= 0.8);
+    if (!ms.length) continue;
+    card.code = c;
+    card.candidates = mergeCandidates(card.candidates, ms, card.title.text);
+    return true;
+  }
+  return false;
 }
 
 /**

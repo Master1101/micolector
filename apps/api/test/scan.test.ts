@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { codeAlts, codeLines, codeQuery, findNumber, groupCards, nameCandidates, nameLines, suggestQuery, type Match, type ScanLine } from "../../app/src/lib/scan.js";
+import { attachZoneCode, codeAlts, codeLines, codeQuery, findNumber, groupCards, nameCandidates, nameLines, suggestQuery, translateJapanese, zoneCodes, type Match, type ScanLine } from "../../app/src/lib/scan.js";
+import { pokemonFromJapanese } from "../../app/src/lib/scan-ja.js";
 import { baseName, nameScore } from "../../app/src/lib/scan-match.js";
 import { buildIndex, searchIndex } from "../src/scan-index.js";
 import { rankMatches } from "../src/scan.js";
@@ -128,12 +129,20 @@ const CAT: Row[] = [
   { id: 42, game_id: 68, game_name: "One Piece Card Game", set_id: 42, name: "Striker", number: "OP03-020" },
   { id: 43, game_id: 68, game_name: "One Piece Card Game", set_id: 43, name: "Law & Bepo", number: "ST24-004" },
   { id: 44, game_id: 68, game_name: "One Piece Card Game", set_id: 44, name: "Law & Bepo (SP)", number: "ST24-004" },
+  { id: 31, game_id: 85, game_name: "Pokémon (Japón)", set_id: 30, name: "Cinccino", number: "158/086" },
+  { id: 32, game_id: 85, game_name: "Pokémon (Japón)", set_id: 31, name: "Cinccino", number: "060/071" },
+  { id: 33, game_id: 85, game_name: "Pokémon (Japón)", set_id: 32, name: "Radiant Charizard", number: "001/038" },
+  { id: 34, game_id: 85, game_name: "Pokémon (Japón)", set_id: 33, name: "Radiant Charizard", number: "015/172" },
+  { id: 35, game_id: 85, game_name: "Pokémon (Japón)", set_id: 26, name: "Ninetales V", number: "013/096" },
+  { id: 46, game_id: 68, game_name: "One Piece Card Game", set_id: 45, name: "Nami", number: "OP11-041" },
+  { id: 47, game_id: 68, game_name: "One Piece Card Game", set_id: 46, name: "Nami", number: "OP16-091" },
   { id: 45, game_id: 68, game_name: "One Piece Card Game", set_id: 44, name: "Mr.2.Bon.Kurei(Bentham) (TR)", number: "OP18-049" },
 ];
 const catIndex = buildIndex(CAT);
 
 /** Como /scan/match + la pantalla: nombres, códigos (con otras lecturas) y números sueltos solo entre nombres leídos. */
-function scanPhoto(lines: ScanLine[]) {
+function scanPhoto(raw: ScanLine[]) {
+  const lines = translateJapanese(raw);
   const names = nameLines(lines), q = codeQuery(codeLines(lines));
   const product = (r: Row) => ({ id: r.id, name: r.name, number: r.number, rarity: null, image_url: null, set_id: r.set_id, set_name: "Set", game_id: r.game_id, game_name: r.game_name, market: null, change_pct: null });
   const byLine = names.flatMap((n, k) => searchIndex(catIndex, n.text, { limit: 3 }).flatMap((h) => h.entry.ids.map((id) => ({ ...product(CAT.find((r) => r.id === id)!), i: k + 1 }))));
@@ -192,4 +201,36 @@ test("One Piece en mica: el atributo STRIKE no es carta y el código con la rare
   assert.deepEqual(scanPhoto(fixture("luffy-promo")).map((c) => c.candidates[0].id), [40]);
   const cards = scanPhoto(fixture("law-bepo"));
   assert.deepEqual(cards.map((c) => c.code), ["ST24-004", "OP18-049"]);
+});
+
+test("japonés: el título en katakana se busca por su nombre en inglés", () => {
+  assert.equal(pokemonFromJapanese("キュウコンV"), "Ninetales V");
+  assert.equal(pokemonFromJapanese("かがやくリザードン"), "Radiant Charizard");
+  assert.equal(pokemonFromJapanese("マリィのモルペコ"), "Marnie's Morpeko");
+  assert.equal(pokemonFromJapanese("キュウコソV"), "Ninetales V"); // una letra mal leída
+  assert.equal(pokemonFromJapanese("ともだちのわ"), null); // un ataque no es un Pokémon
+  assert.equal(pokemonFromJapanese("このポクモンについているエネルギーを1優黄は"), null);
+});
+
+test("carpeta japonesa leída con el segundo lector: salen por nombre y el número confirma la versión", () => {
+  const cards = scanPhoto(fixture("carpeta-pokemon-ja"));
+  const byTop = new Map(cards.map((c) => [c.candidates[0]?.name, c]));
+  assert.equal(byTop.get("Ninetales V")?.code, "098/096");
+  assert.equal(byTop.get("Radiant Charizard")?.code, "001/038"); // "0017038": la diagonal leída como 7
+  assert.ok(byTop.has("Cinccino"));
+});
+
+test("código leído de cerca: se pega solo si es de una carta con el mismo nombre", () => {
+  assert.equal(findNumber("OP110411"), "OP11-041");
+  const codes = zoneCodes(["LIFE", "OP11-0411", "at Crew"]);
+  assert.ok(codes.includes("OP11-041"));
+  const nami = (id: number, number: string) => ({ id, name: "Nami", number, score: 1 });
+  const card = { title: { text: "Nami", score: 1, x: 0, y: 0, w: 10, h: 10 }, code: null, box: { x: 0, y: 0, w: 1, h: 1 }, candidates: [nami(47, "OP16-091"), nami(46, "OP11-041")] };
+  const byCode = new Map([["OP11-041", [nami(46, "OP11-041")]], ["OP11-0411", [{ id: 9, name: "Zoro", number: "OP11-0411", score: 0 }]]]);
+  assert.ok(attachZoneCode(card, codes, byCode));
+  assert.equal(card.code, "OP11-041");
+  assert.equal(card.candidates[0].id, 46);
+  // Un número de otra carta no cambia nada.
+  const other = { ...card, code: null, candidates: [nami(47, "OP16-091")] };
+  assert.equal(attachZoneCode(other, ["OP11-0411"], byCode), false);
 });

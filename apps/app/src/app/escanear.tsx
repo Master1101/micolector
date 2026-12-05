@@ -13,7 +13,7 @@ import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
 import type { RGBAImage } from "@/lib/ocr/paddle";
-import { codeLines, codeQuery, groupCards, nameLines, type Match, type ScannedCard } from "@/lib/scan";
+import { attachZoneCode, codeLines, codeQuery, codeZone, groupCards, nameLines, translateJapanese, zoneCodes, type Match, type ScannedCard } from "@/lib/scan";
 import { useTheme, holoFill } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
 import { tr, trn } from "@/lib/i18n";
@@ -96,7 +96,7 @@ export default function ScanScreen() {
       await ocr.loadReader((p) => me === run.current && setStatus(tr("Descargando el lector (solo la primera vez)… {v}%", { v: Math.round(p * 100) })));
       const { image: img, canvas } = await ocr.decodePhoto(file);
       setStatus(tr("Buscando texto en la foto…"));
-      const lines = await ocr.readPhoto(img, (p) => me === run.current && setStatus(tr("Leyendo la foto… {v}%", { v: Math.round(p * 100) })));
+      const lines = translateJapanese(await ocr.readPhoto(img, (p) => me === run.current && setStatus(tr("Leyendo la foto… {v}%", { v: Math.round(p * 100) })), () => me === run.current && setStatus(tr("Leyendo el japonés (la primera vez baja otro lector)…"))));
       if (me !== run.current) return;
       setStatus(tr("Buscando las cartas…"));
       const names = nameLines(lines), codes = codeLines(lines);
@@ -116,13 +116,36 @@ export default function ScanScreen() {
         key, thumb: ocr.cropDataUrl(canvas, c.box), read: c.title.text,
         candidates: c.candidates as unknown as ScanCandidate[], pick: 0, on: true, quantity: 1, open: false, grade: c.grade,
       })));
-      // Desempate por imagen, en segundo plano (si falla, se queda el orden por texto).
-      cards.forEach((c, key) => {
-        void reorderByLook(img, c).then((list) => {
+      // En segundo plano: leer de cerca el código de las cartas que salieron sin él (hasta 12) y luego
+      // desempatar por imagen. Si algo falla, se queda lo que ya se ve.
+      void (async () => {
+        const missing = cards.map((c, key) => ({ c, key })).filter(({ c }) => !c.code).slice(0, 12);
+        const zone = new Map<number, string[]>();
+        // La foto a más resolución, solo si hace falta (los códigos miden pocos pixeles).
+        const full = missing.length ? (await ocr.decodePhoto(file, 2600)).image : img;
+        const scale = full.width / img.width;
+        for (const { c, key } of missing) {
           if (me !== run.current) return;
-          setFound((fs) => fs?.map((f) => (f.key === key && f.pick === 0 ? { ...f, candidates: list } : f)) ?? fs);
-        }).catch(() => {});
-      });
+          const codes = zoneCodes(await ocr.readZone(full, scale, codeZone(c)).catch(() => []));
+          if (codes.length) zone.set(key, codes);
+        }
+        const all = [...new Set([...zone.values()].flat())];
+        if (all.length && me === run.current) {
+          const z = await api.scanMatch([], all.slice(0, 40)).catch(() => null);
+          const zm = new Map(Object.entries(z?.codes ?? {}) as [string, Match[]][]);
+          for (const [key, codes] of zone) {
+            const c = cards[key];
+            if (!attachZoneCode(c, codes, zm)) continue;
+            setFound((fs) => fs?.map((f) => (f.key === key && f.pick === 0 ? { ...f, candidates: c.candidates as unknown as ScanCandidate[] } : f)) ?? fs);
+          }
+        }
+        cards.forEach((c, key) => {
+          void reorderByLook(img, c).then((list) => {
+            if (me !== run.current) return;
+            setFound((fs) => fs?.map((f) => (f.key === key && f.pick === 0 ? { ...f, candidates: list } : f)) ?? fs);
+          }).catch(() => {});
+        });
+      })().catch(() => {});
     } catch (e) {
       if (me !== run.current) return;
       setStatus(null);
