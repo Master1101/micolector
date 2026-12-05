@@ -8,6 +8,7 @@ import { CameraIcon, ExploreIcon, HomeIcon, PortfolioIcon, SearchIcon } from "@/
 import { useAuth } from "@/lib/auth";
 import { NAV_WIDE } from "@/lib/layout";
 import { PAGE_MAX, useTheme, type Theme, holoFill, holoText } from "@/theme";
+import { BRAND } from "@/lib/brand";
 
 // react-native-web agrega "hovered" al estado de Pressable (no viene en los tipos de React Native).
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
@@ -46,7 +47,7 @@ export function TopNav() {
   return (
     <View style={[{ backgroundColor: "rgba(20, 17, 31, 0.78)", borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: tight ? 10 : 18, paddingHorizontal: tight ? 14 : 20, height: 60, maxWidth: PAGE_MAX, width: "100%", alignSelf: "center" }}>
-        <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel="MiColector, inicio">
+        <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel={`${BRAND.name}, inicio`}>
           <Logo t={t} />
         </Pressable>
         <View style={{ flexDirection: "row", gap: 4 }}>
@@ -160,7 +161,7 @@ export function Logo({ t, size = 20 }: { t: Theme; size?: number }) {
     <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
       <View style={{ width: size * 0.62, height: size * 0.86, borderRadius: size * 0.14, transform: [{ rotate: "-10deg" }], ...holoFill() }} />
       <Text style={{ color: t.text, fontFamily: t.display, fontSize: size, letterSpacing: -0.6 }}>
-        Mi<Text style={holoText()}>Colector</Text>
+        {BRAND.logo[0]}<Text style={holoText()}>{BRAND.logo[1]}</Text>
       </Text>
     </View>
   );

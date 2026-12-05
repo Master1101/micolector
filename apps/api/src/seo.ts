@@ -3,6 +3,7 @@
 // descripción e imagen, y el mapa del sitio con las cartas y sets.
 import { readFileSync } from "node:fs";
 import { pool } from "./db.js";
+import { BRAND } from "./brand.js";
 
 export const SITE = (process.env.PUBLIC_SITE_URL ?? "https://micolector.vercel.app").replace(/\/$/, "");
 const SITEMAP_CARDS = 30000;
@@ -19,7 +20,7 @@ export function pageTemplate(): string {
       // sigue con el siguiente
     }
   }
-  return (template = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>MiColector</title></head><body><div id="root"></div></body></html>');
+  return (template = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${BRAND}</title></head><body><div id="root"></div></body></html>`);
 }
 export function setPageTemplate(html: string | null) {
   template = html;
@@ -41,7 +42,7 @@ export function renderPage(html: string, m: PageMeta): string {
     `<meta property="og:description" content="${escapeHtml(m.description)}">`,
     `<meta property="og:url" content="${escapeHtml(url)}">`,
     `<meta property="og:type" content="website">`,
-    `<meta property="og:site_name" content="MiColector">`,
+    `<meta property="og:site_name" content="${BRAND}">`,
     `<meta property="og:locale" content="es_MX">`,
     m.image ? `<meta property="og:image" content="${escapeHtml(m.image)}">` : "",
     `<meta name="twitter:card" content="${m.image ? "summary_large_image" : "summary"}">`,
@@ -78,10 +79,10 @@ export async function cardMeta(id: number): Promise<PageMeta | null> {
   const pct = c.main_change_pct == null ? null : Number(c.main_change_pct);
   const change = pct == null ? "" : ` ${pct >= 0 ? "Subió" : "Bajó"} ${Math.abs(pct).toFixed(1)}% en la semana.`;
   const description = price
-    ? `Precio de ${label} (${c.set_name}, ${c.game_name}): ${price}.${change} Historial semanal y valor de tu colección en MiColector.`
-    : `${label} de ${c.set_name} (${c.game_name}): precio e historial semanal en MiColector.`;
+    ? `Precio de ${label} (${c.set_name}, ${c.game_name}): ${price}.${change} Historial semanal y valor de tu colección en ${BRAND}.`
+    : `${label} de ${c.set_name} (${c.game_name}): precio e historial semanal en ${BRAND}.`;
   return {
-    title: `${label} · ${c.set_name} · precio | MiColector`,
+    title: `${label} · ${c.set_name} · precio | ${BRAND}`,
     description,
     path: `/card/${c.id}`,
     image: c.image_url,
@@ -113,7 +114,7 @@ export async function setMeta(id: number): Promise<PageMeta | null> {
   const value = st.value == null ? null : Number(st.value);
   const worth = value == null ? "" : ` Valor del set completo: ${rate ? mxn(value * rate) : usd(value)}.`;
   return {
-    title: `${st.name} (${st.game_name}) · precios de cartas | MiColector`,
+    title: `${st.name} (${st.game_name}) · precios de cartas | ${BRAND}`,
     description: `Precios de las ${st.cards} cartas de ${st.name} de ${st.game_name}.${worth} Ordena por precio, número o cambio semanal.`,
     path: `/set/${st.id}`,
     image: st.image_url,

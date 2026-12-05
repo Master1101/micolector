@@ -1,16 +1,15 @@
-// Datos del responsable para el aviso de privacidad y los términos.
-// La ley pide nombre completo y domicilio de quien opera el servicio: Ogar los llena aquí.
-// Mientras estén vacíos, las páginas muestran un texto neutro y el formulario de Ayuda como contacto.
+// Datos del responsable para el aviso de privacidad y los términos. Por decisión de Ogar (5 dic 2026) se publica
+// la marca, no su nombre personal. El nombre sale de lib/brand.ts, así que cambia solo si cambia la marca.
+import { BRAND } from "@/lib/brand";
+
 export const RESPONSABLE = {
-  nombre: "", // ej. "Nombre Apellido Apellido"
-  domicilio: "", // ej. "Calle 123, Colonia, Alcaldía, C.P. 00000, Ciudad de México"
-  correo: "", // ej. "privacidad@tudominio.com"
+  nombre: BRAND.name,
+  domicilio: "", // opcional: domicilio para recibir notificaciones, si algún día se publica
+  correo: BRAND.email,
 };
 
 export const responsableTexto = () =>
-  RESPONSABLE.nombre
-    ? `${RESPONSABLE.nombre}, persona física${RESPONSABLE.domicilio ? `, con domicilio en ${RESPONSABLE.domicilio}` : ""}, es quien opera MiColector y el responsable de tus datos personales.`
-    : "La persona física que opera MiColector es el responsable de tus datos personales. Su nombre completo y domicilio se publican aquí antes de empezar a cobrar suscripciones y te los damos de inmediato si los pides desde Ayuda.";
+  `${RESPONSABLE.nombre} es el responsable del tratamiento de tus datos personales${RESPONSABLE.domicilio ? ` y su domicilio para oír y recibir notificaciones es ${RESPONSABLE.domicilio}` : ""}.`;
 
 export const contactoTexto = () =>
   RESPONSABLE.correo

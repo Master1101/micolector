@@ -1,6 +1,7 @@
 import { LegalPage } from "@/components/legal-page";
 import { contactoTexto, responsableTexto } from "@/components/legal-info";
 import { usePageTitle } from "@/lib/page-title";
+import { BRAND } from "@/lib/brand";
 
 // Aviso de privacidad integral conforme a la Ley Federal de Protección de Datos Personales en Posesión de los
 // Particulares publicada en el DOF el 20 de marzo de 2025. Preparado sin abogado: ver docs/legal.md con los puntos a confirmar.
@@ -12,7 +13,7 @@ export default function Privacidad() {
       updated="3 de diciembre de 2026"
       sections={[
         { h: "Quién es el responsable", p: [
-          `MiColector es un servicio para consultar precios de cartas coleccionables y llevar el valor de tu colección. ${responsableTexto()}`,
+          `${BRAND.name} es un servicio para consultar precios de cartas coleccionables y llevar el valor de tu colección. ${responsableTexto()}`,
           `Para cualquier tema de privacidad, ${contactoTexto()}.`,
         ] },
         { h: "Datos que recabamos", p: [
@@ -45,7 +46,7 @@ export default function Privacidad() {
         { h: "Escaneo de cartas", p: ["Cuando escaneas una carta, la foto se lee en tu propio dispositivo para sacar el nombre y el número. No subimos ni guardamos la foto."] },
         { h: "Cookies y almacenamiento local", p: ["Usamos el almacenamiento de tu navegador o teléfono solo para mantener tu sesión y tus preferencias (por ejemplo, la vista y los filtros). No usamos cookies de publicidad ni de rastreo. Si borras ese almacenamiento, solo se cierra tu sesión."] },
         { h: "Estadísticas de uso", p: ["Contamos cuántas veces se abre cada tipo de página por día (por ejemplo, \"ficha de carta\" o \"Explorar\") para saber qué mejorar. Es un conteo anónimo: no guarda tu IP, tu cuenta ni cookies, y no usamos servicios de analítica de terceros."] },
-        { h: "Menores de edad", p: ["MiColector es para mayores de 18 años. Si eres menor, usa el servicio con permiso y supervisión de tu madre, padre o tutor, quien crea la cuenta y contrata cualquier plan. Si sabemos que una cuenta es de un menor sin ese permiso, la borramos."] },
+        { h: "Menores de edad", p: [`${BRAND.name} es para mayores de 18 años. Si eres menor, usa el servicio con permiso y supervisión de tu madre, padre o tutor, quien crea la cuenta y contrata cualquier plan. Si sabemos que una cuenta es de un menor sin ese permiso, la borramos.`] },
         { h: "Seguridad", p: ["Protegemos tus datos con conexiones cifradas, contraseñas guardadas con cifrado irreversible, sesiones que caducan y acceso restringido a la base de datos. Si ocurriera una vulneración que afecte tus derechos, te avisaremos sin demora."] },
         { h: "Cambios a este aviso", p: ["Si cambiamos este aviso lo publicaremos aquí con su nueva fecha y, si el cambio es importante (por ejemplo, una nueva finalidad o un nuevo tipo de dato), te avisaremos en la app o por correo."] },
       ]}

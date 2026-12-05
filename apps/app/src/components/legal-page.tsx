@@ -2,6 +2,7 @@
 import { ScrollView, Text, View } from "react-native";
 import { Link, Stack } from "expo-router";
 import { useTheme } from "@/theme";
+import { BRAND } from "@/lib/brand";
 
 export function LegalPage({ title, updated, sections }: { title: string; updated: string; sections: { h: string; p: string[] }[] }) {
   const t = useTheme();
@@ -30,7 +31,7 @@ export function LegalLinks({ center }: { center?: boolean }) {
       <Link href="/ayuda" style={style}>Ayuda</Link>
       <Link href="/privacidad" style={style}>Aviso de privacidad</Link>
       <Link href="/terminos" style={style}>Términos de uso</Link>
-      <Text style={{ color: t.muted, fontSize: 12 }}>© {new Date().getFullYear()} MiColector</Text>
+      <Text style={{ color: t.muted, fontSize: 12 }}>© {new Date().getFullYear()} {BRAND.name}</Text>
     </View>
   );
 }

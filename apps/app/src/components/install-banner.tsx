@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { isIos, isStandalone, useInstallPrompt } from "@/lib/pwa";
 import { useTheme, holoFill } from "@/theme";
+import { BRAND } from "@/lib/brand";
 
 const KEY = "micolector.installBanner";
 
@@ -39,7 +40,7 @@ export function InstallBanner({ bottom = 16 }: { bottom?: number }) {
       }}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: t.text, fontWeight: "700" }}>Instala MiColector</Text>
+        <Text style={{ color: t.text, fontWeight: "700" }}>Instala {BRAND.name}</Text>
         <Text style={{ color: t.muted, fontSize: 13 }}>
           {canPrompt
             ? "Tenla en tu pantalla de inicio, como una app."

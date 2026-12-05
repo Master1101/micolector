@@ -1,7 +1,7 @@
 # Aviso de privacidad y términos
 
 Actualizado: 3 de diciembre de 2026. Textos en `apps/app/src/app/privacidad.tsx` y `apps/app/src/app/terminos.tsx`.
-Los datos del responsable (nombre, domicilio, correo) van en `apps/app/src/components/legal-info.ts`.
+El responsable es la marca (`apps/app/src/lib/brand.ts`); domicilio opcional en `apps/app/src/components/legal-info.ts`.
 
 Se prepararon sin abogado, con base en:
 - Nueva LFPDPPP (DOF 20-mar-2025): aviso integral con identidad y domicilio del responsable, datos, finalidades
@@ -32,8 +32,9 @@ Se prepararon sin abogado, con base en:
 
 ## Puntos que conviene confirmar con un abogado
 
-1. Si basta el nombre y domicilio de Ogar como persona física o conviene operar con RFC de actividad empresarial
-   o una sociedad (y qué domicilio publicar).
+1. Ogar decidió (5-dic-2026) publicar como responsable la marca (MiColector) y no su nombre. La ley pide
+   nombre o razón social y domicilio del responsable, y una marca no es persona: confirmar si basta mientras
+   no se cobre, o si hay que publicar nombre/razón social y domicilio (o crear una sociedad) antes de cobrar.
 2. Si hay que inscribir el contrato de adhesión de la suscripción en el Registro Público de Contratos de Adhesión
    de Profeco (la reforma de dic-2025 lo menciona para esquemas de suscripción).
 3. Si aplica el derecho de revocación de 5 días hábiles de la LFPC a ventas en línea de un servicio digital,

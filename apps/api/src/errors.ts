@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { pool } from "./db.js";
 import { normalizeRoute } from "./analytics.js";
+import { BRAND } from "./brand.js";
 
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v : v == null ? "" : String(v)).slice(0, n);
 
@@ -61,7 +62,7 @@ export async function emailErrorDigest(): Promise<number> {
   const lines = rows.map((r) => `${r.source === "api" ? "Servidor" : "Web"}${r.nuevo ? " (nuevo)" : ""} · ${r.count}× · ${r.route ?? ""} · ${r.message}`);
   await sendEmail({
     to,
-    subject: `MiColector: ${rows.length} error${rows.length === 1 ? "" : "es"} en las últimas 24 h`,
+    subject: `${BRAND}: ${rows.length} error${rows.length === 1 ? "" : "es"} en las últimas 24 h`,
     text: lines.join("\n"),
     html: layout("Errores de las últimas 24 horas", [
       "Lista de errores que vio el sitio. Pásasela a Claude para que los arregle.",

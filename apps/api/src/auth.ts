@@ -4,6 +4,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { pool } from "./db.js";
 import { emailEnabled, esc, layout, sendEmail, siteUrl } from "./email.js";
+import { BRAND } from "./brand.js";
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -201,13 +202,13 @@ export async function requestPasswordReset(body: { email?: unknown }) {
   const hola = u.name ? `Hola ${esc(u.name)},` : "Hola,";
   const sent = await sendEmail({
     to: e,
-    subject: "Cambia tu contraseña de MiColector",
+    subject: `Cambia tu contraseña de ${BRAND}`,
     html: layout("Cambia tu contraseña", [
       hola,
       "Pediste cambiar la contraseña de tu cuenta. Usa el botón para elegir una nueva. El link sirve una sola vez y vence en 24 horas.",
       "Si no fuiste tú, ignora este correo: tu contraseña sigue igual.",
     ], { label: "Elegir nueva contraseña", url: link }),
-    text: `${u.name ? `Hola ${u.name},` : "Hola,"}\n\nPediste cambiar la contraseña de tu cuenta de MiColector. Abre este link para elegir una nueva (sirve una vez y vence en 24 horas):\n\n${link}\n\nSi no fuiste tú, ignora este correo.`,
+    text: `${u.name ? `Hola ${u.name},` : "Hola,"}\n\nPediste cambiar la contraseña de tu cuenta de ${BRAND}. Abre este link para elegir una nueva (sirve una vez y vence en 24 horas):\n\n${link}\n\nSi no fuiste tú, ignora este correo.`,
   });
   if (!sent) throw new AuthError(502, "No pudimos mandar el correo. Intenta en unos minutos o escríbenos desde Ayuda.");
   return { ok: true };
