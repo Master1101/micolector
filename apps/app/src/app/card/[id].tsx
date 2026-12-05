@@ -358,12 +358,12 @@ const styles = (t: Theme) =>
     top: { flexDirection: "row", flexWrap: "wrap", gap: 20 },
     // Centrada cuando queda sola en su renglón (celular); a la izquierda de la info en pantallas anchas.
     image: {
-      width: 260, height: 362, maxWidth: "100%", borderRadius: 12, marginHorizontal: "auto",
+      width: 312, height: 434, maxWidth: "100%", borderRadius: 12, marginHorizontal: "auto",
       shadowColor: t.accent, shadowOpacity: 0.35, shadowRadius: 28, shadowOffset: { width: 0, height: 10 },
     },
     info: { flex: 1, minWidth: 260, gap: 6 },
     // Foto y, debajo, el cuadro de gradeadas; en celular se apilan centrados.
-    left: { width: 260, maxWidth: "100%", gap: 14, marginHorizontal: "auto" },
+    left: { width: 312, maxWidth: "100%", gap: 14, marginHorizontal: "auto" },
     graded: { gap: 4 },
     gradeLabel: { color: t.text, fontWeight: "700", fontSize: 15 },
     gradePrice: { color: t.text, fontFamily: t.display, fontWeight: "700", fontSize: 20 },
