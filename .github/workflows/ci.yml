@@ -6,6 +6,10 @@ on:
   push:
     branches: [main, master]
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   api:
     runs-on: ubuntu-latest

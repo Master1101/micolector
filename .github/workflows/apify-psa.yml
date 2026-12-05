@@ -26,6 +26,10 @@ concurrency:
   group: apify-psa
   cancel-in-progress: false
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   apify:
     runs-on: ubuntu-latest

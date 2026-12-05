@@ -10,6 +10,10 @@ on:
         description: "categoryIds separados por coma (vacío = todos los habilitados)"
         required: false
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   sync:
     runs-on: ubuntu-latest
@@ -24,10 +28,11 @@ jobs:
       - name: Sincronizar TCGCSV
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JUEGOS: ${{ inputs.games }}
         run: |
           if [ -z "$DATABASE_URL" ]; then echo "Falta el secreto DATABASE_URL"; exit 1; fi
-          if [ -n "${{ inputs.games }}" ]; then
-            npm run sync -w api -- --games "${{ inputs.games }}"
+          if [ -n "$JUEGOS" ]; then
+            npm run sync -w api -- --games "$JUEGOS"
           else
             npm run sync -w api
           fi

@@ -14,6 +14,10 @@ concurrency:
   group: publicar
   cancel-in-progress: true
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   publicar:
     runs-on: ubuntu-latest

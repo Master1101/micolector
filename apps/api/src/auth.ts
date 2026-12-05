@@ -70,6 +70,9 @@ export async function register(body: { email?: unknown; password?: unknown; name
   return { token: await newSession(rows[0].id), user: rows[0] };
 }
 
+let dummy: Promise<string> | null = null;
+const dummyHash = () => (dummy ??= hashPassword(randomBytes(16).toString("hex")));
+
 export async function login(body: { email?: unknown; password?: unknown }) {
   const email = normalizeEmail(body.email);
   const password = typeof body.password === "string" ? body.password : "";
@@ -78,7 +81,8 @@ export async function login(body: { email?: unknown; password?: unknown }) {
     [email ?? ""],
   );
   const u = rows[0];
-  // Mismo mensaje si no existe el correo o la contraseña no coincide.
+  // Mismo mensaje y mismo tiempo si no existe el correo o la contraseña no coincide (no revela quién tiene cuenta).
+  if (!u) await verifyPassword(password, await dummyHash());
   if (!u || !(await verifyPassword(password, u.password_hash))) throw new AuthError(401, "Correo o contraseña incorrectos.");
   return { token: await newSession(u.id), user: { id: u.id, email: u.email, name: u.name, plan: u.plan } };
 }

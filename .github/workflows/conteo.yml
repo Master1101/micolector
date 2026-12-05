@@ -4,6 +4,10 @@ name: Conteo de cartas
 on:
   workflow_dispatch:
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   conteo:
     runs-on: ubuntu-latest

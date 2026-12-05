@@ -16,6 +16,9 @@ import { variantWords } from "@/lib/ebay-variant";
 import { usePageTitle } from "@/lib/page-title";
 import { locale, tr, trn } from "@/lib/i18n";
 
+/** Solo se abren links https (los datos vienen de fuentes externas; nada de "javascript:"). */
+const isHttps = (u: unknown): u is string => typeof u === "string" && /^https:\/\//i.test(u);
+
 export default function CardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
@@ -98,7 +101,7 @@ export default function CardScreen() {
             langs={JP_ONLY_GAMES.has(card.game_id) ? ["jp"] : JP_GAMES.has(card.game_id) ? ["en", "jp"] : ["en"]} />
           {stacked && <GradedBox t={t} card={card} />}
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={mainPrice} />
-          {main?.source === "pricecharting" && card.pc_url && (
+          {main?.source === "pricecharting" && isHttps(card.pc_url) && (
             <Pressable onPress={() => Linking.openURL(card.pc_url!)} accessibilityRole="link">
               <Text style={[s.small, { color: t.accent }]}>{tr("Precio de PriceCharting (ventas en eBay y otras tiendas) ↗")}</Text>
             </Pressable>
@@ -132,7 +135,7 @@ export default function CardScreen() {
 
       <History t={t} card={card} subType={main?.sub_type} />
 
-      {card.extended?.source_url && (
+      {isHttps(card.extended?.source_url) && (
         <Pressable onPress={() => Linking.openURL(card.extended.source_url)} style={s.link}>
           <Text style={{ color: t.accent }}>{tr("Ver en la lista oficial de cartas ↗")}</Text>
         </Pressable>
