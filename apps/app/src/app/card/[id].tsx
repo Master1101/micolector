@@ -40,7 +40,10 @@ export default function CardScreen() {
 
   // Las certificadas (PSA) van en su propio cuadro; el precio principal es el de la carta suelta.
   const raw = card.prices.filter((p) => !isGraded(p.sub_type));
-  const main = raw.find((p) => p.market !== null) ?? raw[0];
+  // Sin ventas (market vacío) se usa el listado más barato y se avisa con ⚠.
+  const main = raw.find((p) => p.market !== null) ?? raw.find((p) => p.low !== null) ?? raw[0];
+  const mainListed = isListed(main);
+  const mainPrice = main ? priceOf(main) : null;
   const updated = main?.updated_at ? new Date(main.updated_at).toLocaleDateString("es-MX", { dateStyle: "medium" }) : null;
 
   return (
@@ -72,8 +75,8 @@ export default function CardScreen() {
           </Text>
 
           {raw.length > 0 && <View style={s.priceBox}>
-            <Text style={s.label}>Precio actual</Text>
-            <Text style={s.bigPrice}>{money(main?.market)}</Text>
+            <Text style={s.label}>{mainListed ? "Precio listado" : "Precio actual"}</Text>
+            <Text style={[s.bigPrice, mainListed && { color: t.gold }]}>{mainListed ? `⚠ ${money(mainPrice)}` : money(mainPrice)}</Text>
             {main && main.sub_type !== "Normal" && <Text style={s.muted}>{main.sub_type}</Text>}
             {main?.change_pct != null && main.market_prev != null && (
               <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
@@ -81,14 +84,21 @@ export default function CardScreen() {
                 <Text style={s.small}>vs. semana pasada ({money(main.market_prev)})</Text>
               </View>
             )}
+            {mainListed && (
+              <View style={s.listedNote} accessibilityRole="alert">
+                <Text style={[s.small, { color: t.gold, fontSize: 13 }]}>
+                  ⚠ Aún no hay ventas de esta carta, pero está listada en {money(mainPrice)}. Es el precio más bajo al que se ofrece hoy; puede cambiar cuando se venda.
+                </Text>
+              </View>
+            )}
           </View>}
           <AddToPortfolio t={t} productId={card.id} prices={raw} defaultSubType={main?.sub_type} />
           <SalesBox t={t} card={card}
             langs={JP_ONLY_GAMES.has(card.game_id) ? ["jp"] : JP_GAMES.has(card.game_id) ? ["en", "jp"] : ["en"]} />
           {stacked && <GradedBox t={t} card={card} />}
-          <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={main?.market} />
+          <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={mainPrice} />
           {card.extended?.jp_name && <Text style={s.small}>Nombre japonés: {card.extended.jp_name}</Text>}
-          {updated && <Text style={s.small}>Actualizado: {updated} · precio de mercado en USD{currency === "MXN" && rate ? `, convertido a $${rate.toFixed(2)} MXN por dólar` : ""}</Text>}
+          {updated && <Text style={s.small}>Actualizado: {updated} · {mainListed ? "precio de listado" : "precio de mercado"} en USD{currency === "MXN" && rate ? `, convertido a $${rate.toFixed(2)} MXN por dólar` : ""}</Text>}
         </View>
       </View>
 
@@ -102,9 +112,13 @@ export default function CardScreen() {
           {raw.map((p) => (
             <View key={p.sub_type + p.source} style={s.tr}>
               <Text style={[s.td, s.tdName]}>{p.sub_type}</Text>
-              <Text style={[s.td, { fontWeight: "700" }]}>{money(p.market)}</Text>
+              <Text style={[s.td, { fontWeight: "700" }, isListed(p) && { color: t.gold }]}
+                accessibilityLabel={isListed(p) ? `${money(priceOf(p))}, sin ventas, precio de listado` : undefined}>
+                {isListed(p) ? `⚠ ${money(priceOf(p))}` : money(priceOf(p))}
+              </Text>
             </View>
           ))}
+          {raw.some(isListed) && <Text style={s.small}>⚠ Sin ventas todavía: se muestra el precio al que está listada.</Text>}
         </View>
       )}
 
@@ -122,6 +136,11 @@ export default function CardScreen() {
 }
 
 /** Últimas ventas de la carta en un solo cuadro: una columna por versión (inglés y japonesa) que se apilan en celular. */
+type Price = Card["prices"][number];
+/** Sin ventas en la semana: TCGplayer no da precio de mercado pero sí el listado más barato. */
+const isListed = (p?: Price) => !!p && p.market === null && p.low !== null;
+const priceOf = (p: Price) => p.market ?? p.low;
+
 function SalesBox({ t, card, langs }: { t: Theme; card: Card; langs: ("en" | "jp")[] }) {
   const s = useMemo(() => styles(t), [t]);
   return (
@@ -248,7 +267,9 @@ function OtherVersions({ t, card }: { t: Theme; card: Card }) {
               <CardImage url={c.image_url} style={s.versionImage} />
               <Text style={s.versionName} numberOfLines={2}>{c.name}</Text>
               <Text style={s.small} numberOfLines={1}>{c.set_name}</Text>
-              {c.market != null && <Text style={s.versionPrice}>{money(c.market)}</Text>}
+              {c.market != null && (
+                <Text style={[s.versionPrice, c.listed && { color: t.gold }]}>{c.listed ? `⚠ ${money(c.market)}` : money(c.market)}</Text>
+              )}
             </Pressable>
           </Link>
         ))}
@@ -336,6 +357,7 @@ const styles = (t: Theme) =>
     muted: { color: t.muted, fontSize: 14 },
     small: { color: t.muted, fontSize: 12 },
     label: { color: t.muted, fontSize: 13 },
+    listedNote: { marginTop: 8, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "rgba(255, 210, 122, 0.4)", backgroundColor: "rgba(255, 210, 122, 0.08)" },
     priceBox: { backgroundColor: t.card, borderColor: "#3A3160", borderWidth: 1, borderRadius: 16, padding: 16, gap: 2 },
     bigPrice: { color: t.text, fontFamily: t.display, fontSize: 30, fontWeight: "700" },
     section: { backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 16, padding: 16, gap: 8 },

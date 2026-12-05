@@ -136,6 +136,31 @@ test("ficha de carta trae precios e historial", async () => {
   assert.equal(card.history.length, 2);
 });
 
+test("sin ventas usa el precio listado y lo marca; una venta de eBay le gana", async () => {
+  await pool.query(
+    `insert into products (id, game_id, set_id, name, clean_name, number, rarity, is_card) values
+       (990010, $1, $2, 'Carta Nueva', 'Carta Nueva', '009/010', 'Rare', true),
+       (990011, $1, $2, 'Carta Japo', 'Carta Japo', '010/010', 'Rare', true)`,
+    [GAME, SET],
+  );
+  await pool.query(
+    `insert into prices_current (product_id, sub_type, source, low, market) values
+       (990010, 'Normal', 'tcgplayer', 3.25, null), (990011, 'Normal', 'tcgplayer', 4, null), (990011, 'Normal', 'ebay', null, 6)`,
+  );
+  await pool.query("update products set main_market = 6, main_sub_type = 'Normal' where id = 990011");
+  try {
+    await refreshMainPrices();
+    const { rows } = await pool.query("select id, main_market, main_listed from products where id in (990010, 990011) order by id");
+    assert.deepEqual(rows, [{ id: 990010, main_market: 3.25, main_listed: true }, { id: 990011, main_market: 6, main_listed: false }]);
+    const { results } = (await app.inject(`/search?q=carta%20nueva&game=${GAME}`)).json();
+    assert.equal(results[0].id, 990010);
+    assert.equal(results[0].market, 3.25);
+    assert.equal(results[0].listed, true);
+  } finally {
+    await pool.query("delete from products where id in (990010, 990011)");
+  }
+});
+
 test("ficha inexistente da 404", async () => {
   assert.equal((await app.inject("/cards/123456789")).statusCode, 404);
   assert.equal((await app.inject("/cards/abc")).statusCode, 400);

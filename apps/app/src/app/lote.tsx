@@ -130,7 +130,7 @@ export default function BatchScreen() {
                     {c.set_name}{c.number ? ` · ${c.number}` : ""} · {c.game_name}
                   </Text>
                 </View>
-                <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? "Sin precio" : money(c.market)}</Text>
+                <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? "Sin precio" : `${c.listed ? "⚠ " : ""}${money(c.market)}`}</Text>
               </Pressable>
             ))
           )}

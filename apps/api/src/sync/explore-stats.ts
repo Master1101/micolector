@@ -135,7 +135,7 @@ export async function refreshSetStats() {
                 count(*)::int as cards,
                 (array_agg(p.id order by p.main_market desc))[1] as top_product
          from products p
-         where p.is_card and p.main_market is not null
+         where p.is_card and p.main_market is not null and not p.main_listed
          group by p.set_id
        ) s`,
     );

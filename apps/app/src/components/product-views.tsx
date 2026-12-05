@@ -70,6 +70,8 @@ export interface ProductViewProps {
   price: string;
   change: number | null;
   note?: string | null; // variante, cantidad…
+  /** Sin ventas: el precio es el del listado más barato y se marca con ⚠. */
+  listed?: boolean;
   /** En modo selección, tocar marca o desmarca en lugar de abrir la ficha. */
   selecting?: boolean;
   selected?: boolean;
@@ -89,6 +91,10 @@ function Check({ t, on }: { t: Theme; on: boolean }) {
   );
 }
 
+/** Precio con ⚠ delante cuando no hay ventas y es el del listado. */
+export const priceText = (p: Pick<ProductViewProps, "price" | "listed">) => (p.listed ? `⚠ ${p.price}` : p.price);
+const priceLabel = (p: ProductViewProps) => (p.listed ? `${p.price}, sin ventas, precio de listado` : p.price);
+
 function usePress(p: ProductViewProps) {
   const router = useRouter();
   return () => (p.selecting ? p.onToggle?.() : router.push(p.href as never));
@@ -101,7 +107,7 @@ export function ProductRow(p: ProductViewProps) {
     <Pressable onPress={onPress} onLongPress={p.onLongPress} style={[s.row, p.selected && s.selected]}
       accessibilityRole={p.selecting ? "checkbox" : "link"}
       aria-checked={p.selecting ? !!p.selected : undefined}
-      accessibilityLabel={`${p.title}, ${p.line1}, ${p.price}`}
+      accessibilityLabel={`${p.title}, ${p.line1}, ${priceLabel(p)}`}
     >
       {p.selecting && <Check t={p.t} on={!!p.selected} />}
       <CardImage url={p.image} style={s.thumb} />
@@ -112,8 +118,9 @@ export function ProductRow(p: ProductViewProps) {
         {p.footer}
       </View>
       <View style={s.priceCol}>
-        <Text style={s.price}>{p.price}</Text>
+        <Text style={[s.price, p.listed && s.listed]}>{priceText(p)}</Text>
         <ChangeBadge t={p.t} value={p.change} />
+        {p.listed ? <Text style={[s.small, s.listed]}>Sin ventas · listado</Text> : null}
         {p.note ? <Text style={s.small}>{p.note}</Text> : null}
       </View>
     </Pressable>
@@ -127,7 +134,7 @@ export function ProductTile(p: ProductViewProps & { width: number }) {
     <Pressable onPress={onPress} onLongPress={p.onLongPress} style={[s.tile, { width: p.width }, p.selected && s.selected]}
       accessibilityRole={p.selecting ? "checkbox" : "link"}
       aria-checked={p.selecting ? !!p.selected : undefined}
-      accessibilityLabel={`${p.title}, ${p.line1}, ${p.price}`}
+      accessibilityLabel={`${p.title}, ${p.line1}, ${priceLabel(p)}`}
     >
       <View>
         <CardImage url={p.image} style={s.tileImage} />
@@ -136,9 +143,10 @@ export function ProductTile(p: ProductViewProps & { width: number }) {
       <Text style={s.tileName} numberOfLines={2}>{p.title}</Text>
       <Text style={s.small} numberOfLines={1}>{p.line1}</Text>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, flexWrap: "wrap" }}>
-        <Text style={s.tilePrice}>{p.price}</Text>
+        <Text style={[s.tilePrice, p.listed && s.listed]}>{priceText(p)}</Text>
         <ChangeBadge t={p.t} value={p.change} />
       </View>
+      {p.listed ? <Text style={[s.small, s.listed]} numberOfLines={1}>Sin ventas · listado</Text> : null}
       {p.note ? <Text style={s.small} numberOfLines={1}>{p.note}</Text> : null}
       {p.footer}
     </Pressable>
@@ -163,4 +171,5 @@ const styles = (t: Theme) =>
     tileImage: { width: "100%", aspectRatio: 0.72, borderRadius: 6 },
     tileName: { color: t.text, fontSize: 13, fontWeight: "600", minHeight: 34 },
     tilePrice: { color: t.text, fontSize: 14, fontWeight: "700" },
+    listed: { color: t.gold },
   });

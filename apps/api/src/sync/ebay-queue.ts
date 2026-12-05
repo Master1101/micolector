@@ -111,7 +111,7 @@ export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "
   }
   if (!item.grade) {
     await pool.query(
-      `update products p set main_sub_type = pc.sub_type, main_market = pc.market, main_change_pct = pc.change_pct
+      `update products p set main_sub_type = pc.sub_type, main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
        from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = 'ebay' and p.id = $1`,
       [item.product_id],
     );
