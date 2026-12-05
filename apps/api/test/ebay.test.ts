@@ -121,3 +121,9 @@ test("la búsqueda lleva la versión especial y PSA sin comillas", () => {
   assert.match(q, /^Nami Gold Energy Marker OP01-016 PSA 10 /);
   assert.doesNotMatch(q, /"/);
 });
+
+test("premios de torneo: solo empatan con la carta de premio", () => {
+  assert.equal(sameVariant("Son Goku", "Dragon Ball Fusion World Son Goku FB07-104 SR Ultimate Battle Promo Japanese JP"), false);
+  assert.equal(sameVariant("Vegeta - FS11-14 (Ultimate Battle 2026 Vol. 4 Winner)", "Vegeta FS11-14 Ultimate Battle Winner Promo"), true);
+  assert.equal(sameVariant("Son Goku", "Son Goku FB04-129 SCR Ultra Limit Dragon Ball Fusion World Japanese"), true);
+});
