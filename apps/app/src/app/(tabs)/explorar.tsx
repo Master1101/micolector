@@ -375,7 +375,7 @@ const styles = (t: Theme) =>
     kicker: { color: t.accent, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
     heroRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
     heroValue: { color: t.text, fontFamily: t.display, fontSize: 40, fontWeight: "700", letterSpacing: -1 },
-    hero: { overflow: "hidden", paddingTop: 18, borderColor: "#3A3160" },
+    hero: { overflow: "hidden", paddingTop: 18, borderColor: t.borderStrong },
     heroShine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
     heroCaption: { color: t.muted, fontSize: 13, flex: 1, minWidth: 180 },
     periods: { flexDirection: "row", gap: 4, backgroundColor: t.raised, borderRadius: 999, padding: 3, alignSelf: "flex-start" },

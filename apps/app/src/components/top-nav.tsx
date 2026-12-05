@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Platform, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
 import { CurrencyToggle } from "@/components/currency-toggle";
+import { ThemePicker } from "@/components/theme-picker";
 import { CameraIcon, ExploreIcon, HomeIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
 import { useAuth } from "@/lib/auth";
 import { NAV_WIDE } from "@/lib/layout";
-import { PAGE_MAX, useTheme, type Theme, holoFill, holoText } from "@/theme";
+import { PAGE_MAX, useTheme, type Theme, holoFill, holoText, sheetStyle } from "@/theme";
 import { BRAND } from "@/lib/brand";
 
 // react-native-web agrega "hovered" al estado de Pressable (no viene en los tipos de React Native).
@@ -45,7 +46,7 @@ export function TopNav() {
   };
 
   return (
-    <View style={[{ backgroundColor: "rgba(20, 17, 31, 0.78)", borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
+    <View style={[{ backgroundColor: t.nav, borderBottomWidth: 1, borderBottomColor: t.border, zIndex: 10 }, glass]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: tight ? 10 : 18, paddingHorizontal: tight ? 14 : 20, height: 60, maxWidth: PAGE_MAX, width: "100%", alignSelf: "center" }}>
         <Pressable onPress={() => router.navigate("/")} accessibilityRole="link" accessibilityLabel={`${BRAND.name}, inicio`}>
           <Logo t={t} />
@@ -84,6 +85,7 @@ export function TopNav() {
           />
         </View>}
         <View style={{ flexGrow: 1 }} />
+        <ThemePicker t={t} />
         <CurrencyToggle t={t} />
         <AccountMenu t={t} hideLogin={tight} />
       </View>
@@ -121,7 +123,7 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
   const item = (label: string, onPress: () => void) => (
     <Pressable
       onPress={() => { setOpen(false); onPress(); }}
-      style={(st) => ({  paddingHorizontal: 14, paddingVertical: 10, backgroundColor: isHovered(st) ? t.bg : "transparent" })}
+      style={(st) => ({  paddingHorizontal: 14, paddingVertical: 10, backgroundColor: isHovered(st) ? t.raised : "transparent" })}
     >
       <Text style={{ color: t.text, fontSize: 14 }}>{label}</Text>
     </Pressable>
@@ -136,7 +138,7 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
       </Pressable>
       {open && (
         <View style={{
-          position: "absolute", top: 40, right: 0, minWidth: 200, backgroundColor: t.card, borderRadius: 10, borderWidth: 1, borderColor: t.border,
+          position: "absolute", top: 40, right: 0, minWidth: 200, ...sheetStyle(t), borderRadius: 10, borderWidth: 1, borderColor: t.border,
           paddingVertical: 6, shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8, zIndex: 20,
         }}>
           <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 14, paddingVertical: 6 }} numberOfLines={1}>{user.email}</Text>
@@ -153,7 +155,7 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
 }
 
 // Barra translúcida con desenfoque en la web (efecto vidrio).
-const glass = (Platform.OS === "web" ? { backdropFilter: "blur(14px)" } : {}) as object;
+const glass = (Platform.OS === "web" ? { backdropFilter: "blur(24px) saturate(180%)" } : {}) as object;
 
 /** Logo: una mini carta foil inclinada (igual que el ícono de la app) y "MiColector" con brillo holográfico en "Colector". */
 export function Logo({ t, size = 20 }: { t: Theme; size?: number }) {

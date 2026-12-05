@@ -5,7 +5,7 @@ import { CheckIcon } from "@/components/icons";
 import { api, type PortfolioSummary } from "@/lib/api";
 import { refreshPortfolios, usePortfolios } from "@/lib/portfolios";
 import { useMoney } from "@/lib/currency";
-import { type Theme, holoFill } from "@/theme";
+import { type Theme, holoFill, sheetStyle } from "@/theme";
 
 /** Fondo oscuro y tarjeta centrada; tocar fuera cierra. */
 export function Sheet({ t, visible, onClose, children }: { t: Theme; visible: boolean; onClose: () => void; children: ReactNode }) {
@@ -13,7 +13,7 @@ export function Sheet({ t, visible, onClose, children }: { t: Theme; visible: bo
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", alignItems: "center", justifyContent: "center", padding: 16 }}>
         <Pressable onPress={() => {}} style={{
-          width: "100%", maxWidth: 400, maxHeight: "90%", backgroundColor: t.card, borderRadius: 16,
+          width: "100%", maxWidth: 400, maxHeight: "90%", ...sheetStyle(t), borderRadius: 16,
           borderWidth: 1, borderColor: t.border, padding: 20, gap: 12,
         }}>
           {children}

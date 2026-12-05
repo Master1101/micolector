@@ -77,3 +77,17 @@ export function HomeIcon({ color, size = 22 }: { color: string; size?: number })
     </Svg>
   );
 }
+
+export function PaletteIcon({ color, size = 22 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4-4-7.2-9-7.2z"
+        stroke={color} strokeWidth={1.8} strokeLinejoin="round"
+      />
+      <Circle cx={7.5} cy={11} r={1.2} fill={color} />
+      <Circle cx={10.5} cy={7} r={1.2} fill={color} />
+      <Circle cx={15} cy={7.5} r={1.2} fill={color} />
+    </Svg>
+  );
+}
