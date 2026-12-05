@@ -8,7 +8,7 @@ const API_URL = (
 ).replace(/\/$/, "");
 
 /** Fotos de sitios que no se dejan mostrar desde otro dominio: pasan por nuestra API (/img). */
-const PROXIED = /^https:\/\/www\.unionarena-tcg\.com\//;
+const PROXIED = /^https:\/\/www\.(unionarena-tcg|onepiece-cardgame|gundam-gcg)\.com\//;
 export function imageSrc(url: string | null): string | null {
   return url && PROXIED.test(url) ? `${API_URL}/img?u=${encodeURIComponent(url)}` : url;
 }
