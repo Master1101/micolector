@@ -47,6 +47,8 @@ const SPECIAL: [RegExp, RegExp][] = [
   [/manga/i, /\bmanga\b/i],
   [/wanted/i, /\bwanted\b/i],
   [/\bSP\b|special/i, /\bSP\b|\bspecial\b/i],
+  // Premios de torneo ("Ultimate Battle ... Winner", "Championship Finals"): valen cientos de dólares y comparten número.
+  [/ultimate battle|winner|championship|finals|tournament|prize/i, /\bultimate\s*battle\b|\bwinner\b|\bchampionship\b|\bfinals?\b|\btournament\b|\bprize\b/i],
 ];
 const REPRINT_SET = /premium booster|the best|\bPRB|celebration|classic collection/i;
 const REPRINT_TITLE = /\bPRB-?\d*|premium booster|the best|\bPB\b|anniversary|celebration|classic collection/i;

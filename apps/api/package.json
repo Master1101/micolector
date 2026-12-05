@@ -20,7 +20,8 @@
     "restablecer": "tsx src/sync/reset-run.ts",
     "avisos": "tsx src/sync/avisos-run.ts",
     "apify": "tsx src/sync/apify-run.ts",
-    "conteo": "tsx src/sync/conteo-run.ts"
+    "conteo": "tsx src/sync/conteo-run.ts",
+    "revisar-japonesas": "tsx src/sync/revisar-run.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

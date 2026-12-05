@@ -40,6 +40,11 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm run migrate -w api
+      # Normales japonesas con precio de alterna o premio (se nota en el precio): se corrigen o se quedan sin precio.
+      - name: Revisar precios japoneses
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run revisar-japonesas -w api
 
       - name: Pedir despliegue a Vercel
         env:

@@ -8,6 +8,7 @@ import { pool } from "../db.js";
 import { migrate } from "../migrate.js";
 import { type ApifyItem, importApify } from "./apify-psa.js";
 import { createLabelReader } from "./psa-label.js";
+import { recheckJapanese } from "./ebay-queue.js";
 
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
 const url = arg("--url"), file = arg("--file"), dry = process.argv.includes("--dry"), noPhotos = process.argv.includes("--sin-fotos");
@@ -35,6 +36,8 @@ const label = url ? new URL(url).pathname.split("/")[3] : file!;
 const readLabel = noPhotos ? undefined : await createLabelReader({ cacheFile: process.env.APIFY_LABEL_CACHE });
 const misses: { title: string; label: string | null; reason: string }[] = [];
 const stats = await importApify(items as ApifyItem[], { dryRun: dry, label, readLabel, onMiss: (m) => misses.push(m) });
+// Las alternas del dataset pueden llegar después de su normal: al final se revisan otra vez las normales por precio.
+if (!dry) console.log("Normales japonesas revisadas por precio:", await recheckJapanese());
 if (process.env.APIFY_MISSES) await writeFile(process.env.APIFY_MISSES, JSON.stringify(misses, null, 1));
 const { sample, ...rest } = stats;
 console.log(dry ? "Prueba (no se escribió nada):" : "Listo:", rest);

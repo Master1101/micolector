@@ -62,9 +62,96 @@ export async function mxnRate() {
 
 type Key = Pick<QueueItem, "product_id" | "lang" | "grade" | "query">;
 
+/** Juego en inglés (TCGplayer) de cada juego japonés: su precio sirve de referencia para la versión japonesa. */
+const EN_OF_JP: Record<number, number> = { 85: 3, 1063: 63, 1068: 68, 1080: 80, 1081: 81, 1086: 86 };
+const ALT_NAME = /alternate art|parallel/i;
+/** Número comparable entre idiomas en SQL (igual que numberKey): sin rareza pegada ni prefijo "UA01ST/". */
+const NUMBER_KEY = (col: string) => `regexp_replace(upper(split_part(trim(${col}), ' ', 1)), '^[A-Z0-9]+/', '')`;
+
+/**
+ * Tope de precio para una venta suelta de la versión normal de una carta japonesa, o null si no hay referencia.
+ * Las alternas, paralelas y premios de torneo muchas veces se anuncian sin decirlo, pero se notan en el precio:
+ * - la normal no puede valer lo mismo o más que su alterna japonesa (misma carta, mismo número);
+ * - ni más de 5 veces (y US$10 arriba) la normal en inglés de TCGplayer.
+ */
+export async function normalCeiling(productId: number): Promise<number | null> {
+  const { rows } = await pool.query<{ game_id: number; number: string | null; name: string }>(
+    "select game_id, number, name from products where id = $1", [productId]);
+  const p = rows[0];
+  if (!p?.number || !JP_ONLY_GAMES.has(p.game_id) || ALT_NAME.test(p.name) || /\(/.test(p.name)) return null;
+  const { rows: ref } = await pool.query<{ jp_alt: number | null; en_normal: number | null }>(
+    `select
+       (select min(main_market)::float8 from products where game_id = $1 and is_card and main_market > 0
+          and name ~* 'alternate art|parallel' and ${NUMBER_KEY("number")} = ${NUMBER_KEY("$2")}) as jp_alt,
+       (select min(main_market)::float8 from products where game_id = $3 and is_card and main_market > 0
+          and name not like '%(%' and ${NUMBER_KEY("number")} = ${NUMBER_KEY("$2")}) as en_normal`,
+    [p.game_id, p.number, EN_OF_JP[p.game_id] ?? -1],
+  );
+  const caps = [ref[0]?.jp_alt, ref[0]?.en_normal != null ? Math.max(ref[0].en_normal * 5, ref[0].en_normal + 10) : null]
+    .filter((x): x is number => x != null && x > 0);
+  return caps.length ? Math.min(...caps) : null;
+}
+
+/** Quita las ventas de la versión normal japonesa que por su precio son de una alterna o un premio. */
+export async function dropByPrice(productId: number, lang: Lang, grade: Grade, sales: Sale[]) {
+  if (lang !== "jp" || grade || sales.length === 0) return sales;
+  const cap = await normalCeiling(productId);
+  return cap == null ? sales : sales.filter((s) => s.price < cap);
+}
+
+/** Quita el precio de eBay de una carta (versión Normal) cuando ya no tiene ventas válidas. */
+async function clearPrice(productId: number) {
+  await pool.query("delete from prices_current where product_id = $1 and sub_type = 'Normal' and source = 'ebay'", [productId]);
+  await pool.query("delete from price_history where product_id = $1 and sub_type = 'Normal' and source = 'ebay'", [productId]);
+  await pool.query(
+    `update products set main_sub_type = null, main_market = null, main_change_pct = null, main_listed = false
+     where id = $1 and coalesce(main_sub_type, 'Normal') = 'Normal' and not exists
+       (select 1 from prices_current pc where pc.product_id = products.id and pc.sub_type = 'Normal')`,
+    [productId],
+  );
+}
+
+/**
+ * Vuelve a revisar las ventas guardadas de las cartas japonesas normales con la regla del precio (y el filtro de
+ * versión de siempre). Si cambian, se guarda la nueva mediana; si no queda ninguna, la carta se queda sin precio de eBay.
+ */
+export async function recheckJapanese() {
+  const { rows } = await pool.query<{ product_id: number; lang: Lang; grade: Grade; query: string | null; sales: Sale[]; name: string; number: string | null; set_name: string }>(
+    `select e.product_id, e.lang, e.grade, e.query, e.sales, p.name, p.number, s.name as set_name
+     from ebay_sales e join products p on p.id = e.product_id join sets s on s.id = p.set_id
+     where e.lang = 'jp' and e.grade = '' and e.status = 'ok' and p.game_id = any($1::int[])
+       and p.name !~* 'alternate art|parallel'`,
+    [[...JP_ONLY_GAMES]],
+  );
+  let fixed = 0, cleared = 0;
+  for (const r of rows) {
+    const kept = await dropByPrice(r.product_id, "jp", "", filterSales({ ...r, grade: "" }, r.sales));
+    if (kept.length === r.sales.length) continue;
+    const query = r.query ?? "";
+    // Los puntos del historial que salieron de ventas mal empatadas también se van.
+    const cap = await normalCeiling(r.product_id);
+    if (cap != null) {
+      await pool.query("delete from price_history where product_id = $1 and sub_type = 'Normal' and source = 'ebay' and market >= $2", [r.product_id, cap]);
+    }
+    if (kept.length) {
+      await saveResult({ product_id: r.product_id, lang: "jp", grade: "", query }, { sales: kept });
+      fixed++;
+    } else {
+      await pool.query(
+        "update ebay_sales set status = 'none', sales = '[]'::jsonb, avg_price = null, fetched_at = now() where product_id = $1 and lang = 'jp' and grade = ''",
+        [r.product_id],
+      );
+      await clearPrice(r.product_id);
+      cleared++;
+    }
+  }
+  return { checked: rows.length, fixed, cleared };
+}
+
 /** Guarda el resultado de una carta: sus ventas ya filtradas (ok / none), o que eBay nos frenó (blocked). */
 export async function saveResult(item: Key, result: { blocked: true } | { sales: Sale[] } | { error: true }) {
   const grade = item.grade ?? "";
+  if ("sales" in result) result = { sales: await dropByPrice(item.product_id, item.lang, grade, result.sales) };
   if ("blocked" in result) {
     await pool.query("update ebay_sales set status = 'blocked', fetched_at = now(), query = $2 where product_id = $1 and lang = $3 and grade = $4", [item.product_id, item.query, item.lang, grade]);
     return "blocked";
