@@ -23,7 +23,7 @@ export async function refreshMainPrices() {
      where p.id = x.product_id
        -- Una venta real de eBay (la pone ebay-queue) vale más que un listado o que nada.
        and (x.price is not null and not x.listed or not exists (
-             select 1 from prices_current e where e.product_id = p.id and e.source = 'ebay' and e.sub_type = 'Normal' and e.market is not null))
+             select 1 from prices_current e where e.product_id = p.id and e.source in ('ebay', 'pricecharting') and e.sub_type = 'Normal' and e.market is not null))
        and (p.main_sub_type is distinct from x.sub_type or p.main_market is distinct from x.price
             or p.main_change_pct is distinct from x.change_pct or p.main_listed is distinct from x.listed)`,
   );

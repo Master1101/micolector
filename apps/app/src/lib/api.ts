@@ -133,6 +133,8 @@ export interface Card {
   stats: { ret_1w: number | null; ret_4w: number | null; ret_8w: number | null; vol: number | null;
            avg_8w: number | null; vs_avg: number | null; weeks: number } | null;
   /** La misma carta (mismo número) en el otro idioma: One Piece en inglés <-> One Piece (Japón). */
+  /** Liga a la carta en PriceCharting cuando su precio viene de ahí (piden citar la fuente). */
+  pc_url?: string | null;
   other_versions?: { lang: "jp" | "en"; game_id: number;
     cards: { id: number; name: string; image_url: string | null; set_name: string; market: number | null; listed?: boolean }[] } | null;
 }

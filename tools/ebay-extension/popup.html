@@ -19,8 +19,8 @@
 </style>
 </head>
 <body>
-  <h1>MiColector · Ventas de eBay</h1>
-  <p class="muted">Una vez por semana lee despacio las ventas de las cartas pendientes con tu sesión de eBay de este navegador.</p>
+  <h1>MiColector · eBay y PriceCharting</h1>
+  <p class="muted">Una vez por semana lee despacio las ventas de las cartas pendientes con tu sesión de eBay de este navegador, y luego los precios de PriceCharting de los sets japoneses.</p>
   <div class="switch"><input type="checkbox" id="enabled"><span>Encendida</span></div>
   <label for="token">Token de MiColector (EBAY_INGEST_TOKEN)</label>
   <input id="token" type="password" autocomplete="off" placeholder="Pégalo una vez">
@@ -31,10 +31,15 @@
   </div>
   <label for="limit">Cartas por semana (empieza con 60; máximo 600)</label>
   <input id="limit" type="number" min="1" max="600">
+  <div class="switch"><input type="checkbox" id="pc"><span>PriceCharting (japonesas)</span></div>
+  <label for="pcLimit">Sets de PriceCharting por semana (40; máximo 300)</label>
+  <input id="pcLimit" type="number" min="1" max="300">
   <button class="primary" id="save">Guardar</button>
   <button class="secondary" id="run">Correr ahora</button>
+  <button class="secondary" id="runPc">Solo PriceCharting ahora</button>
   <div id="msg"></div>
   <div id="status">Sin corridas todavía.</div>
+  <div id="pcStatus" style="margin-top:8px;padding:10px;border-radius:8px;background:#14111F;font-size:12px;line-height:1.5;white-space:pre-line">PriceCharting: sin corridas todavía.</div>
   <script src="popup.js"></script>
 </body>
 </html>

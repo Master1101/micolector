@@ -15,6 +15,7 @@ import { pool } from "./db.js";
 import { ebayQuery, getEbay, getGraded, type Grade, type Lang, saleFromParts } from "./ebay.js";
 import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.js";
 import { timingSafeEqual } from "node:crypto";
+import { pcQueue, saveSetResult, saveSets } from "./pricecharting.js";
 import { getExplore, getIndexHistory } from "./explore.js";
 import { canUsePeriod, periodOf } from "./plans.js";
 import {
@@ -388,6 +389,39 @@ export async function buildApp() {
       saved[status] = (saved[status] ?? 0) + 1;
     }
     return { saved };
+  });
+
+  // PriceCharting (cartas japonesas): la extensión de la PC pide qué sets leer y manda sus filas. Mismo token que eBay.
+  const ingestOk = (token: unknown) => {
+    const expected = process.env.EBAY_INGEST_TOKEN ?? "";
+    const given = Buffer.from(String(token ?? ""));
+    return !!expected && given.length === expected.length && timingSafeEqual(given, Buffer.from(expected));
+  };
+  const jsonBody = (body: unknown) => {
+    try {
+      return (typeof body === "string" ? JSON.parse(body) : body) as Record<string, unknown> | null;
+    } catch {
+      return null;
+    }
+  };
+  app.get<{ Querystring: { limit?: string } }>("/pc/queue", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    return pcQueue(Math.min(Math.max(Number(req.query.limit) || 40, 1), 300));
+  });
+  // { token, slugs: ["one-piece-japanese-romance-dawn", ...] } con los sets encontrados en las categorías.
+  app.post("/pc/sets", async (req, reply) => {
+    const body = jsonBody(req.body);
+    if (!body) return reply.code(400).send({ error: "JSON inválido" });
+    if (!ingestOk(body.token)) return reply.code(401).send({ error: "token inválido" });
+    return { saved: await saveSets(body.slugs) };
+  });
+  // { token, slug, blocked?: true, rows?: [[id, título, precio, "/game/..."], ...] } de un set.
+  app.post("/pc/results", async (req, reply) => {
+    const body = jsonBody(req.body);
+    if (!body) return reply.code(400).send({ error: "JSON inválido" });
+    if (!ingestOk(body.token)) return reply.code(401).send({ error: "token inválido" });
+    const slug = String(body.slug ?? "");
+    return saveSetResult(slug, body.blocked ? { blocked: true } : { rows: body.rows });
   });
 
   app.get<{ Params: { id: string } }>("/cards/:id", async (req, reply) => {

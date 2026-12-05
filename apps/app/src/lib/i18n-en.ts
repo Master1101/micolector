@@ -291,6 +291,7 @@ export const EN: Record<string, string> = {
   "{v}, sin ventas, precio de listado": "{v}, no sales, listed price",
   "⚠ Sin ventas todavía: se muestra el precio al que está listada.": "⚠ No sales yet: showing its listed price.",
   "Ver en la lista oficial de cartas ↗": "View on the official card list ↗",
+  "Precio de PriceCharting (ventas en eBay y otras tiendas) ↗": "Price from PriceCharting (sales on eBay and other stores) ↗",
   "Últimas ventas": "Recent sales",
   "Versión japonesa": "Japanese version",
   "Versión en inglés": "English version",

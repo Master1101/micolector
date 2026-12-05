@@ -1,11 +1,15 @@
-// MiColector · Ventas de eBay (extensión para Edge o Chrome en tu PC).
+// MiColector · Ventas de eBay y PriceCharting (extensión para Edge o Chrome en tu PC).
 // Una vez por semana, a la hora que elijas, abre una pestaña de ebay.com en segundo plano y lee las ventas
 // de las cartas que pide MiColector, despacio, con tu sesión normal de eBay. Si eBay pide captcha o
 // iniciar sesión, se detiene y se apaga sola hasta que tú la vuelvas a encender. No se evade nada.
+// Después abre pricecharting.com y lee las páginas de los sets japoneses (One Piece, Fusion World y Gundam),
+// también despacio; si PriceCharting pide verificación, se detiene esa parte.
 import { runInPage } from "./runner.js";
+import { runPcInPage } from "./runner-pc.js";
 
 const API = "https://micolector.vercel.app/api";
-const DEFAULTS = { enabled: false, token: "", day: 2, hour: 13, limit: 60, lastRun: 0, status: null, running: false };
+const DEFAULTS = { enabled: false, token: "", day: 2, hour: 13, limit: 60, lastRun: 0, status: null, running: false,
+  pc: true, pcLimit: 40, pcStatus: null };
 const MIN_GAP_MS = 20 * 60 * 60 * 1000; // nunca dos corridas en menos de 20 horas
 
 const get = () => chrome.storage.local.get(DEFAULTS);
@@ -40,55 +44,74 @@ chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     get().then((s) => {
       if (s.running) return reply({ ok: false, error: "Ya está corriendo." });
       if (!s.token) return reply({ ok: false, error: "Falta el token." });
-      run("manual");
+      if (msg.only === "pc" && !s.pc) return reply({ ok: false, error: "PriceCharting está apagado." });
+      run("manual", msg.only === "pc");
       reply({ ok: true });
     });
     return true;
   }
+  if (msg?.type === "avance-pc") {
+    get().then((s) => set({ pcStatus: { ...s.pcStatus, ...msg.status } }));
+    if (!msg.status.finished) chrome.action.setBadgeText({ text: "P" + msg.status.sets });
+  }
   if (msg?.type === "avance") {
-    // El avance llega desde la pestaña de eBay; también despierta la extensión si el navegador la durmió.
-    if (msg.status.finished) finish(msg.status);
-    else {
-      get().then((s) => set({ status: { ...s.status, ...msg.status } }));
-      chrome.action.setBadgeText({ text: String(msg.status.done) });
-    }
+    // El avance llega desde la pestaña de eBay; también mantiene despierta la extensión mientras corre.
+    get().then((s) => set({ status: { ...s.status, ...msg.status } }));
+    if (!msg.status.finished) chrome.action.setBadgeText({ text: String(msg.status.done) });
   }
 });
 
-async function finish(result) {
+/** Cierra la parte de eBay: guarda el resultado y, si eBay frenó, apaga la extensión. */
+async function finishEbay(result) {
   const s = await get();
-  if (!s.running) return; // ya se cerró
   const blocked = /verificación|sesión/.test(result.stopped ?? "");
   await set({
-    running: false,
     status: { ...s.status, ...result, finished: true, ended: new Date().toISOString() },
     ...(blocked ? { enabled: false } : {}),
   });
-  chrome.action.setBadgeText({ text: blocked ? "!" : "" });
-  if (blocked) chrome.action.setBadgeBackgroundColor({ color: "#FF6F8E" });
-  const { tabToClose } = await chrome.storage.local.get({ tabToClose: null });
-  if (tabToClose) {
-    chrome.tabs.remove(tabToClose).catch(() => {});
-    chrome.storage.local.remove("tabToClose");
-  }
+  return blocked;
 }
 
-async function run(kind) {
-  const s = await get();
-  await set({ running: true, lastRun: Date.now(), status: { kind, started: new Date().toISOString(), done: 0, total: 0, finished: false } });
-  chrome.action.setBadgeBackgroundColor({ color: "#B39DFF" });
-  try {
-    let [tab] = await chrome.tabs.query({ url: "https://www.ebay.com/*" });
-    if (!tab) {
-      tab = await chrome.tabs.create({ url: "https://www.ebay.com/", active: false, pinned: true });
-      await set({ tabToClose: tab.id });
-      await waitLoaded(tab.id);
-    }
-    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: runInPage, args: [API, s.token, s.limit] });
-    await finish(res?.result ?? { stopped: "la pestaña de eBay no respondió", finished: true });
-  } catch (e) {
-    await finish({ stopped: "error: " + (e?.message ?? e), finished: true });
+/** Abre (o reusa) una pestaña del sitio en segundo plano; la que abrimos se cierra al terminar. */
+async function siteTab(match, url, opened) {
+  let [tab] = await chrome.tabs.query({ url: match });
+  if (!tab) {
+    tab = await chrome.tabs.create({ url, active: false, pinned: true });
+    opened.push(tab.id);
+    await waitLoaded(tab.id);
   }
+  return tab;
+}
+
+async function run(kind, onlyPc = false) {
+  const s = await get();
+  await set({ running: true, lastRun: Date.now(),
+    ...(onlyPc ? {} : { status: { kind, started: new Date().toISOString(), done: 0, total: 0, finished: false } }) });
+  chrome.action.setBadgeBackgroundColor({ color: "#B39DFF" });
+  const opened = [];
+  let blocked = false;
+  if (!onlyPc) try {
+    const tab = await siteTab("https://www.ebay.com/*", "https://www.ebay.com/", opened);
+    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: runInPage, args: [API, s.token, s.limit] });
+    blocked = await finishEbay(res?.result ?? { stopped: "la pestaña de eBay no respondió", finished: true });
+  } catch (e) {
+    blocked = await finishEbay({ stopped: "error: " + (e?.message ?? e), finished: true });
+  }
+  if (s.pc) {
+    await set({ pcStatus: { kind, started: new Date().toISOString(), sets: 0, total: 0, finished: false } });
+    try {
+      const tab = await siteTab("https://www.pricecharting.com/*", "https://www.pricecharting.com/", opened);
+      const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: runPcInPage, args: [API, s.token, s.pcLimit] });
+      const r = res?.result ?? { stopped: "la pestaña de PriceCharting no respondió", finished: true };
+      await set({ pcStatus: { ...(await get()).pcStatus, ...r, finished: true, ended: new Date().toISOString() } });
+    } catch (e) {
+      await set({ pcStatus: { ...(await get()).pcStatus, stopped: "error: " + (e?.message ?? e), finished: true, ended: new Date().toISOString() } });
+    }
+  }
+  await set({ running: false });
+  chrome.action.setBadgeText({ text: blocked ? "!" : "" });
+  if (blocked) chrome.action.setBadgeBackgroundColor({ color: "#FF6F8E" });
+  for (const id of opened) chrome.tabs.remove(id).catch(() => {});
 }
 
 function waitLoaded(tabId) {

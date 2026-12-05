@@ -36,6 +36,8 @@ export async function pickQueue(limit: number): Promise<QueueItem[]> {
      select p.id, 'jp', '', 2, coalesce(s.published_on::timestamptz, 'epoch')
      from products p join sets s on s.id = p.set_id
      where p.game_id = any($1::int[]) and p.is_card and ${RARE_JP}
+       -- Las que ya tienen precio de PriceCharting no necesitan relleno de eBay.
+       and not exists (select 1 from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = 'pricecharting')
      on conflict do nothing`,
     [[...EBAY_PRICED_GAMES]],
   );
@@ -191,6 +193,9 @@ export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "
   if (!subType) {
     const { rows } = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [item.product_id]);
     if (!rows[0] || !EBAY_PRICED_GAMES.has(rows[0].game_id) || item.lang !== "jp") return;
+    // Si ya tiene precio de PriceCharting (más ventas detrás), ese manda; las ventas de eBay se quedan en su cuadro.
+    const pc = await pool.query("select 1 from prices_current where product_id = $1 and sub_type = 'Normal' and source = 'pricecharting'", [item.product_id]);
+    if (pc.rowCount) return;
     subType = "Normal";
   }
   await pool.query(
