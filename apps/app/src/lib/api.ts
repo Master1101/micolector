@@ -1,5 +1,6 @@
 // Cliente de nuestra API. La app nunca consulta fuentes externas directamente.
 import { Platform } from "react-native";
+import { locale, tr } from "@/lib/i18n";
 
 // Web en desarrollo usa la API local; en celular (Expo Go o la app instalada) la de producción,
 // porque "localhost" ahí sería el propio teléfono. EXPO_PUBLIC_API_URL siempre manda.
@@ -156,7 +157,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
   const res = await fetch(`${API_URL}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) {
     const msg = await res.json().then((j: { error?: string }) => j.error).catch(() => undefined);
-    throw new ApiError(res.status, msg ?? `Error ${res.status}`);
+    throw new ApiError(res.status, tr(msg ?? `Error ${res.status}`));
   }
   return res.json() as Promise<T>;
 }
@@ -233,6 +234,7 @@ export const api = {
   exploreHistory: (period: string, game?: number) =>
     get<ExploreHistory>(`/explore/history?period=${period}${game ? `&game=${game}` : ""}`),
   fx: () => get<{ rates: Record<string, number> }>("/fx").then((r) => r.rates),
+  geo: () => get<{ country: string | null }>("/geo"),
 };
 
 export interface User { id: number; email: string; name: string | null; plan?: string }
@@ -308,7 +310,7 @@ export interface Explore {
 
 export function money(v: number | null | undefined, currency = "USD") {
   if (v === null || v === undefined) return "—";
-  return new Intl.NumberFormat("es-MX", { style: "currency", currency, minimumFractionDigits: 2 }).format(v);
+  return new Intl.NumberFormat(locale(), { style: "currency", currency, minimumFractionDigits: 2 }).format(v);
 }
 
 /** "+12.5%" / "−3.0%"; null si no hay dato. */

@@ -424,6 +424,15 @@ export async function buildApp() {
     return { rates: Object.fromEntries(rows.map((r) => [r.currency, Number(r.rate)])) };
   });
 
+  // País del visitante (Vercel lo manda en x-vercel-ip-country) para elegir moneda e idioma por defecto.
+  // No se guarda en ningún lado; cada visitante recibe el suyo (sin caché compartida).
+  app.get("/geo", async (req, reply) => {
+    reply.header("cache-control", "private, no-store");
+    const raw = req.headers["x-vercel-ip-country"];
+    const country = typeof raw === "string" && /^[A-Z]{2}$/.test(raw) ? raw : null;
+    return { country };
+  });
+
   app.get("/sync/status", async () => ({ last: await lastSync() }));
 
   return app;

@@ -6,6 +6,7 @@ import { api, type PortfolioKey, type SetProgress } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { type Theme, holoFill } from "@/theme";
+import { tr, trn } from "@/lib/i18n";
 
 type Row = SetProgress["sets"][number];
 
@@ -39,11 +40,11 @@ export function SetProgressBox({ t, setId }: { t: Theme; setId: number }) {
   return (
     <View style={{ backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 12, gap: 6 }}>
       <Text style={{ color: t.text, fontWeight: "700" }}>
-        Tienes {row.owned} de {row.total} cartas ({Math.round((row.owned / row.total) * 100)}%)
+        {tr("Tienes {owned} de {total} cartas ({v}%)", { owned: row.owned, total: row.total, v: Math.round((row.owned / row.total) * 100) })}
       </Text>
       <Bar t={t} owned={row.owned} total={row.total} />
       <Text style={{ color: t.muted, fontSize: 13 }}>
-        {missing === 0 ? "¡Set completo!" : `Te faltan ${missing}; completarlo costaría unos ${money(row.missing_value)}.`}
+        {missing === 0 ? tr("¡Set completo!") : tr("Te faltan {missing}; completarlo costaría unos {v}.", { missing, v: money(row.missing_value) })}
       </Text>
     </View>
   );
@@ -60,7 +61,7 @@ function SetRow({ t, r }: { t: Theme; r: Row }) {
         </View>
         <Bar t={t} owned={r.owned} total={r.total} />
         <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>
-          {r.game_name} · {r.owned === r.total ? "completo" : `faltan ${r.total - r.owned} (${money(r.missing_value, { compact: true })})`}
+          {r.game_name} · {r.owned === r.total ? tr("completo") : tr("faltan {v} ({v2})", { v: r.total - r.owned, v2: money(r.missing_value, { compact: true }) })}
         </Text>
       </View>
     </Link>
@@ -88,11 +89,11 @@ export function SetProgressList({ t, refreshKey, panel, portfolio = "all" }: {
     return (
       <View style={{ flex: 1, minHeight: 280, backgroundColor: t.card, borderColor: t.borderStrong, borderWidth: 1, borderRadius: 18, padding: 14, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "baseline" }}>
-          <Text style={[title, { color: t.accent, flex: 1 }]}>Tus sets</Text>
-          {rows.length > 0 && <Text style={{ color: t.muted, fontSize: 12 }}>{rows.length} {rows.length === 1 ? "set" : "sets"}</Text>}
+          <Text style={[title, { color: t.accent, flex: 1 }]}>{tr("Tus sets")}</Text>
+          {rows.length > 0 && <Text style={{ color: t.muted, fontSize: 12 }}>{trn(rows.length, "{n} set", "{n} sets")}</Text>}
         </View>
         {rows.length === 0 ? (
-          <Text style={{ color: t.muted, fontSize: 13 }}>Cuando agregues cartas verás aquí cuánto llevas de cada set y cuánto te falta.</Text>
+          <Text style={{ color: t.muted, fontSize: 13 }}>{tr("Cuando agregues cartas verás aquí cuánto llevas de cada set y cuánto te falta.")}</Text>
         ) : (
           // La lista no estira la fila: ocupa el alto del recuadro de al lado y se recorre por dentro.
           <View style={{ flex: 1 }}>
@@ -109,11 +110,11 @@ export function SetProgressList({ t, refreshKey, panel, portfolio = "all" }: {
   const shown = all ? sorted : sorted.slice(0, 4);
   return (
     <View style={{ gap: 8 }}>
-      <Text style={title}>Tus sets</Text>
+      <Text style={title}>{tr("Tus sets")}</Text>
       {shown.map((r) => <SetRow key={r.set_id} t={t} r={r} />)}
       {rows.length > 4 && (
         <Text onPress={() => setAll((v) => !v)} style={{ color: t.accent, fontSize: 14 }}>
-          {all ? "Ver menos" : `Ver los ${rows.length} sets`}
+          {all ? tr("Ver menos") : tr("Ver los {length} sets", { length: rows.length })}
         </Text>
       )}
     </View>

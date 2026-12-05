@@ -7,9 +7,10 @@ import { Button, Field, Notice, Section } from "@/components/form";
 import { api } from "@/lib/api";
 import { useTheme } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
+import { tr } from "@/lib/i18n";
 
 export default function Olvide() {
-  usePageTitle("Olvidé mi contraseña");
+  usePageTitle(tr("Olvidé mi contraseña"));
   const t = useTheme();
   const params = useLocalSearchParams<{ email?: string }>();
   const [email, setEmail] = useState(typeof params.email === "string" ? params.email : "");
@@ -17,13 +18,13 @@ export default function Olvide() {
   const [busy, setBusy] = useState(false);
 
   const send = async () => {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setMsg({ ok: false, text: "Escribe un correo válido." });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setMsg({ ok: false, text: tr("Escribe un correo válido.") });
     setBusy(true);
     try {
       await api.forgotPassword(email.trim());
-      setMsg({ ok: true, text: `Si ${email.trim()} tiene cuenta, en unos minutos te llega un correo con el link. Revisa también spam.` });
+      setMsg({ ok: true, text: tr("Si {v} tiene cuenta, en unos minutos te llega un correo con el link. Revisa también spam.", { v: email.trim() }) });
     } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message || "No se pudo mandar el correo." });
+      setMsg({ ok: false, text: (e as Error).message || tr("No se pudo mandar el correo.") });
     } finally {
       setBusy(false);
     }
@@ -31,18 +32,18 @@ export default function Olvide() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14, maxWidth: 480, width: "100%", alignSelf: "center" }}>
-      <Stack.Screen options={{ title: "Olvidé mi contraseña" }} />
+      <Stack.Screen options={{ title: tr("Olvidé mi contraseña") }} />
       <Head><meta name="robots" content="noindex" /></Head>
-      <Section t={t} title="¿Olvidaste tu contraseña?" desc="Escribe el correo de tu cuenta y te mandamos un link para elegir una nueva. Sirve una vez y vence en 24 horas.">
+      <Section t={t} title={tr("¿Olvidaste tu contraseña?")} desc={tr("Escribe el correo de tu cuenta y te mandamos un link para elegir una nueva. Sirve una vez y vence en 24 horas.")}>
         <Field
-          t={t} label="Correo" value={email} onChangeText={setEmail} onSubmitEditing={send}
+          t={t} label={tr("Correo")} value={email} onChangeText={setEmail} onSubmitEditing={send}
           autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" inputMode="email"
         />
         <Notice t={t} msg={msg} />
-        <Button t={t} label="Mandar link" onPress={send} busy={busy} />
+        <Button t={t} label={tr("Mandar link")} onPress={send} busy={busy} />
       </Section>
       <Text style={{ color: t.muted, fontSize: 13, textAlign: "center" }}>
-        ¿No llega? Escríbenos desde <Link href="/ayuda" style={{ color: t.accent, textDecorationLine: "underline" }}>Ayuda</Link>.
+        {tr("¿No llega? Escríbenos desde")} <Link href="/ayuda" style={{ color: t.accent, textDecorationLine: "underline" }}>{tr("Ayuda")}</Link>.
       </Text>
     </ScrollView>
   );

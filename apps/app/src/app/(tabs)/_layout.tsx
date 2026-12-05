@@ -5,6 +5,7 @@ import { CurrencyToggle } from "@/components/currency-toggle";
 import { ThemePicker } from "@/components/theme-picker";
 import { AccountMenu, Logo, useIsWide } from "@/components/top-nav";
 import { useTheme } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 export default function TabsLayout() {
   const t = useTheme();
@@ -31,10 +32,10 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: t.screen },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "Inicio", headerTitle: () => <Logo t={t} size={19} /> }} />
-      <Tabs.Screen name="explorar" options={{ title: "Explorar" }} />
-      <Tabs.Screen name="buscar" options={{ title: "Buscar" }} />
-      <Tabs.Screen name="portafolio" options={{ title: "Portafolio" }} />
+      <Tabs.Screen name="index" options={{ title: tr("Inicio"), headerTitle: () => <Logo t={t} size={19} /> }} />
+      <Tabs.Screen name="explorar" options={{ title: tr("Explorar") }} />
+      <Tabs.Screen name="buscar" options={{ title: tr("Buscar") }} />
+      <Tabs.Screen name="portafolio" options={{ title: tr("Portafolio") }} />
     </Tabs>
   );
 }

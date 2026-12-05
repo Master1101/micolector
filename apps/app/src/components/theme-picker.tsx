@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View, type ViewStyle } from "react-native";
 import { PaletteIcon } from "@/components/icons";
 import { THEME_LIST, sheetStyle, useThemeChoice, type Theme } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 const isHovered = (state: object) => !!(state as { hovered?: boolean }).hovered;
 
@@ -28,7 +29,7 @@ export function ThemePicker({ t }: { t: Theme }) {
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel="Cambiar tema"
+        accessibilityLabel={tr("Cambiar tema")}
         style={(st) => ({ padding: 6, borderRadius: 999, marginRight: 10, backgroundColor: isHovered(st) ? t.raised : "transparent" })}
       >
         <PaletteIcon color={t.muted} size={20} />
@@ -39,7 +40,7 @@ export function ThemePicker({ t }: { t: Theme }) {
             onPress={() => {}}
             style={{ width: "100%", maxWidth: 380, maxHeight: "90%", ...sheetStyle(t), borderRadius: 20, borderWidth: 1, borderColor: t.border, paddingVertical: 16 }}
           >
-            <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18, paddingHorizontal: 18, marginBottom: 8 }}>Tema</Text>
+            <Text style={{ color: t.text, fontFamily: t.display, fontSize: 18, paddingHorizontal: 18, marginBottom: 8 }}>{tr("Tema")}</Text>
             <ScrollView>
               <View accessibilityRole="radiogroup">
                 {THEME_LIST.map((th) => {

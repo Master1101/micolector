@@ -14,6 +14,7 @@ import { useCurrency, useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
 import { variantWords } from "@/lib/ebay-variant";
 import { usePageTitle } from "@/lib/page-title";
+import { locale, tr, trn } from "@/lib/i18n";
 
 export default function CardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -44,7 +45,7 @@ export default function CardScreen() {
   const main = raw.find((p) => p.market !== null) ?? raw.find((p) => p.low !== null) ?? raw[0];
   const mainListed = isListed(main);
   const mainPrice = main ? priceOf(main) : null;
-  const updated = main?.updated_at ? new Date(main.updated_at).toLocaleDateString("es-MX", { dateStyle: "medium" }) : null;
+  const updated = main?.updated_at ? new Date(main.updated_at).toLocaleDateString(locale(), { dateStyle: "medium" }) : null;
 
   return (
     <ScrollView contentContainerStyle={s.page}>
@@ -56,7 +57,7 @@ export default function CardScreen() {
         ),
       }} />
       <Breadcrumbs t={t} items={[
-        { label: "Inicio", href: "/" },
+        { label: tr("Inicio"), href: "/" },
         { label: card.game_name, href: `/buscar?game=${card.game_id}` },
         { label: card.set_name, href: `/set/${card.set_id}` },
         { label: card.name },
@@ -75,19 +76,19 @@ export default function CardScreen() {
           </Text>
 
           {raw.length > 0 && <View style={s.priceBox}>
-            <Text style={s.label}>{mainListed ? "Precio listado" : "Precio actual"}</Text>
+            <Text style={s.label}>{mainListed ? tr("Precio listado") : tr("Precio actual")}</Text>
             <Text style={[s.bigPrice, mainListed && { color: t.gold }]}>{mainListed ? `⚠ ${money(mainPrice)}` : money(mainPrice)}</Text>
             {main && main.sub_type !== "Normal" && <Text style={s.muted}>{main.sub_type}</Text>}
             {main?.change_pct != null && main.market_prev != null && (
               <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
                 <ChangeBadge t={t} value={main.change_pct} />
-                <Text style={s.small}>vs. semana pasada ({money(main.market_prev)})</Text>
+                <Text style={s.small}>{tr("vs. semana pasada ({v})", { v: money(main.market_prev) })}</Text>
               </View>
             )}
             {mainListed && (
               <View style={s.listedNote} accessibilityRole="alert">
                 <Text style={[s.small, { color: t.gold, fontSize: 13 }]}>
-                  ⚠ Aún no hay ventas de esta carta, pero está listada en {money(mainPrice)}. Es el precio más bajo al que se ofrece hoy; puede cambiar cuando se venda.
+                  {tr("⚠ Aún no hay ventas de esta carta, pero está listada en {v}. Es el precio más bajo al que se ofrece hoy; puede cambiar cuando se venda.", { v: money(mainPrice) })}
                 </Text>
               </View>
             )}
@@ -97,28 +98,28 @@ export default function CardScreen() {
             langs={JP_ONLY_GAMES.has(card.game_id) ? ["jp"] : JP_GAMES.has(card.game_id) ? ["en", "jp"] : ["en"]} />
           {stacked && <GradedBox t={t} card={card} />}
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={mainPrice} />
-          {card.extended?.jp_name && <Text style={s.small}>Nombre japonés: {card.extended.jp_name}</Text>}
-          {updated && <Text style={s.small}>Actualizado: {updated} · {mainListed ? "precio de listado" : "precio de mercado"} en USD{currency === "MXN" && rate ? `, convertido a $${rate.toFixed(2)} MXN por dólar` : ""}</Text>}
+          {card.extended?.jp_name && <Text style={s.small}>{tr("Nombre japonés: {jp_name}", { jp_name: card.extended.jp_name })}</Text>}
+          {updated && <Text style={s.small}>{tr("Actualizado: {updated} · {v} en USD{v2}", { updated, v: mainListed ? tr("precio de listado") : tr("precio de mercado"), v2: rate ? tr(", convertido a {rate} {currency} por dólar", { rate: formatRate(rate), currency }) : "" })}</Text>}
         </View>
       </View>
 
       {raw.length > 0 && (
         <View style={s.section}>
-          <Text style={s.h2}>Precio por variante</Text>
+          <Text style={s.h2}>{tr("Precio por variante")}</Text>
           <View style={[s.tr, s.th]}>
-            <Text style={[s.td, s.tdName, s.thText]}>Variante</Text>
-            <Text style={[s.td, s.thText]}>Mercado</Text>
+            <Text style={[s.td, s.tdName, s.thText]}>{tr("Variante")}</Text>
+            <Text style={[s.td, s.thText]}>{tr("Mercado")}</Text>
           </View>
           {raw.map((p) => (
             <View key={p.sub_type + p.source} style={s.tr}>
               <Text style={[s.td, s.tdName]}>{p.sub_type}</Text>
               <Text style={[s.td, { fontWeight: "700" }, isListed(p) && { color: t.gold }]}
-                accessibilityLabel={isListed(p) ? `${money(priceOf(p))}, sin ventas, precio de listado` : undefined}>
+                accessibilityLabel={isListed(p) ? tr("{v}, sin ventas, precio de listado", { v: money(priceOf(p)) }) : undefined}>
                 {isListed(p) ? `⚠ ${money(priceOf(p))}` : money(priceOf(p))}
               </Text>
             </View>
           ))}
-          {raw.some(isListed) && <Text style={s.small}>⚠ Sin ventas todavía: se muestra el precio al que está listada.</Text>}
+          {raw.some(isListed) && <Text style={s.small}>{tr("⚠ Sin ventas todavía: se muestra el precio al que está listada.")}</Text>}
         </View>
       )}
 
@@ -128,7 +129,7 @@ export default function CardScreen() {
 
       {card.extended?.source_url && (
         <Pressable onPress={() => Linking.openURL(card.extended.source_url)} style={s.link}>
-          <Text style={{ color: t.accent }}>Ver en la lista oficial de cartas ↗</Text>
+          <Text style={{ color: t.accent }}>{tr("Ver en la lista oficial de cartas ↗")}</Text>
         </Pressable>
       )}
     </ScrollView>
@@ -145,7 +146,7 @@ function SalesBox({ t, card, langs }: { t: Theme; card: Card; langs: ("en" | "jp
   const s = useMemo(() => styles(t), [t]);
   return (
     <View style={s.priceBox}>
-      <Text style={s.label}>Últimas ventas</Text>
+      <Text style={s.label}>{tr("Últimas ventas")}</Text>
       <View style={s.salesCols}>
         {langs.map((lang) => <SalesColumn key={lang} t={t} card={card} lang={lang} titled={langs.length > 1} />)}
       </View>
@@ -165,11 +166,11 @@ function SalesColumn({ t, card, lang, titled }: { t: Theme; card: Card; lang: "e
   const jp = lang === "jp";
   return (
     <View style={s.salesCol}>
-      {titled && <Text style={s.colTitle}>{jp ? "Versión japonesa" : "Versión en inglés"}</Text>}
+      {titled && <Text style={s.colTitle}>{jp ? tr("Versión japonesa") : tr("Versión en inglés")}</Text>}
       {ebay?.status === "ok" && ebay.avg != null ? (
         <>
           <Text style={s.midPrice}>{money(ebay.sales[0]?.price ?? ebay.avg)}</Text>
-          <Text style={s.small}>{ebay.sales[0] ? `Última venta${ebay.sales[0].date ? `, ${ebay.sales[0].date}` : ""}` : "Precio de las últimas ventas"}, sin certificadas ni lotes{ebay.fetched_at ? `, revisado el ${new Date(ebay.fetched_at).toLocaleDateString("es-MX", { dateStyle: "medium" })}` : ""}</Text>
+          <Text style={s.small}>{tr("{v}, sin certificadas ni lotes{v2}", { v: ebay.sales[0] ? tr("Última venta{v}", { v: ebay.sales[0].date ? `, ${ebay.sales[0].date}` : "" }) : tr("Precio de las últimas ventas"), v2: ebay.fetched_at ? tr(", revisado el {v}", { v: new Date(ebay.fetched_at).toLocaleDateString(locale(), { dateStyle: "medium" }) }) : "" })}</Text>
           {ebay.sales.map((sale, i) => (
             <Text key={i} style={s.small} numberOfLines={1}>
               {money(sale.price)}{sale.date ? ` · ${sale.date}` : ""} · {sale.title}
@@ -179,12 +180,12 @@ function SalesColumn({ t, card, lang, titled }: { t: Theme; card: Card; lang: "e
       ) : (
         <Text style={s.small}>
           {ebay?.status === "none"
-            ? `No encontramos ventas recientes de esta carta${jp ? " en japonés" : ""}.`
-            : "Estamos juntando las ventas recientes de esta carta. Mientras, revisa la búsqueda:"}
+            ? tr("No encontramos ventas recientes de esta carta{v}.", { v: jp ? tr(" en japonés") : "" })
+            : tr("Estamos juntando las ventas recientes de esta carta. Mientras, revisa la búsqueda:")}
         </Text>
       )}
       <Pressable onPress={() => Linking.openURL(ebayUrl(card, true, lang))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
-        <Text style={s.outText}>Ver vendidas ↗</Text>
+        <Text style={s.outText}>{tr("Ver vendidas ↗")}</Text>
       </Pressable>
     </View>
   );
@@ -202,10 +203,10 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
   const lang = data?.lang ?? (JP_ONLY_GAMES.has(card.game_id) ? "jp" : "en");
   const priced = data?.grades.filter((g) => g.status === "ok" && g.avg != null) ?? [];
   const psa10 = data?.grades.find((g) => g.grade === "psa10");
-  const searchable = ["PSA 10", "PSA 9"].filter((label) => !priced.some((g) => g.label === label));
+  const searchable = [tr("PSA 10"), tr("PSA 9")].filter((label) => !priced.some((g) => g.label === label));
   return (
     <View style={[s.priceBox, s.graded]}>
-      <Text style={s.h2}>Gradeadas (PSA)</Text>
+      <Text style={s.h2}>{tr("Gradeadas (PSA)")}</Text>
       {priced.map((g) => (
         <View key={g.grade} style={{ gap: 2, marginTop: 4 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
@@ -219,17 +220,17 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
       ))}
       <Text style={s.small}>
         {priced.length > 0
-          ? "Mediana de las últimas 3 ventas de cada grado, solo PSA."
+          ? tr("Mediana de las últimas 3 ventas de cada grado, solo PSA.")
           : psa10?.status === "none"
-            ? "No encontramos ventas recientes de esta carta en PSA 10."
-            : "Estamos juntando las ventas de PSA 10. Si guardas la carta como PSA en tu portafolio, también buscamos su grado."}
+            ? tr("No encontramos ventas recientes de esta carta en PSA 10.")
+            : tr("Estamos juntando las ventas de PSA 10. Si guardas la carta como PSA en tu portafolio, también buscamos su grado.")}
       </Text>
       {/* Botón de buscar en eBay solo para los grados que aún no tienen precio (si ya hay PSA 10, no se muestra el de PSA 10). */}
       {searchable.length > 0 && (
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
           {searchable.map((g) => (
             <Pressable key={g} onPress={() => Linking.openURL(ebayUrl(card, true, lang, g))} style={s.outButton}>
-              <Text style={s.outText}>{g} vendidas ↗</Text>
+              <Text style={s.outText}>{tr("{g} vendidas ↗", { g })}</Text>
             </Pressable>
           ))}
         </View>
@@ -256,9 +257,9 @@ function OtherVersions({ t, card }: { t: Theme; card: Card }) {
   const jp = ov.lang === "jp";
   return (
     <View style={s.section}>
-      <Text style={s.h2}>{jp ? "Versión japonesa" : "Versión en inglés"}</Text>
+      <Text style={s.h2}>{jp ? tr("Versión japonesa") : tr("Versión en inglés")}</Text>
       <Text style={s.small}>
-        {jp ? "La misma carta impresa en Japón (foto de la lista oficial japonesa). Su precio sale de las ventas recientes de la versión japonesa." : "La misma carta en su edición en inglés."}
+        {jp ? tr("La misma carta impresa en Japón (foto de la lista oficial japonesa). Su precio sale de las ventas recientes de la versión japonesa.") : tr("La misma carta en su edición en inglés.")}
       </Text>
       <View style={s.versions}>
         {ov.cards.map((c) => (
@@ -294,10 +295,10 @@ function History({ t, card, subType }: { t: Theme; card: Card; subType?: string 
   return (
     <>
       <View style={s.section}>
-        <Text style={s.h2}>Historial semanal ({subType})</Text>
+        <Text style={s.h2}>{tr("Historial semanal ({subType})", { subType: subType ?? "" })}</Text>
         {points.length >= 2 && (
           <Text style={{ color: change >= 0 ? t.up : t.down, fontWeight: "600" }}>
-            {change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)}% en {span} {span === 1 ? "semana" : "semanas"}
+            {`${change >= 0 ? "▲" : "▼"} ${Math.abs(change).toFixed(1)}% ${trn(span, "en {n} semana", "en {n} semanas")}`}
           </Text>
         )}
         <AreaChart t={t} points={chart} height={180} format={(v) => money(v)} />
@@ -305,17 +306,17 @@ function History({ t, card, subType }: { t: Theme; card: Card; subType?: string 
 
       {st && (
         <View style={s.section}>
-          <Text style={s.h2}>Indicadores de inversión</Text>
+          <Text style={s.h2}>{tr("Indicadores de inversión")}</Text>
           <View style={s.stats}>
-            <Stat t={t} label="Rendimiento 1 semana" value={pct(st.ret_1w)} tone={st.ret_1w} />
-            <Stat t={t} label="Rendimiento 4 semanas" value={pct(st.ret_4w)} tone={st.ret_4w} />
-            <Stat t={t} label="Rendimiento 8 semanas" value={pct(st.ret_8w)} tone={st.ret_8w} />
-            <Stat t={t} label="Promedio 8 semanas" value={money(st.avg_8w)} />
-            <Stat t={t} label="Precio vs. promedio" value={pct(st.vs_avg)} tone={st.vs_avg} />
-            <Stat t={t} label="Volatilidad semanal" value={st.vol === null ? null : `${st.vol.toFixed(1)}% · ${volLabel(st.vol)}`} />
+            <Stat t={t} label={tr("Rendimiento 1 semana")} value={pct(st.ret_1w)} tone={st.ret_1w} />
+            <Stat t={t} label={tr("Rendimiento 4 semanas")} value={pct(st.ret_4w)} tone={st.ret_4w} />
+            <Stat t={t} label={tr("Rendimiento 8 semanas")} value={pct(st.ret_8w)} tone={st.ret_8w} />
+            <Stat t={t} label={tr("Promedio 8 semanas")} value={money(st.avg_8w)} />
+            <Stat t={t} label={tr("Precio vs. promedio")} value={pct(st.vs_avg)} tone={st.vs_avg} />
+            <Stat t={t} label={tr("Volatilidad semanal")} value={st.vol === null ? null : `${st.vol.toFixed(1)}% · ${volLabel(st.vol)}`} />
           </View>
           <Text style={s.small}>
-            Volatilidad = cuánto se mueve el precio cada semana en promedio. Debajo de su promedio puede ser buena entrada si la carta es estable.
+            {tr("Volatilidad = cuánto se mueve el precio cada semana en promedio. Debajo de su promedio puede ser buena entrada si la carta es estable.")}
           </Text>
         </View>
       )}
@@ -324,8 +325,13 @@ function History({ t, card, subType }: { t: Theme; card: Card; subType?: string 
   );
 }
 
+/** Tipo de cambio legible: 17.85, 1,452.30, 0.92. */
+function formatRate(r: number) {
+  return r.toLocaleString(locale(), { maximumFractionDigits: r >= 100 ? 0 : r >= 1 ? 2 : 4 });
+}
+
 function volLabel(v: number) {
-  return v < 3 ? "baja" : v < 10 ? "media" : "alta";
+  return v < 3 ? tr("baja") : v < 10 ? tr("media") : tr("alta");
 }
 
 function Stat({ t, label, value, tone }: { t: Theme; label: string; value: string | null; tone?: number | null }) {

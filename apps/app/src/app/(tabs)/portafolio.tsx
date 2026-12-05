@@ -19,9 +19,10 @@ import { useMoney } from "@/lib/currency";
 import { usePortfolios } from "@/lib/portfolios";
 import { useTheme, type Theme, holoFill } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
+import { tr, trn } from "@/lib/i18n";
 
 export default function PortfolioScreen() {
-  usePageTitle("Mi portafolio");
+  usePageTitle(tr("Mi portafolio"));
   const t = useTheme();
   const { user, ready } = useAuth();
   if (!ready) return <ActivityIndicator style={{ marginTop: 32 }} color={t.accent} />;
@@ -41,14 +42,14 @@ function AuthForm({ t }: { t: Theme }) {
   const [showPass, setShowPass] = useState(false);
 
   const submit = async () => {
-    if (!email.trim() || !password) { setError("Escribe tu correo y tu contraseña."); return; }
+    if (!email.trim() || !password) { setError(tr("Escribe tu correo y tu contraseña.")); return; }
     setBusy(true);
     setError(null);
     try {
       if (mode === "login") await login(email, password);
       else await register(email, password, name || undefined);
     } catch (e) {
-      setError((e as Error).message || "No se pudo continuar.");
+      setError((e as Error).message || tr("No se pudo continuar."));
     } finally {
       setBusy(false);
     }
@@ -57,40 +58,40 @@ function AuthForm({ t }: { t: Theme }) {
   return (
     <View style={[s.screen, { paddingHorizontal: 16 }]}>
       <View style={s.authCard}>
-        <Text style={s.title}>{mode === "register" ? "Crea tu cuenta" : "Inicia sesión"}</Text>
-        <Text style={s.muted}>Guarda tus cartas y producto sellado, y mira cuánto vale tu colección cada semana.</Text>
+        <Text style={s.title}>{mode === "register" ? tr("Crea tu cuenta") : tr("Inicia sesión")}</Text>
+        <Text style={s.muted}>{tr("Guarda tus cartas y producto sellado, y mira cuánto vale tu colección cada semana.")}</Text>
         {mode === "register" && (
-          <TextInput style={s.input} placeholder="Tu nombre (opcional)" placeholderTextColor={t.muted} value={name} onChangeText={setName} />
+          <TextInput style={s.input} placeholder={tr("Tu nombre (opcional)")} placeholderTextColor={t.muted} value={name} onChangeText={setName} />
         )}
         <TextInput
-          style={s.input} placeholder="Correo" placeholderTextColor={t.muted} value={email} onChangeText={setEmail}
+          style={s.input} placeholder={tr("Correo")} placeholderTextColor={t.muted} value={email} onChangeText={setEmail}
           autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" inputMode="email"
         />
         <View>
           <TextInput
-            style={[s.input, { paddingRight: 84 }]} placeholder={mode === "register" ? "Contraseña (8 o más caracteres)" : "Contraseña"}
+            style={[s.input, { paddingRight: 84 }]} placeholder={mode === "register" ? tr("Contraseña (8 o más caracteres)") : tr("Contraseña")}
             placeholderTextColor={t.muted} value={password} onChangeText={setPassword} secureTextEntry={!showPass}
             autoComplete={mode === "register" ? "new-password" : "current-password"} onSubmitEditing={submit}
           />
-          <Pressable onPress={() => setShowPass((v) => !v)} hitSlop={8} style={s.showPass} accessibilityLabel={showPass ? "Ocultar contraseña" : "Mostrar contraseña"}>
-            <Text style={{ color: t.accent, fontSize: 13, fontWeight: "600" }}>{showPass ? "Ocultar" : "Mostrar"}</Text>
+          <Pressable onPress={() => setShowPass((v) => !v)} hitSlop={8} style={s.showPass} accessibilityLabel={showPass ? tr("Ocultar contraseña") : tr("Mostrar contraseña")}>
+            <Text style={{ color: t.accent, fontSize: 13, fontWeight: "600" }}>{showPass ? tr("Ocultar") : tr("Mostrar")}</Text>
           </Pressable>
         </View>
         {error && <Text style={{ color: t.down }}>{error}</Text>}
         {mode === "login" && (
-          <Link href={{ pathname: "/olvide", params: email ? { email } : {} }} style={[s.muted, { color: t.accent, fontSize: 13 }]}>¿Olvidaste tu contraseña?</Link>
+          <Link href={{ pathname: "/olvide", params: email ? { email } : {} }} style={[s.muted, { color: t.accent, fontSize: 13 }]}>{tr("¿Olvidaste tu contraseña?")}</Link>
         )}
         {mode === "register" && (
           <Text style={[s.muted, { fontSize: 12 }]}>
-            Al crear tu cuenta aceptas los <Link href="/terminos" style={{ color: t.accent, textDecorationLine: "underline" }}>Términos de uso</Link> y el{" "}
-            <Link href="/privacidad" style={{ color: t.accent, textDecorationLine: "underline" }}>Aviso de privacidad</Link>.
+            {tr("Al crear tu cuenta aceptas los")} <Link href="/terminos" style={{ color: t.accent, textDecorationLine: "underline" }}>{tr("Términos de uso")}</Link> {tr("y el")}{" "}
+            <Link href="/privacidad" style={{ color: t.accent, textDecorationLine: "underline" }}>{tr("Aviso de privacidad")}</Link>.
           </Text>
         )}
         <Pressable onPress={submit} disabled={busy} style={[s.primary, busy && { opacity: 0.6 }]}>
-          <Text style={s.primaryText}>{busy ? "Un momento…" : mode === "register" ? "Crear cuenta" : "Entrar"}</Text>
+          <Text style={s.primaryText}>{busy ? tr("Un momento…") : mode === "register" ? tr("Crear cuenta") : tr("Entrar")}</Text>
         </Pressable>
         <Pressable onPress={() => { setMode(mode === "login" ? "register" : "login"); setError(null); }}>
-          <Text style={s.link}>{mode === "login" ? "¿No tienes cuenta? Créala aquí" : "¿Ya tienes cuenta? Inicia sesión"}</Text>
+          <Text style={s.link}>{mode === "login" ? tr("¿No tienes cuenta? Créala aquí") : tr("¿Ya tienes cuenta? Inicia sesión")}</Text>
         </Pressable>
       </View>
     </View>
@@ -176,7 +177,7 @@ function PortfolioView({ t }: { t: Theme }) {
   const filtering = extras > 0 || !!filter.q?.trim();
   const clear = () => setFilter((f) => ({ sort: f.sort }));
   const clearLink = (
-    <Pressable onPress={clear}><Text style={[s.link, { fontSize: 13 }]}>Limpiar filtros</Text></Pressable>
+    <Pressable onPress={clear}><Text style={[s.link, { fontSize: 13 }]}>{tr("Limpiar filtros")}</Text></Pressable>
   );
 
   const toggle = (id: number) => setSelected((prev) => {
@@ -194,7 +195,7 @@ function PortfolioView({ t }: { t: Theme }) {
   const selectAll = () => setSelected(allShown ? new Set() : new Set(items.map((i) => i.id)));
   const chosen = all.filter((i) => selected.has(i.id));
   const chosenPieces = chosen.reduce((a, i) => a + i.quantity, 0);
-  const plural = (n: number) => (n === 1 ? "1 carta" : `${n} cartas`);
+  const plural = (n: number) => trn(n, "{n} carta", "{n} cartas");
 
   const afterBulk = (msg: string) => {
     stopSelecting();
@@ -204,37 +205,37 @@ function PortfolioView({ t }: { t: Theme }) {
   const moveOrCopy = async (target: PortfolioSummary, copy: boolean) => {
     try {
       await api.moveItems([...selected], target.id, copy);
-      afterBulk(`${copy ? "Copiaste" : "Moviste"} ${plural(chosen.length)} a ${target.name}.`);
+      afterBulk(copy ? tr("Copiaste {what} a {name}.", { what: plural(chosen.length), name: target.name }) : tr("Moviste {what} a {name}.", { what: plural(chosen.length), name: target.name }));
     } catch (e) {
       setError((e as Error).message);
     }
   };
 
   const title = current === "all"
-    ? several ? "Valor de todos tus portafolios" : "Valor de tu portafolio"
-    : `Valor de ${active?.name ?? "este portafolio"}`;
+    ? several ? tr("Valor de todos tus portafolios") : tr("Valor de tu portafolio")
+    : tr("Valor de {v}", { v: active?.name ?? tr("este portafolio") });
 
   // Selector de portafolio: "Todos" + uno por portafolio + crear. Con uno solo, solo se ofrece crear otro.
   const switcher = portfolios ? (
     <View style={{ gap: 8 }}>
       <ChipRail t={t}>
         {several && (
-          <PortfolioChip t={t} label="Todos" sub={money(portfolios.reduce((a, p) => a + p.value, 0), { compact: true })}
+          <PortfolioChip t={t} label={tr("Todos")} sub={money(portfolios.reduce((a, p) => a + p.value, 0), { compact: true })}
             active={current === "all"} onPress={() => switchTo("all")} />
         )}
         {portfolios.map((p) => (
           <PortfolioChip key={p.id} t={t} label={p.name} sub={`${p.cards} · ${money(p.value, { compact: true })}`}
             active={current === p.id || (!several && current === "all")} onPress={() => switchTo(p.id)} />
         ))}
-        <Pressable onPress={() => setDialog("new")} style={s.newChip} accessibilityLabel="Crear portafolio nuevo">
-          <Text style={{ color: t.accent, fontWeight: "700", fontSize: 13 }}>＋ Nuevo portafolio</Text>
+        <Pressable onPress={() => setDialog("new")} style={s.newChip} accessibilityLabel={tr("Crear portafolio nuevo")}>
+          <Text style={{ color: t.accent, fontWeight: "700", fontSize: 13 }}>{tr("＋ Nuevo portafolio")}</Text>
         </Pressable>
       </ChipRail>
       {active && (
         <View style={{ flexDirection: "row", gap: 16 }}>
-          <Pressable onPress={() => setDialog("rename")}><Text style={s.smallLink}>Cambiar nombre</Text></Pressable>
+          <Pressable onPress={() => setDialog("rename")}><Text style={s.smallLink}>{tr("Cambiar nombre")}</Text></Pressable>
           {several && <Pressable onPress={() => { setMoveTo(portfolios.find((p) => p.id !== active.id)?.id ?? null); setDialog("delete"); }}>
-            <Text style={[s.smallLink, { color: t.down }]}>Borrar portafolio</Text>
+            <Text style={[s.smallLink, { color: t.down }]}>{tr("Borrar portafolio")}</Text>
           </Pressable>}
         </View>
       )}
@@ -248,20 +249,20 @@ function PortfolioView({ t }: { t: Theme }) {
       <Text style={s.big}>{sum ? money(sum.value) : "—"}</Text>
       <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
         <Text style={{ color: sum?.change_pct == null ? t.muted : sum.change_pct >= 0 ? t.up : t.down, fontWeight: "600" }}>
-          {pct(sum?.change_pct) ?? "—"} <Text style={s.muted}>vs. semana pasada</Text>
+          {pct(sum?.change_pct) ?? "—"} <Text style={s.muted}>{tr("vs. semana pasada")}</Text>
         </Text>
-        <Text style={s.muted}>{sum ? `${sum.cards} ${sum.cards === 1 ? "pieza" : "piezas"} · ${sum.items} distintas` : ""}</Text>
+        <Text style={s.muted}>{sum ? `${trn(sum.cards, "{n} pieza", "{n} piezas")} · ${tr("{items} distintas", { items: sum.items })}` : ""}</Text>
       </View>
       {!!data?.items.length && history && (
         <View style={{ marginTop: 10, gap: 4 }}>
-          <Text style={s.kicker}>Cómo ha cambiado su valor</Text>
+          <Text style={s.kicker}>{tr("Cómo ha cambiado su valor")}</Text>
           <AreaChart
             t={t}
             points={history.points.map((p) => ({ label: weekLabel(p.week), value: p.value }))}
             height={wide ? 170 : 140}
             format={(v) => money(v, { compact: true })}
           />
-          <Text style={[s.muted, { fontSize: 11 }]}>Lo que tienes hoy, valuado con el precio de cada semana.</Text>
+          <Text style={[s.muted, { fontSize: 11 }]}>{tr("Lo que tienes hoy, valuado con el precio de cada semana.")}</Text>
         </View>
       )}
     </View>
@@ -270,7 +271,7 @@ function PortfolioView({ t }: { t: Theme }) {
   const search = (
     <TextInput
       style={s.search}
-      placeholder="Busca en tu portafolio por nombre, set o número…"
+      placeholder={tr("Busca en tu portafolio por nombre, set o número…")}
       placeholderTextColor={t.muted}
       value={filter.q ?? ""}
       onChangeText={(q) => update({ q })}
@@ -282,22 +283,22 @@ function PortfolioView({ t }: { t: Theme }) {
     <>
       {!!data?.items.length && (
         <Pressable onPress={() => (selecting ? stopSelecting() : startSelecting())} style={[s.button, selecting && s.buttonOn]}>
-          <Text style={[s.buttonText, selecting && { color: t.accentText }]}>{selecting ? "Terminar" : "Seleccionar"}</Text>
+          <Text style={[s.buttonText, selecting && { color: t.accentText }]}>{selecting ? tr("Terminar") : tr("Seleccionar")}</Text>
         </Pressable>
       )}
       {Platform.OS === "web" && !!data?.items.length && (
-        <Pressable onPress={() => downloadCsv(all, active?.name)} style={s.button} accessibilityLabel="Descargar portafolio en CSV">
+        <Pressable onPress={() => downloadCsv(all, active?.name)} style={s.button} accessibilityLabel={tr("Descargar portafolio en CSV")}>
           <Text style={s.buttonText}>CSV</Text>
         </Pressable>
       )}
-      <Pressable onPress={() => router.push("/lote")} style={s.button}><Text style={s.buttonText}>＋ En lote</Text></Pressable>
+      <Pressable onPress={() => router.push("/lote")} style={s.button}><Text style={s.buttonText}>{tr("＋ En lote")}</Text></Pressable>
       <ViewToggle t={t} view={view} onChange={(v) => { setViewMode(v); saveViewMode(v); }} />
     </>
   );
 
   const count = data?.items.length ? (
     <Text style={s.muted}>
-      {filtering ? `${items.length} de ${all.length} cartas y productos` : `${all.length} cartas y productos`}
+      {filtering ? tr("{length} de {length2} cartas y productos", { length: items.length, length2: all.length }) : tr("{length} cartas y productos", { length: all.length })}
     </Text>
   ) : null;
 
@@ -306,7 +307,7 @@ function PortfolioView({ t }: { t: Theme }) {
       {error && <Text style={{ color: t.down }}>{error}</Text>}
       {selecting && (
         <Text style={s.hint}>
-          Toca las cartas para elegirlas (se pintan de lavanda). Con − y + cambias cuántas tienes. Abajo: mover, copiar o quitar.
+          {tr("Toca las cartas para elegirlas (se pintan de lavanda). Con − y + cambias cuántas tienes. Abajo: mover, copiar o quitar.")}
         </Text>
       )}
     </>
@@ -337,13 +338,13 @@ function PortfolioView({ t }: { t: Theme }) {
       <SetProgressList t={t} refreshKey={loads} portfolio={current} />
       {!!data?.items.length && <>
         {search}
-        <ChipRail t={t} label="Tipo:"><KindChips t={t} f={filter} onChange={update} /></ChipRail>
-        <ChipRail t={t} label="Ordenar:"><SortChips t={t} f={filter} onChange={update} /></ChipRail>
+        <ChipRail t={t} label={tr("Tipo:")}><KindChips t={t} f={filter} onChange={update} /></ChipRail>
+        <ChipRail t={t} label={tr("Ordenar:")}><SortChips t={t} f={filter} onChange={update} /></ChipRail>
       </>}
       <View style={s.toolbar}>
         {!!data?.items.length && (
           <Pressable onPress={() => setShowFilters((v) => !v)} style={s.button}>
-            <Text style={s.buttonText}>{showFilters ? "Ocultar filtros" : "Más filtros"}{extras ? ` (${extras})` : ""}</Text>
+            <Text style={s.buttonText}>{showFilters ? tr("Ocultar filtros") : tr("Más filtros")}{extras ? ` (${extras})` : ""}</Text>
           </Pressable>
         )}
         {filtering && clearLink}
@@ -359,12 +360,12 @@ function PortfolioView({ t }: { t: Theme }) {
   const sidebar = data?.items.length ? (
     <>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={s.sideTitle}>Filtros{extras ? ` (${extras})` : ""}</Text>
+        <Text style={s.sideTitle}>{tr("Filtros{v}", { v: extras ? ` (${extras})` : "" })}</Text>
         {filtering && clearLink}
       </View>
-      <Text style={s.sideLabel}>Tipo</Text>
+      <Text style={s.sideLabel}>{tr("Tipo")}</Text>
       <View style={s.wrap}><KindChips t={t} f={filter} onChange={update} /></View>
-      <Text style={s.sideLabel}>Ordenar</Text>
+      <Text style={s.sideLabel}>{tr("Ordenar")}</Text>
       <View style={s.wrap}><SortChips t={t} f={filter} onChange={update} /></View>
       <View style={s.divider} />
       <PortfolioFilterPanel t={t} items={all} f={filter} onChange={update} sidebar />
@@ -373,11 +374,11 @@ function PortfolioView({ t }: { t: Theme }) {
 
   const stepper = (item: PortfolioItem) => (
     <View style={s.stepper}>
-      <Pressable onPress={() => changeQty(item, item.quantity - 1)} style={s.step} accessibilityLabel={item.quantity === 1 ? "Quitar del portafolio" : "Quitar uno"}>
+      <Pressable onPress={() => changeQty(item, item.quantity - 1)} style={s.step} accessibilityLabel={item.quantity === 1 ? tr("Quitar del portafolio") : tr("Quitar uno")}>
         <Text style={[s.stepText, item.quantity === 1 && { color: t.down }]}>{item.quantity === 1 ? "✕" : "−"}</Text>
       </Pressable>
       <Text style={{ color: t.text, fontWeight: "700", minWidth: 24, textAlign: "center" }}>{item.quantity}</Text>
-      <Pressable onPress={() => changeQty(item, item.quantity + 1)} style={s.step} accessibilityLabel="Agregar uno">
+      <Pressable onPress={() => changeQty(item, item.quantity + 1)} style={s.step} accessibilityLabel={tr("Agregar uno")}>
         <Text style={s.stepText}>+</Text>
       </Pressable>
     </View>
@@ -391,7 +392,7 @@ function PortfolioView({ t }: { t: Theme }) {
     line1: `${item.set_name}${item.number ? ` · ${item.number}` : ""}`,
     // Viendo todos juntos, cada carta dice en qué portafolio está.
     line2: `${current === "all" && several ? `${item.portfolio_name} · ` : ""}${item.game_name} · ${item.sub_type}`,
-    price: item.market == null ? "Sin precio" : money(item.market * item.quantity),
+    price: item.market == null ? tr("Sin precio") : money(item.market * item.quantity),
     listed: item.market != null && !!item.listed,
     change: item.change_pct,
     note: item.quantity > 1 && item.market != null ? `${item.quantity} × ${money(item.market)}` : null,
@@ -406,26 +407,26 @@ function PortfolioView({ t }: { t: Theme }) {
     <ActivityIndicator style={{ margin: 24 }} color={t.accent} />
   ) : all.length ? (
     <View style={{ alignItems: "center", gap: 10, marginTop: 24 }}>
-      <Text style={s.muted}>Nada de tu portafolio coincide con estos filtros.</Text>
+      <Text style={s.muted}>{tr("Nada de tu portafolio coincide con estos filtros.")}</Text>
       {clearLink}
     </View>
   ) : active && several ? (
     <View style={{ alignItems: "center", gap: 10, marginTop: 24 }}>
-      <Text style={s.muted}>{`${active.name} está vacío.`}</Text>
-      <Text style={[s.muted, { textAlign: "center" }]}>En Buscar o Explorar, toca "Seleccionar", elige varias y agrégalas; o usa el botón de la ficha de cada carta.</Text>
-      <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>Buscar cartas</Text></Pressable>
-      <Pressable onPress={() => router.push("/lote")}><Text style={s.link}>o pega tu lista y agrégalas en lote</Text></Pressable>
+      <Text style={s.muted}>{tr("{name} está vacío.", { name: active.name })}</Text>
+      <Text style={[s.muted, { textAlign: "center" }]}>{tr("En Buscar o Explorar, toca \"Seleccionar\", elige varias y agrégalas; o usa el botón de la ficha de cada carta.")}</Text>
+      <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>{tr("Buscar cartas")}</Text></Pressable>
+      <Pressable onPress={() => router.push("/lote")}><Text style={s.link}>{tr("o pega tu lista y agrégalas en lote")}</Text></Pressable>
     </View>
   ) : (
     // Primeros pasos para una cuenta nueva: qué hacer y dónde.
     <View style={{ alignItems: "center", gap: 14, marginTop: 24, paddingHorizontal: 8 }}>
-      <Text style={{ color: t.text, fontSize: 20, fontFamily: t.display, textAlign: "center" }}>Bienvenido a tu portafolio</Text>
-      <Text style={[s.muted, { textAlign: "center", maxWidth: 520 }]}>Así le sacas provecho en 3 pasos:</Text>
+      <Text style={{ color: t.text, fontSize: 20, fontFamily: t.display, textAlign: "center" }}>{tr("Bienvenido a tu portafolio")}</Text>
+      <Text style={[s.muted, { textAlign: "center", maxWidth: 520 }]}>{tr("Así le sacas provecho en 3 pasos:")}</Text>
       <View style={{ gap: 10, width: "100%", maxWidth: 560 }}>
         {[
-          { n: "1", title: "Agrega tus cartas", desc: "Búscalas por nombre, escanéalas con la cámara o pega tu lista completa.", go: "/buscar", label: "Buscar cartas" },
-          { n: "2", title: "Pon alertas de precio", desc: "En la ficha de cualquier carta usa «Alerta de precio» y te avisamos cuando suba o baje a tu precio.", go: null, label: "" },
-          { n: "3", title: "Mira cuánto vale", desc: "Los precios se actualizan cada lunes. Aquí verás el valor total y cómo cambia cada semana.", go: null, label: "" },
+          { n: "1", title: tr("Agrega tus cartas"), desc: tr("Búscalas por nombre, escanéalas con la cámara o pega tu lista completa."), go: "/buscar", label: tr("Buscar cartas") },
+          { n: "2", title: tr("Pon alertas de precio"), desc: tr("En la ficha de cualquier carta usa «Alerta de precio» y te avisamos cuando suba o baje a tu precio."), go: null, label: "" },
+          { n: "3", title: tr("Mira cuánto vale"), desc: tr("Los precios se actualizan cada lunes. Aquí verás el valor total y cómo cambia cada semana."), go: null, label: "" },
         ].map((step) => (
           <View key={step.n} style={{ flexDirection: "row", gap: 12, alignItems: "flex-start", backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14 }}>
             <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.accent, alignItems: "center", justifyContent: "center" }}>
@@ -438,10 +439,10 @@ function PortfolioView({ t }: { t: Theme }) {
           </View>
         ))}
       </View>
-      <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>Buscar cartas</Text></Pressable>
+      <Pressable onPress={() => router.push("/buscar")} style={s.primary}><Text style={s.primaryText}>{tr("Buscar cartas")}</Text></Pressable>
       <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
-        <Pressable onPress={() => router.push("/escanear")}><Text style={s.link}>Escanear una carta</Text></Pressable>
-        <Pressable onPress={() => router.push("/lote")}><Text style={s.link}>Pegar mi lista</Text></Pressable>
+        <Pressable onPress={() => router.push("/escanear")}><Text style={s.link}>{tr("Escanear una carta")}</Text></Pressable>
+        <Pressable onPress={() => router.push("/lote")}><Text style={s.link}>{tr("Pegar mi lista")}</Text></Pressable>
       </View>
     </View>
   );
@@ -452,23 +453,23 @@ function PortfolioView({ t }: { t: Theme }) {
     <View style={s.barWrap} pointerEvents="box-none"><View style={s.bar}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <Text style={{ color: t.text, fontWeight: "700", fontSize: 15 }}>
-          {selected.size === 0 ? "Elige cartas" : `${selected.size} ${selected.size === 1 ? "seleccionada" : "seleccionadas"}`}
+          {selected.size === 0 ? tr("Elige cartas") : trn(selected.size, "{n} seleccionada", "{n} seleccionadas")}
         </Text>
-        <Pressable onPress={selectAll}><Text style={s.smallLink}>{allShown ? "Ninguna" : `Todas (${items.length})`}</Text></Pressable>
+        <Pressable onPress={selectAll}><Text style={s.smallLink}>{allShown ? tr("Ninguna") : tr("Todas ({length})", { length: items.length })}</Text></Pressable>
         <View style={{ flex: 1 }} />
-        <Pressable onPress={stopSelecting} accessibilityLabel="Cancelar selección"><Text style={{ color: t.muted, fontSize: 13 }}>Cancelar</Text></Pressable>
+        <Pressable onPress={stopSelecting} accessibilityLabel={tr("Cancelar selección")}><Text style={{ color: t.muted, fontSize: 13 }}>{tr("Cancelar")}</Text></Pressable>
       </View>
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
-        <BarButton t={t} label="Mover a…" disabled={!selected.size} onPress={() => setDialog("move")} />
-        <BarButton t={t} label="Copiar a…" disabled={!selected.size} onPress={() => setDialog("copy")} />
-        <BarButton t={t} label={selected.size ? `Quitar ${selected.size}` : "Quitar"} danger disabled={!selected.size} onPress={() => setDialog("remove")} />
+        <BarButton t={t} label={tr("Mover a…")} disabled={!selected.size} onPress={() => setDialog("move")} />
+        <BarButton t={t} label={tr("Copiar a…")} disabled={!selected.size} onPress={() => setDialog("copy")} />
+        <BarButton t={t} label={selected.size ? tr("Quitar {size}", { size: selected.size }) : tr("Quitar")} danger disabled={!selected.size} onPress={() => setDialog("remove")} />
       </View>
     </View></View>
   ) : notice ? (
     <View style={s.barWrap} pointerEvents="box-none">
       <View style={[s.bar, { flexDirection: "row", alignItems: "center", gap: 12 }]} accessibilityLiveRegion="polite">
         <Text style={{ color: t.text, flex: 1, fontWeight: "600" }}>{notice}</Text>
-        <Pressable onPress={() => setNotice(null)} accessibilityLabel="Cerrar aviso" hitSlop={8}><Text style={{ color: t.muted }}>✕</Text></Pressable>
+        <Pressable onPress={() => setNotice(null)} accessibilityLabel={tr("Cerrar aviso")} hitSlop={8}><Text style={{ color: t.muted }}>✕</Text></Pressable>
       </View>
     </View>
   ) : null;
@@ -476,16 +477,16 @@ function PortfolioView({ t }: { t: Theme }) {
   const dialogs = (
     <>
       <NameDialog
-        t={t} visible={dialog === "new"} onClose={() => setDialog(null)} heading="Nuevo portafolio" action="Crear"
+        t={t} visible={dialog === "new"} onClose={() => setDialog(null)} heading={tr("Nuevo portafolio")} action={tr("Crear")}
         onSubmit={async (name) => {
           const p = await api.createPortfolio(name);
           await refreshList();
           switchTo(p.id);
-          setNotice(`Listo: ${p.name}. Desde Buscar, la ficha o el lote eliges a qué portafolio agregar.`);
+          setNotice(tr("Listo: {name}. Desde Buscar, la ficha o el lote eliges a qué portafolio agregar.", { name: p.name }));
         }}
       />
       <NameDialog
-        t={t} visible={dialog === "rename"} onClose={() => setDialog(null)} heading="Cambiar nombre" action="Guardar"
+        t={t} visible={dialog === "rename"} onClose={() => setDialog(null)} heading={tr("Cambiar nombre")} action={tr("Guardar")}
         initial={active?.name ?? ""}
         onSubmit={async (name) => {
           if (!active) return;
@@ -496,19 +497,19 @@ function PortfolioView({ t }: { t: Theme }) {
       />
       <ConfirmDialog
         t={t} visible={dialog === "delete"} onClose={() => setDialog(null)}
-        heading={`¿Borrar ${active?.name ?? "este portafolio"}?`}
+        heading={tr("¿Borrar {v}?", { v: active?.name ?? tr("este portafolio") })}
         message={active?.items
-          ? moveTo ? "Sus cartas pasan al portafolio que elijas y este se borra." : `Se borra con sus ${active.cards} piezas. No se puede deshacer.`
-          : "Está vacío. No se puede deshacer."}
-        action={moveTo && active?.items ? "Pasar cartas y borrar" : "Borrar"}
+          ? moveTo ? tr("Sus cartas pasan al portafolio que elijas y este se borra.") : tr("Se borra con sus {cards} piezas. No se puede deshacer.", { cards: active.cards })
+          : tr("Está vacío. No se puede deshacer.")}
+        action={moveTo && active?.items ? tr("Pasar cartas y borrar") : tr("Borrar")}
         extra={active?.items ? (
           <View style={{ gap: 6 }}>
-            <Text style={s.sideLabel}>¿Qué pasa con sus cartas?</Text>
+            <Text style={s.sideLabel}>{tr("¿Qué pasa con sus cartas?")}</Text>
             <View style={s.wrap}>
               {portfolios?.filter((p) => p.id !== active.id).map((p) => (
-                <Chip key={p.id} t={t} label={`Pasar a ${p.name}`} active={moveTo === p.id} onPress={() => setMoveTo(p.id)} />
+                <Chip key={p.id} t={t} label={tr("Pasar a {name}", { name: p.name })} active={moveTo === p.id} onPress={() => setMoveTo(p.id)} />
               ))}
-              <Chip t={t} label="Borrarlas también" active={moveTo === null} onPress={() => setMoveTo(null)} />
+              <Chip t={t} label={tr("Borrarlas también")} active={moveTo === null} onPress={() => setMoveTo(null)} />
             </View>
           </View>
         ) : undefined}
@@ -518,24 +519,24 @@ function PortfolioView({ t }: { t: Theme }) {
           await api.deletePortfolio(active.id, moveTo ?? undefined);
           switchTo(moveTo ?? "all");
           await refreshList();
-          setNotice(`Se borró ${name}.`);
+          setNotice(tr("Se borró {name}.", { name }));
         }}
       />
       <PortfolioPicker
         t={t} visible={dialog === "move" || dialog === "copy"} onClose={() => setDialog(null)}
-        heading={dialog === "copy" ? `Copiar ${plural(chosen.length)} a…` : `Mover ${plural(chosen.length)} a…`}
-        message={dialog === "copy" ? "Quedan aquí y también en el otro portafolio." : "Salen de aquí y pasan al otro portafolio. Si ya estaban allá, se suman."}
+        heading={dialog === "copy" ? tr("Copiar {v} a…", { v: plural(chosen.length) }) : tr("Mover {v} a…", { v: plural(chosen.length) })}
+        message={dialog === "copy" ? tr("Quedan aquí y también en el otro portafolio.") : tr("Salen de aquí y pasan al otro portafolio. Si ya estaban allá, se suman.")}
         exclude={current === "all" ? null : current}
         onPick={(p) => moveOrCopy(p, dialog === "copy")}
       />
       <ConfirmDialog
         t={t} visible={dialog === "remove"} onClose={() => setDialog(null)}
-        heading={`¿Quitar ${plural(chosen.length)}?`}
-        message={`Se quitan ${chosenPieces} ${chosenPieces === 1 ? "pieza" : "piezas"} de ${current === "all" && several ? "tus portafolios" : active?.name ?? "tu portafolio"}. No se puede deshacer.`}
-        action="Quitar"
+        heading={tr("¿Quitar {v}?", { v: plural(chosen.length) })}
+        message={tr("Se quitan {what} de {v2}. No se puede deshacer.", { what: trn(chosenPieces, "{n} pieza", "{n} piezas"), v2: current === "all" && several ? tr("tus portafolios") : active?.name ?? tr("tu portafolio") })}
+        action={tr("Quitar")}
         onConfirm={async () => {
           const r = await api.removeItems([...selected]);
-          afterBulk(`Quitaste ${plural(r.removed)}.`);
+          afterBulk(tr("Quitaste {v}.", { v: plural(r.removed) }));
         }}
       />
     </>
@@ -623,7 +624,7 @@ function portfolioCsv(items: PortfolioItem[]) {
     const x = v == null ? "" : String(v);
     return /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
   };
-  const head = ["Portafolio", "Nombre", "Juego", "Set", "Número", "Rareza", "Variante", "Cantidad", "Precio USD", "Total USD", "Cambio semanal %"];
+  const head = [tr("Portafolio"), tr("Nombre"), tr("Juego"), tr("Set"), tr("Número"), tr("Rareza"), tr("Variante"), tr("Cantidad"), tr("Precio USD"), tr("Total USD"), tr("Cambio semanal %")];
   const rows = items.map((i) => [
     i.portfolio_name, i.name, i.game_name, i.set_name, i.number, i.rarity, i.sub_type, i.quantity,
     i.market?.toFixed(2), i.market == null ? null : (i.market * i.quantity).toFixed(2), i.change_pct?.toFixed(1),
