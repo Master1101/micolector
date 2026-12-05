@@ -130,14 +130,44 @@ export async function recognize(ort: OrtLike, m: PaddleModels, img: RGBAImage): 
 }
 
 /** Todo junto: encuentra cada línea de texto de la foto y la lee. */
-export async function readLines(ort: OrtLike, m: PaddleModels, img: RGBAImage, opts: { maxSide?: number; onProgress?: (p: number) => void } = {}): Promise<OcrLine[]> {
+export async function readLines(ort: OrtLike, m: PaddleModels, img: RGBAImage, opts: { maxSide?: number; onProgress?: (p: number) => void; keepEmpty?: boolean } = {}): Promise<OcrLine[]> {
   const boxes = (await detect(ort, m, img, opts.maxSide)).filter((b) => b.w >= b.h * 1.2 && b.h >= 6);
   const lines: OcrLine[] = [];
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i];
     const r = await recognize(ort, m, crop(img, b));
-    if (r.text) lines.push({ ...b, ...r });
+    // keepEmpty: las cajas que no se pudieron leer se guardan (vacías) para releerlas con otro modelo.
+    if (r.text || opts.keepEmpty) lines.push({ ...b, ...r });
     opts.onProgress?.((i + 1) / boxes.length);
   }
   return lines;
+}
+
+/**
+ * Carga solo un reconocedor (sin detector), para releer algunas líneas con otro modelo. `dropFirstKey`:
+ * el diccionario de PP-OCRv5 publicado en npm trae una línea de más al inicio.
+ */
+export async function loadRecognizer(ort: OrtLike, src: { rec: ArrayBuffer | Uint8Array | string; keys: string }, opts: object = {}, dropFirstKey = false) {
+  const rec = await ort.InferenceSession.create(src.rec, opts);
+  const list = src.keys.split(/\r?\n/);
+  const keys = ["", ...(dropFirstKey ? list.slice(1) : list).filter((k, i, a) => k.length > 0 || i < a.length - 1), " "];
+  return { rec, keys };
+}
+
+/** Las letras que el lector chino (PP-OCRv4) pone cuando en realidad hay japonés. */
+export const hasCJK = (s: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(s);
+
+/**
+ * Vuelve a leer con `m` (PP-OCRv5, que sí lee kana) las líneas que elija `pick`. Se queda con la lectura
+ * nueva solo si trae texto y no es mucho menos segura que la anterior.
+ */
+export async function rereadLines(ort: OrtLike, m: { rec: SessionLike; keys: string[] }, img: RGBAImage, lines: OcrLine[], pick: (l: OcrLine) => boolean): Promise<OcrLine[]> {
+  const out: OcrLine[] = [];
+  for (const l of lines) {
+    if (!pick(l)) { if (l.text) out.push(l); continue; }
+    const r = await recognize(ort, { det: m.rec, rec: m.rec, keys: m.keys }, crop(img, l));
+    if (r.text && r.score >= l.score * 0.8) out.push({ ...l, ...r });
+    else if (l.text) out.push(l);
+  }
+  return out;
 }

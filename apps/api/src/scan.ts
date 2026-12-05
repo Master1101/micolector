@@ -23,7 +23,7 @@ const COLS = `p.id, p.name, p.number, p.rarity, p.image_url, s.id as set_id, s.n
 export async function scanMatch(input: { lines: string[]; codes: string[]; weak?: string[]; game?: number }) {
   const lines = input.lines.map((l) => l.slice(0, 60)).slice(0, 60);
   const codes = [...new Set(input.codes.map((c) => c.toUpperCase().slice(0, 20)))].slice(0, 40);
-  const weak = [...new Set((input.weak ?? []).filter((c) => /^\d{2,3}$/.test(c)))].slice(0, 30);
+  const weak = [...new Set((input.weak ?? []).filter((c) => /^\d{2,3}$|^\d{3}\/\d{3}$/.test(c)))].slice(0, 30);
   const idx = await getIndex();
   // Números sueltos ("052" de una promo SVP): solo entre las cartas con un nombre parecido a lo leído
   // (con margen, para que "Eevee" encuentre "Eevee ex"), nunca en todo el catálogo.

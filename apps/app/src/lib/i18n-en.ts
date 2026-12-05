@@ -256,6 +256,7 @@ export const EN: Record<string, string> = {
   "Sin ventas · listado": "No sales · listed",
   "Sin precio": "No price",
   "Gradeada {v}": "Graded {v}",
+  "Leyendo el japonés (la primera vez baja otro lector)…": "Reading Japanese (the first time downloads another reader)…",
 
   // Agregar al portafolio (ficha)
   "Crea tu cuenta gratis para guardar esta carta y seguir su valor.": "Create your free account to save this card and track its value.",
