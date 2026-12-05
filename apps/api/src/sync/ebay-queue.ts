@@ -163,6 +163,37 @@ export async function recheckJapanese() {
   return { checked: rows.length, fixed, cleared };
 }
 
+/**
+ * Vuelve a pasar por el filtro las ventas ya guardadas (cuando el filtro cambia, p. ej. las etiquetas de torneo y evento):
+ * quita las que ya no son de la carta y vuelve a pedir esa carta a eBay con la búsqueda nueva.
+ */
+export async function recheckSaved() {
+  const { rows } = await pool.query<{ product_id: number; lang: Lang; grade: Grade; query: string | null; sales: Sale[]; name: string; number: string | null; set_name: string }>(
+    `select e.product_id, e.lang, e.grade, e.query, e.sales, p.name, p.number, s.name as set_name
+     from ebay_sales e join products p on p.id = e.product_id join sets s on s.id = p.set_id
+     where e.status = 'ok' order by e.product_id`,
+  );
+  let fixed = 0, cleared = 0;
+  for (const r of rows) {
+    const kept = filterSales(r, r.sales);
+    if (kept.length === r.sales.length) continue;
+    if (kept.length) {
+      await saveResult({ product_id: r.product_id, lang: r.lang, grade: r.grade, query: r.query ?? "" }, { sales: kept });
+      fixed++;
+    } else {
+      await pool.query(
+        "update ebay_sales set status = 'none', sales = '[]'::jsonb, avg_price = null where product_id = $1 and lang = $2 and grade = $3",
+        [r.product_id, r.lang, r.grade],
+      );
+      await clearPrice(r.product_id, r.grade);
+      cleared++;
+    }
+    // Al frente de la fila para buscarla otra vez con la búsqueda nueva.
+    await pool.query("update ebay_sales set fetched_at = null, priority = least(priority, 1) where product_id = $1 and lang = $2 and grade = $3", [r.product_id, r.lang, r.grade]);
+  }
+  return { checked: rows.length, fixed, cleared };
+}
+
 /** Guarda el resultado de una carta: sus ventas ya filtradas (ok / none), o que eBay nos frenó (blocked). */
 export async function saveResult(item: Key, result: { blocked: true } | { sales: Sale[] } | { error: true }) {
   const grade = item.grade ?? "";

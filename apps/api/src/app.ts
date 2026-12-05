@@ -393,10 +393,12 @@ export async function buildApp() {
   });
 
   // Certificadas PSA de la carta (de nuestra BD): cada grado con su mediana de eBay. Pide PSA 10 si aún no lo tenemos.
-  app.get<{ Params: { id: string } }>("/cards/:id/graded", async (req, reply) => {
+  // ?grade=psa9 = el grado que se eligió en la lista de la ficha: también se pide.
+  app.get<{ Params: { id: string }; Querystring: { grade?: string } }>("/cards/:id/graded", async (req, reply) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: "id inválido" });
-    const data = await getGraded(id);
+    const m = req.query.grade?.match(/^psa(10|[1-9])$/);
+    const data = await getGraded(id, m ? (`psa${m[1]}` as Grade) : undefined);
     if (!data) return reply.code(404).send({ error: "No encontrada" });
     reply.header("cache-control", "public, max-age=300");
     return data;

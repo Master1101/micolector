@@ -120,15 +120,16 @@ function withoutSet(title: string, setName: string) {
   return title.replace(new RegExp(esc, "ig"), " ").replace(/manga\s*booster(\s*\d+)?/gi, " ");
 }
 
-/** Texto para el filtro de siempre: sin el set y, si la carta es la versión de aniversario, sin "anniversary"
- *  (ese filtro lo toma como reimpresión). */
+/** Texto para el filtro de siempre: sin el set y, si el set es de aniversario, sin "anniversary" (ese filtro lo toma como reimpresión). */
 function forKeep(title: string, c: Candidate) {
-  let t = withoutSet(title, c.set_name);
+  // "... Release Event Cards": se quita el nombre del set pero no "Release Event", que keepSale pide en el título.
+  let t = withoutSet(title, c.set_name.replace(/\s*release event cards?$/i, ""));
   if (POKEMON.has(c.game_id)) {
     t = t.replace(POKEMON_RARITY, " ");
     if (!ALT_TAG.test(c.name)) t = t.replace(/\balt(ernate)?\.?\s?art\b/gi, " ");
   }
-  return /anniversary/i.test(c.name) || /anniversary/i.test(c.set_name) ? t.replace(/\d*(st|nd|rd|th)?\s*anniv(ersary)?\.?/gi, " ") : t;
+  // Carta de aniversario: keepSale ya no toma "anniversary" como reimpresión y además lo pide en el título, así que se queda.
+  return /anniversary/i.test(c.set_name) && !/anniversary/i.test(c.name) ? t.replace(/\d*(st|nd|rd|th)?\s*anniv(ersary)?\.?/gi, " ") : t;
 }
 
 /** Texto de la etiqueta PSA leído con OCR, corregido: "STO1" -> "ST01", "4OTH" -> "40TH"; "SB02JP" marca japonesa. */
