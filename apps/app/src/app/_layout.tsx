@@ -15,6 +15,7 @@ import { AuthProvider } from "@/lib/auth";
 import { CurrencyProvider } from "@/lib/currency";
 import { registerServiceWorker } from "@/lib/pwa";
 import { useTheme, type Theme } from "@/theme";
+import { BRAND } from "@/lib/brand";
 
 export default function RootLayout() {
   return (
@@ -75,9 +76,9 @@ function RootStack() {
   return (
     <ThemeProvider value={navTheme}>
       <Head>
-        <title>MiColector · Precios de cartas TCG</title>
+        <title>{`${BRAND.name} · ${BRAND.tagline}`}</title>
         <meta name="description" content="Precios semanales de cartas y producto sellado de Pokémon, Magic, Yu-Gi-Oh!, One Piece y más. Lleva el valor de tu colección en pesos o dólares." />
-        <meta property="og:title" content="MiColector · Precios de cartas TCG" />
+        <meta property="og:title" content={`${BRAND.name} · ${BRAND.tagline}`} />
         <meta property="og:description" content="Consulta precios de cartas coleccionables y sigue el valor de tu colección." />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />

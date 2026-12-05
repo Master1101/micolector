@@ -4,14 +4,15 @@
 import { useCallback } from "react";
 import { Platform } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { BRAND } from "./brand";
 
-export const DEFAULT_TITLE = "MiColector · Precios de cartas TCG";
+export const DEFAULT_TITLE = `${BRAND.name} · ${BRAND.tagline}`;
 
 export function usePageTitle(title?: string | null) {
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== "web" || typeof document === "undefined") return;
-      document.title = title ? `${title} · MiColector` : DEFAULT_TITLE;
+      document.title = title ? `${title} · ${BRAND.name}` : DEFAULT_TITLE;
     }, [title]),
   );
 }
