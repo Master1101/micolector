@@ -202,21 +202,24 @@ export async function pcQueue(limit: number) {
   return { discover, categories: PC_CATEGORIES, sets: rows.map((r) => r.slug) };
 }
 
-/** Guarda los sets japoneses encontrados en las categorías (los que no usamos se ignoran). */
+/** Guarda los sets encontrados en las categorías (los de juegos o idiomas que no usamos se ignoran). En una consulta. */
 export async function saveSets(slugs: unknown) {
   if (!Array.isArray(slugs)) return 0;
-  let n = 0;
-  for (const raw of slugs.slice(0, 2000)) {
-    const slug = decodeURIComponent(String(raw)).replace(/^\/console\//, "").trim();
+  const found = new Map<string, number>();
+  for (const raw of slugs.slice(0, 8000)) {
+    let slug: string;
+    try { slug = decodeURIComponent(String(raw)).replace(/^\/console\//, "").trim(); } catch { continue; }
     const game = gameOfSlug(slug);
-    if (!game || !/^[\w'.&-]+$/.test(slug)) continue;
-    const r = await pool.query(
-      `insert into pc_sets (slug, game_id) values ($1, $2) on conflict (slug) do update set found_at = now()`, [slug, game]);
-    n += r.rowCount ?? 0;
+    if (game && /^[\w'.&-]+$/.test(slug)) found.set(slug, game);
   }
+  const r = await pool.query(
+    `insert into pc_sets (slug, game_id) select * from unnest($1::text[], $2::int[])
+     on conflict (slug) do update set found_at = now()`,
+    [[...found.keys()], [...found.values()]],
+  );
   // Aunque no haya nada nuevo, que no se vuelvan a buscar esta semana.
   await pool.query("update pc_sets set found_at = now()");
-  return n;
+  return r.rowCount ?? 0;
 }
 
 /** Resultado de un set: sus filas (o que PriceCharting pidió verificación). */
