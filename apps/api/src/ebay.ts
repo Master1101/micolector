@@ -281,7 +281,7 @@ export async function getGraded(productId: number, wanted?: Grade) {
     [productId, lang, wanted && !VIEW_GRADES.includes(wanted) ? [...VIEW_GRADES, wanted] : VIEW_GRADES],
   );
   const { rows } = await pool.query(
-    `select grade, status, avg_price::float8 as avg, sales, fetched_at from ebay_sales
+    `select grade, status, avg_price::float8 as avg, sales, fetched_at, query from ebay_sales
      where product_id = $1 and lang = $2 and grade <> ''
      order by substr(grade, 4)::int desc`,
     [productId, lang],
@@ -291,6 +291,7 @@ export async function getGraded(productId: number, wanted?: Grade) {
     grades: rows.map((r) => ({
       grade: r.grade as Grade, label: gradeLabel(r.grade), status: r.status as string, avg: r.avg as number | null,
       sales: (r.sales as Sale[]).slice(0, SALES), fetched_at: r.fetched_at,
+      source: r.query === "pricecharting" ? "pricecharting" : "ebay",
     })),
   };
 }

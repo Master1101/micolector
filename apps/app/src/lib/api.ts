@@ -349,7 +349,7 @@ export interface PortfolioHistory {
 /** Certificadas PSA de una carta: mediana de sus últimas 3 ventas en eBay por grado. */
 export interface Graded {
   lang: "en" | "jp";
-  grades: { grade: string; label: string; status: EbaySales["status"]; avg: number | null; sales: EbaySales["sales"]; fetched_at: string | null }[];
+  grades: { grade: string; label: string; status: EbaySales["status"]; avg: number | null; sales: EbaySales["sales"]; fetched_at: string | null; source?: "pricecharting" | "ebay" }[];
 }
 
 /** Variante certificada del portafolio ("PSA 10"): su precio viene de eBay, no de TCGplayer. */

@@ -16,7 +16,7 @@ import { ebayQuery, getEbay, getGraded, type Grade, type Lang, saleFromParts } f
 import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.js";
 import { timingSafeEqual } from "node:crypto";
 import { allowedOrigin, check, clientIp, failed, limit } from "./security.js";
-import { pcQueue, saveSetResult, saveSets } from "./pricecharting.js";
+import { pcCardQueue, pcQueue, saveCardResult, saveSetResult, saveSets } from "./pricecharting.js";
 import { getExplore, getIndexHistory } from "./explore.js";
 import { cached } from "./cache.js";
 import { canUsePeriod, periodOf } from "./plans.js";
@@ -488,6 +488,21 @@ export async function buildApp() {
     if (!(await ingestOk(req, body.token))) return reply.code(401).send({ error: "token inválido" });
     const slug = String(body.slug ?? "");
     return saveSetResult(slug, body.blocked ? { blocked: true } : { rows: body.rows });
+  });
+  // Cartas por leer una por una (PSA 10 / PSA 9): portafolios, abiertas y luego por popularidad.
+  app.get<{ Querystring: { limit?: string } }>("/pc/cards/queue", async (req, reply) => {
+    reply.header("cache-control", "no-store");
+    return { cards: await pcCardQueue(Math.min(Math.max(Number(req.query.limit) || 50, 1), 300)) };
+  });
+  // { token, items: [{ pcId, blocked?, psa10?, psa10Sales?: [{date,title,price}], psa9Sales? }] } (hasta 20).
+  app.post("/pc/cards/results", async (req, reply) => {
+    const body = jsonBody(req.body);
+    if (!body) return reply.code(400).send({ error: "JSON inválido" });
+    if (!(await ingestOk(req, body.token))) return reply.code(401).send({ error: "token inválido" });
+    const items = Array.isArray(body.items) ? body.items.slice(0, 20) : [];
+    const out = [];
+    for (const it of items) out.push(await saveCardResult((it ?? {}) as Parameters<typeof saveCardResult>[0]));
+    return { results: out };
   });
 
   app.get<{ Params: { id: string } }>("/cards/:id", async (req, reply) => {

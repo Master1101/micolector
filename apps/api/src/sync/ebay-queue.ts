@@ -44,8 +44,13 @@ export async function pickQueue(limit: number): Promise<QueueItem[]> {
   const { rows } = await pool.query(
     `select e.product_id, e.lang, e.grade, p.name, p.number, s.name as set_name
      from ebay_sales e join products p on p.id = e.product_id join sets s on s.id = p.set_id
-     where e.fetched_at is null or e.fetched_at < now() - ($1::int * interval '1 day')
-        or (e.status in ('error','blocked') and e.fetched_at < now() - interval '6 hours')
+     where (e.fetched_at is null or e.fetched_at < now() - ($1::int * interval '1 day')
+        or (e.status in ('error','blocked') and e.fetched_at < now() - interval '6 hours'))
+       -- Grados que ya leyó PriceCharting (sus ventas viven en esta misma fila) no se buscan en eBay.
+       and not (e.grade <> '' and exists (select 1 from prices_current pc where pc.product_id = e.product_id
+                 and pc.source = 'pricecharting' and pc.sub_type = 'PSA ' || substr(e.grade, 4)
+                 and pc.updated_at > now() - interval '45 days'))
+       and not (e.grade <> '' and coalesce(e.query, '') = 'pricecharting' and coalesce(e.fetched_at, 'epoch') > now() - interval '45 days')
      order by e.priority, e.fetched_at nulls first, e.requested_at desc
      limit $2`,
     [STALE_DAYS, limit],
@@ -221,7 +226,11 @@ export async function saveResult(item: Key, result: { blocked: true } | { sales:
  */
 export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "grade">, avg: number) {
   let subType: string | null = item.grade ? gradeLabel(item.grade) : null;
-  if (!subType) {
+  if (subType) {
+    // PSA de PriceCharting (más ventas detrás) manda sobre la mediana de eBay.
+    const pc = await pool.query("select 1 from prices_current where product_id = $1 and sub_type = $2 and source = 'pricecharting'", [item.product_id, subType]);
+    if (pc.rowCount) return;
+  } else {
     const { rows } = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [item.product_id]);
     if (!rows[0] || !EBAY_PRICED_GAMES.has(rows[0].game_id) || item.lang !== "jp") return;
     // Si ya tiene precio de PriceCharting (más ventas detrás), ese manda; las ventas de eBay se quedan en su cuadro.
