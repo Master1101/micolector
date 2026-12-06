@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { AddToPortfolio } from "@/components/add-to-portfolio";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PriceAlertBox } from "@/components/price-alerts";
@@ -14,6 +14,7 @@ import { useCurrency, useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
 import { variantWords } from "@/lib/ebay-variant";
 import { usePageTitle } from "@/lib/page-title";
+import { openExternal } from "@/lib/open-external";
 
 export default function CardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -113,7 +114,7 @@ export default function CardScreen() {
       <History t={t} card={card} subType={main?.sub_type} />
 
       {card.extended?.source_url && (
-        <Pressable onPress={() => Linking.openURL(card.extended.source_url)} style={s.link}>
+        <Pressable onPress={() => openExternal(card.extended.source_url)} style={s.link}>
           <Text style={{ color: t.accent }}>Ver en la lista oficial de cartas ↗</Text>
         </Pressable>
       )}
@@ -164,7 +165,7 @@ function SalesColumn({ t, card, lang, titled }: { t: Theme; card: Card; lang: "e
             : "Estamos juntando las ventas recientes de esta carta. Mientras, revisa la búsqueda:"}
         </Text>
       )}
-      <Pressable onPress={() => Linking.openURL(ebayUrl(card, true, lang))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
+      <Pressable onPress={() => openExternal(ebayUrl(card, true, lang))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
         <Text style={s.outText}>Ver vendidas ↗</Text>
       </Pressable>
     </View>
@@ -209,7 +210,7 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
       {searchable.length > 0 && (
         <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
           {searchable.map((g) => (
-            <Pressable key={g} onPress={() => Linking.openURL(ebayUrl(card, true, lang, g))} style={s.outButton}>
+            <Pressable key={g} onPress={() => openExternal(ebayUrl(card, true, lang, g))} style={s.outButton}>
               <Text style={s.outText}>{g} vendidas ↗</Text>
             </Pressable>
           ))}
