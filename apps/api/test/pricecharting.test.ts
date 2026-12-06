@@ -2,6 +2,8 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { pool } from "../src/db.js";
+import { mergeSales, saleDay } from "../src/ebay.js";
+import { saveResult } from "../src/sync/ebay-queue.js";
 import { migrate } from "../src/migrate.js";
 import { gameOfSlug, kindOfName, matchRows, numberKey, onlyPsa9, parseSales, parseTitle, parseUsd, pcCardQueue, saveCardResult, saveSetResult, saveSets, type PcRow } from "../src/pricecharting.js";
 
@@ -155,7 +157,7 @@ test("sets en inglés: solo empate (precio suelto sigue de TCGplayer); cartas po
     "insert into users (email, password_hash) values ('pc-prueba@example.test', 'x') on conflict ((lower(email))) do update set name = null returning id");
   const { rows: pf } = await pool.query("insert into portfolios (user_id, name) values ($1, 'Prueba PC') on conflict ((user_id), lower(name)) do update set name = 'Prueba PC' returning id", [u[0].id]);
   await pool.query("insert into portfolio_items (user_id, product_id, sub_type, quantity, portfolio_id) values ($1, 9900683, 'Normal', 1, $2)", [u[0].id, pf[0].id]);
-  await pool.query("insert into ebay_sales (product_id, lang, grade, priority) values (9900681, 'en', 'psa10', 1)");
+  await pool.query("insert into ebay_sales (product_id, lang, grade, priority) values (9900681, 'en', 'psa10', 1) on conflict (product_id, lang, grade) do update set priority = 1, requested_at = now()");
   const q = (await pcCardQueue(300)).filter((c) => c.product_id >= 9900681 && c.product_id <= 9900683).map((c) => c.product_id);
   assert.deepEqual(q, [9900683, 9900681, 9900682]);
 
@@ -171,7 +173,24 @@ test("sets en inglés: solo empate (precio suelto sigue de TCGplayer); cartas po
   assert.deepEqual(p, [{ sub_type: "PSA 10", m: 120 }, { sub_type: "PSA 9", m: 45 }]);
   const { rows: e } = await pool.query("select grade, query, jsonb_array_length(sales) as n from ebay_sales where product_id = 9900681 order by grade");
   assert.deepEqual(e, [{ grade: "psa10", query: "pricecharting", n: 2 }, { grade: "psa9", query: "pricecharting", n: 2 }]);
+  // Luego corre eBay: sus ventas se juntan con las de PriceCharting y el precio sale de las 3 más recientes.
+  await saveResult({ product_id: 9900681, lang: "en", grade: "psa10", query: "luffy psa 10" },
+    { sales: [{ price: 150, date: "Nov 20, 2026", title: "Luffy ZZ98-001 PSA 10" }, { price: 130, date: "Nov 5, 2026", title: "Luffy ZZ98-001 PSA 10" }] });
+  const { rows: after } = await pool.query(
+    "select source, market::float8 as m from prices_current where product_id = 9900681 and sub_type = 'PSA 10'");
+  assert.deepEqual(after, [{ source: "ebay", m: 130 }]);
+  const { rows: merged } = await pool.query("select sales from ebay_sales where product_id = 9900681 and grade = 'psa10'");
+  assert.deepEqual(merged[0].sales.map((x: { price: number }) => x.price), [150, 130, 110]);
   // Ya leída: sale de la fila.
   const again = (await pcCardQueue(300)).map((c) => c.product_id);
   assert.ok(!again.includes(9900681));
+});
+
+test("fechas de venta y ventas juntas sin repetir", () => {
+  assert.equal(saleDay("Dec 3, 2025"), "2025-12-03");
+  assert.equal(saleDay("3 dic 2025"), "2025-12-03");
+  assert.equal(saleDay("2025-11-24"), "2025-11-24");
+  const m = mergeSales([{ price: 10, date: "Dec 3, 2025", title: "a" }],
+    [{ price: 10.2, date: "2025-12-03", title: "b", src: "pc" }, { price: 5, date: "2025-12-05", title: "c", src: "pc" }]);
+  assert.deepEqual(m.map((x) => x.price), [5, 10]);
 });

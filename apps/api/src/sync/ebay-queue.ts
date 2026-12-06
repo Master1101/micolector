@@ -4,7 +4,8 @@
 import { pool } from "../db.js";
 import { migrate } from "../migrate.js";
 import { HISTORY_MIN_MARKET } from "./derived.js";
-import { average, EBAY_PRICED_GAMES, ebayQuery, type Grade, gradeLabel, JP_ONLY_GAMES, isChallenge, keepSale, type Lang, parseSold, type Sale, soldUrl, STALE_DAYS } from "../ebay.js";
+import { gameRank } from "../game-rank.js";
+import { average, mergeSales, EBAY_PRICED_GAMES, ebayQuery, type Grade, gradeLabel, JP_ONLY_GAMES, isChallenge, keepSale, type Lang, parseSold, type Sale, soldUrl, STALE_DAYS } from "../ebay.js";
 
 /** Lo que regresa la página de vendidas: su HTML, la URL final (tras redirecciones) y el código HTTP. */
 export interface Page { html: string; url: string; status: number }
@@ -12,14 +13,61 @@ export interface QueueItem { product_id: number; lang: Lang; grade: Grade; name:
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Rarezas altas de los juegos japoneses de lista oficial (SR, SEC, SP, UR...) y sus versiones alternas / manga. */
-const RARE_JP = `(p.rarity ~* '^(SR|SEC|SP|SCR|UR|PR|P-?SR|SR\\+|SEC\\+|UR\\+)' or p.name ~* 'alternate art|parallel|manga|wanted')`;
 
 /**
  * Cartas por consultar en eBay cuyas ventas faltan o tienen más de una semana, en este orden:
- * 0) las de portafolios (sueltas y PSA con su grado), 1) fichas que alguien abrió, 2) relleno: japonesas raras
- * de los juegos sin TCGplayer, de los sets más nuevos primero.
+ * 0) las de portafolios (sueltas y PSA con su grado), 1) fichas que alguien abrió, 2) relleno por popularidad
+ * (fillByPopularity). Lo ya buscado vuelve a la fila a los STALE_DAYS días, así cada corrida actualiza sus ventas.
  */
+/** Desde este precio (US$) también se buscan PSA 10 y PSA 9 en el relleno; las más baratas casi no se certifican. */
+export const FILL_PSA_MIN = 5;
+
+/**
+ * Relleno por popularidad cuando lo pendiente no llena la corrida: juego (game-rank), luego sets con más cartas en
+ * portafolios o abiertas, luego las más caras (japonesas sin precio también, al final de su juego). Suelta siempre; PSA 10 y PSA 9 si vale FILL_PSA_MIN o más.
+ * Un juego a la vez para no ordenar las ~360 mil cartas (Vercel corta a los 10 s).
+ */
+export async function fillByPopularity(limit: number) {
+  const { rows: due } = await pool.query<{ n: number }>(
+    `select count(*)::int as n from ebay_sales
+     where fetched_at is null or fetched_at < now() - ($1::int * interval '1 day')
+        or (status in ('error','blocked') and fetched_at < now() - interval '6 hours')`,
+    [STALE_DAYS],
+  );
+  let need = limit - (due[0]?.n ?? 0);
+  if (need <= 0) return 0;
+  const { rows: games } = await pool.query<{ id: number; name: string }>(
+    "select g.id, g.name from games g where exists (select 1 from products p where p.game_id = g.id and p.is_card)");
+  games.sort((a, b) => gameRank(a.name) - gameRank(b.name) || a.id - b.id);
+  let added = 0;
+  for (const g of games) {
+    if (need <= 0) break;
+    const r = await pool.query(
+      `insert into ebay_sales (product_id, lang, grade, priority)
+       select c.id, $3, c.grade, 2 from (
+         select p.id, gr.grade, coalesce(pop.n, 0) as pop, p.main_market
+         from products p
+         cross join (values (''), ('psa10'), ('psa9')) as gr(grade)
+         left join (
+           select p2.set_id, count(distinct p2.id)::int as n from products p2
+           where p2.game_id = $1 and (p2.id in (select product_id from portfolio_items)
+              or p2.id in (select product_id from ebay_sales where priority <= 1))
+           group by p2.set_id
+         ) pop on pop.set_id = p.set_id
+         where p.game_id = $1 and p.is_card and (p.main_market > 0 or $3 = 'jp') and (gr.grade = '' or p.main_market >= $4)
+           and not exists (select 1 from ebay_sales e where e.product_id = p.id and e.grade = gr.grade)
+         order by pop desc, p.main_market desc nulls last, p.id, gr.grade
+         limit $2
+       ) c
+       on conflict do nothing`,
+      [g.id, need, JP_ONLY_GAMES.has(g.id) ? "jp" : "en", FILL_PSA_MIN],
+    );
+    need -= r.rowCount ?? 0;
+    added += r.rowCount ?? 0;
+  }
+  return added;
+}
+
 export async function pickQueue(limit: number): Promise<QueueItem[]> {
   // Portafolios: la variante "PSA 10" pide la certificada; cualquier otra, la suelta.
   await pool.query(
@@ -31,26 +79,12 @@ export async function pickQueue(limit: number): Promise<QueueItem[]> {
      on conflict (product_id, lang, grade) do update set priority = 0 where ebay_sales.priority > 0`,
     [[...JP_ONLY_GAMES]],
   );
-  await pool.query(
-    `insert into ebay_sales (product_id, lang, grade, priority, requested_at)
-     select p.id, 'jp', '', 2, coalesce(s.published_on::timestamptz, 'epoch')
-     from products p join sets s on s.id = p.set_id
-     where p.game_id = any($1::int[]) and p.is_card and ${RARE_JP}
-       -- Las que ya tienen precio de PriceCharting no necesitan relleno de eBay.
-       and not exists (select 1 from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = 'pricecharting')
-     on conflict do nothing`,
-    [[...EBAY_PRICED_GAMES]],
-  );
+  await fillByPopularity(limit);
   const { rows } = await pool.query(
     `select e.product_id, e.lang, e.grade, p.name, p.number, s.name as set_name
      from ebay_sales e join products p on p.id = e.product_id join sets s on s.id = p.set_id
-     where (e.fetched_at is null or e.fetched_at < now() - ($1::int * interval '1 day')
-        or (e.status in ('error','blocked') and e.fetched_at < now() - interval '6 hours'))
-       -- Grados que ya leyó PriceCharting (sus ventas viven en esta misma fila) no se buscan en eBay.
-       and not (e.grade <> '' and exists (select 1 from prices_current pc where pc.product_id = e.product_id
-                 and pc.source = 'pricecharting' and pc.sub_type = 'PSA ' || substr(e.grade, 4)
-                 and pc.updated_at > now() - interval '45 days'))
-       and not (e.grade <> '' and coalesce(e.query, '') = 'pricecharting' and coalesce(e.fetched_at, 'epoch') > now() - interval '45 days')
+     where e.fetched_at is null or e.fetched_at < now() - ($1::int * interval '1 day')
+        or (e.status in ('error','blocked') and e.fetched_at < now() - interval '6 hours')
      order by e.priority, e.fetched_at nulls first, e.requested_at desc
      limit $2`,
     [STALE_DAYS, limit],
@@ -180,10 +214,11 @@ export async function recheckSaved() {
   );
   let fixed = 0, cleared = 0;
   for (const r of rows) {
-    const kept = filterSales(r, r.sales);
+    // Las de PriceCharting ya vienen de su página de la carta: no se vuelven a filtrar por título.
+    const kept = r.sales.filter((x) => x.src === "pc" || filterSales(r, [x]).length > 0);
     if (kept.length === r.sales.length) continue;
     if (kept.length) {
-      await saveResult({ product_id: r.product_id, lang: r.lang, grade: r.grade, query: r.query ?? "" }, { sales: kept });
+      await saveResult({ product_id: r.product_id, lang: r.lang, grade: r.grade, query: r.query ?? "" }, { sales: kept }, { replace: true });
       fixed++;
     } else {
       await pool.query(
@@ -200,15 +235,25 @@ export async function recheckSaved() {
 }
 
 /** Guarda el resultado de una carta: sus ventas ya filtradas (ok / none), o que eBay nos frenó (blocked). */
-export async function saveResult(item: Key, result: { blocked: true } | { sales: Sale[] } | { error: true }) {
+export async function saveResult(item: Key, result: { blocked: true } | { sales: Sale[] } | { error: true }, opts: { replace?: boolean } = {}) {
   const grade = item.grade ?? "";
   if ("sales" in result) result = { sales: await dropByPrice(item.product_id, item.lang, grade, result.sales) };
   if ("blocked" in result) {
     await pool.query("update ebay_sales set status = 'blocked', fetched_at = now(), query = $2 where product_id = $1 and lang = $3 and grade = $4", [item.product_id, item.query, item.lang, grade]);
     return "blocked";
   }
-  const sales = "sales" in result ? result.sales : [];
-  const status = "error" in result ? "error" : sales.length ? "ok" : "none";
+  if ("error" in result) {
+    // Lo guardado se queda; solo se anota el error para reintentar.
+    await pool.query("update ebay_sales set status = 'error', query = $2, fetched_at = now() where product_id = $1 and lang = $3 and grade = $4", [item.product_id, item.query, item.lang, grade]);
+    return "error";
+  }
+  // Se juntan con lo guardado (ventas anteriores y las de PriceCharting): el precio sale de las 3 más recientes.
+  let sales = result.sales;
+  if (!opts.replace) {
+    const { rows } = await pool.query<{ sales: Sale[] }>("select sales from ebay_sales where product_id = $1 and lang = $2 and grade = $3", [item.product_id, item.lang, grade]);
+    sales = mergeSales(sales, rows[0]?.sales ?? []);
+  }
+  const status = sales.length ? "ok" : "none";
   const avg = average(sales);
   await pool.query(
     `update ebay_sales set status = $2, query = $3, sales = $4::jsonb, avg_price = $5, fetched_at = now() where product_id = $1 and lang = $6 and grade = $7`,
@@ -226,16 +271,9 @@ export async function saveResult(item: Key, result: { blocked: true } | { sales:
  */
 export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "grade">, avg: number) {
   let subType: string | null = item.grade ? gradeLabel(item.grade) : null;
-  if (subType) {
-    // PSA de PriceCharting (más ventas detrás) manda sobre la mediana de eBay.
-    const pc = await pool.query("select 1 from prices_current where product_id = $1 and sub_type = $2 and source = 'pricecharting'", [item.product_id, subType]);
-    if (pc.rowCount) return;
-  } else {
+  if (!subType) {
     const { rows } = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [item.product_id]);
     if (!rows[0] || !EBAY_PRICED_GAMES.has(rows[0].game_id) || item.lang !== "jp") return;
-    // Si ya tiene precio de PriceCharting (más ventas detrás), ese manda; las ventas de eBay se quedan en su cuadro.
-    const pc = await pool.query("select 1 from prices_current where product_id = $1 and sub_type = 'Normal' and source = 'pricecharting'", [item.product_id]);
-    if (pc.rowCount) return;
     subType = "Normal";
   }
   await pool.query(
@@ -254,6 +292,9 @@ export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "
       [item.product_id, subType, avg],
     );
   }
+  // Un solo precio por variante: el de la corrida más reciente (eBay o PriceCharting), con ventas de los dos.
+  await pool.query("delete from prices_current where product_id = $1 and sub_type = $2 and source = 'pricecharting'", [item.product_id, subType]);
+  await pool.query("delete from price_history where product_id = $1 and sub_type = $2 and source = 'pricecharting' and week = date_trunc('week', current_date)::date", [item.product_id, subType]);
   if (!item.grade) {
     await pool.query(
       `update products p set main_sub_type = pc.sub_type, main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false

@@ -22,7 +22,8 @@ before(async () => {
   await pool.query("insert into sets (id, game_id, name) values ($1, $2, 'S')", [SET, GAME]);
   await pool.query("insert into products (id, game_id, set_id, name, number) values (990681, $1, $2, 'Monkey.D.Luffy', 'OP05-119'), (990682, $1, $2, 'Nami', 'OP01-016')", [GAME, SET]);
   // Pedidas "en el futuro" para que sean las primeras de la fila sin tocar las demás.
-  await pool.query("insert into ebay_sales (product_id, lang, requested_at) values (990681, 'jp', now() + interval '2 days'), (990682, 'jp', now() + interval '1 day')");
+  await pool.query("insert into ebay_sales (product_id, lang, requested_at) values (990681, 'jp', now() + interval '2 days'), (990682, 'jp', now() + interval '1 day')"
+    + " on conflict (product_id, lang, grade) do update set requested_at = excluded.requested_at, priority = excluded.priority, fetched_at = null");
 });
 after(async () => { await cleanup(); await pool.end(); });
 

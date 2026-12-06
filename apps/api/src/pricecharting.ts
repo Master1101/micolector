@@ -5,7 +5,7 @@
 import { pool } from "./db.js";
 import { HISTORY_MIN_MARKET } from "./sync/derived.js";
 import { normalCeiling } from "./sync/ebay-queue.js";
-import { average, langFor, type Sale } from "./ebay.js";
+import { average, langFor, mergeSales, type Sale } from "./ebay.js";
 import { gameRank } from "./game-rank.js";
 
 export const PC_SOURCE = "pricecharting";
@@ -198,7 +198,10 @@ export async function pcQueue(limit: number) {
     [limit, ids, ranks, [...PC_RAW_GAMES]],
   );
   const { rows: last } = await pool.query<{ last: string | null }>("select max(found_at)::text as last from pc_sets");
-  const discover = !last[0]?.last || Date.now() - Date.parse(last[0].last) > 7 * 86400000;
+  // También si aún no hay sets en inglés: antes solo se guardaban los japoneses.
+  const { rows: en } = await pool.query<{ n: number }>(
+    "select count(*)::int as n from pc_sets where not (game_id = any($1::int[]))", [[...PC_RAW_GAMES]]);
+  const discover = !last[0]?.last || Date.now() - Date.parse(last[0].last) > 7 * 86400000 || en[0].n === 0;
   return { discover, categories: PC_CATEGORIES, sets: rows.map((r) => r.slug) };
 }
 
@@ -494,7 +497,7 @@ export function parseSales(raw: unknown): Sale[] {
     const price = typeof o.price === "number" ? o.price : parseUsd(String(o.price ?? ""));
     if (price == null || !Number.isFinite(price) || price <= 0) continue;
     const date = /^\d{4}-\d{2}-\d{2}/.test(String(o.date ?? "")) ? String(o.date).slice(0, 10) : null;
-    out.push({ price: Math.round(price * 100) / 100, date, title: String(o.title ?? "").slice(0, 200) });
+    out.push({ price: Math.round(price * 100) / 100, date, title: String(o.title ?? "").slice(0, 200), src: "pc" });
   }
   // Más recientes primero.
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
@@ -527,19 +530,20 @@ export async function saveCardResult(r: PcCardResult) {
   const s10 = parseSales(r.psa10Sales);
   const s9 = onlyPsa9(parseSales(r.psa9Sales));
   const listed10 = typeof r.psa10 === "number" ? r.psa10 : parseUsd(String(r.psa10 ?? ""));
-  const grades: [string, string, Sale[], number | null][] = [
-    ["psa10", "PSA 10", s10, listed10 ?? average(s10)],
-    ["psa9", "PSA 9", s9, average(s9)],
-  ];
   let priced = 0;
-  for (const [grade, label, sales, price] of grades) {
+  for (const [grade, label, fresh] of [["psa10", "PSA 10", s10], ["psa9", "PSA 9", s9]] as const) {
+    // Se juntan con las de eBay que ya teníamos: el precio sale de las 3 ventas más recientes de las dos fuentes.
+    const { rows: old } = await pool.query<{ sales: Sale[] }>(
+      "select sales from ebay_sales where product_id = $1 and lang = $2 and grade = $3", [card.product_id, lang, grade]);
+    const sales = mergeSales(fresh, old[0]?.sales ?? []);
+    const price = average(sales) ?? (grade === "psa10" ? listed10 : null);
     if (!sales.length && price == null) continue;
     await pool.query(
       `insert into ebay_sales (product_id, lang, grade, priority, status, query, sales, avg_price, fetched_at)
        values ($1, $2, $3, 2, $4, 'pricecharting', $5::jsonb, $6, now())
        on conflict (product_id, lang, grade) do update set status = excluded.status, query = excluded.query,
          sales = excluded.sales, avg_price = excluded.avg_price, fetched_at = now()`,
-      [card.product_id, lang, grade, sales.length ? "ok" : "none", JSON.stringify(sales.slice(0, 10)), price],
+      [card.product_id, lang, grade, sales.length ? "ok" : "none", JSON.stringify(sales), price],
     );
     if (price == null) continue;
     await applyGradedPrice(card.product_id, label, price);
