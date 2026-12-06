@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import type { Theme } from "@/theme";
 import { tr } from "@/lib/i18n";
+import { toLocalDelta } from "@/lib/web-zoom";
 
 type DomNode = HTMLElement & { scrollLeft: number };
 
@@ -37,7 +38,7 @@ export function ChipRail({ t, children, label }: { t: Theme; children: ReactNode
       const dx = e.clientX - startX;
       if (!dragged && Math.abs(dx) < 5) return;
       dragged = true;
-      node.scrollLeft = startLeft - dx;
+      node.scrollLeft = startLeft - toLocalDelta(node, dx);
       node.style.cursor = "grabbing";
     };
     const onUp = () => { down = false; node.style.cursor = ""; };

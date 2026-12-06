@@ -4,6 +4,7 @@ import { Text, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Stop, Text as SvgText } from "react-native-svg";
 import { sheetStyle, type Theme } from "@/theme";
 import { locale, tr } from "@/lib/i18n";
+import { toLocalX } from "@/lib/web-zoom";
 
 function pathFor(values: number[], w: number, h: number, pad = 2) {
   const min = Math.min(...values);
@@ -81,9 +82,12 @@ export function AreaChart({
     if (!ok) return;
     setHover(Math.min(values.length - 1, Math.max(0, Math.round(px / (step || 1)))));
   };
-  // Web: el evento trae offsetX; celular: locationX.
-  const at = (e: { nativeEvent: { offsetX?: number; locationX?: number } }) =>
-    pick(e.nativeEvent.offsetX ?? e.nativeEvent.locationX ?? 0);
+  // Web: posición del mouse dentro de la gráfica (con el zoom de pantallas anchas, ver web-zoom.ts); celular: locationX.
+  const at = (e: { nativeEvent: object }) => {
+    const n = e.nativeEvent as { offsetX?: number; locationX?: number; clientX?: number; target?: unknown };
+    const web = n.clientX !== undefined ? toLocalX(n.target as Element | null, n.clientX) : null;
+    pick(web ?? n.offsetX ?? n.locationX ?? 0);
+  };
 
   const h = hover !== null && hover < points.length ? hover : null;
   const tipW = 168;

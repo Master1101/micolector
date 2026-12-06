@@ -13,6 +13,7 @@ import { NAV_WIDE } from "@/lib/layout";
 import { AuthProvider } from "@/lib/auth";
 import { CurrencyProvider } from "@/lib/currency";
 import { registerServiceWorker } from "@/lib/pwa";
+import { installWebZoom } from "@/lib/web-zoom";
 import { ThemeProvider as AppThemeProvider, useTheme, type Theme } from "@/theme";
 import { BRAND } from "@/lib/brand";
 import { LangProvider, tr } from "@/lib/i18n";
@@ -59,6 +60,9 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
     </View>
   );
 }
+
+// Pantallas anchas: todo crece en proporción (ver lib/web-zoom.ts). Antes del primer render.
+installWebZoom();
 
 function RootStack() {
   const t = useTheme();
@@ -171,6 +175,9 @@ function injectWebStyles(t: Theme) {
     body { background-color: transparent; }
     /* Alto real de la pantalla en celular (sin la barra del navegador): así la barra de abajo no queda tapada. */
     @supports (height: 100dvh) { html, body, #root { height: 100dvh; } }
+    /* Con zoom (pantallas anchas, lib/web-zoom.ts) el alto de la pantalla se divide para no salirse. */
+    html, body, #root { height: calc(100vh / var(--page-zoom, 1)); }
+    @supports (height: 100dvh) { html, body, #root { height: calc(100dvh / var(--page-zoom, 1)); } }
     /* En celular y ventanas angostas las listas no muestran barra de desplazamiento: no roba ancho a las cuadrículas. */
     @media (max-width: ${NAV_WIDE - 1}px) {
       * { scrollbar-width: none; }
