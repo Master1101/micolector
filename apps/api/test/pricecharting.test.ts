@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { pool } from "../src/db.js";
 import { mergeSales, saleDay } from "../src/ebay.js";
-import { saveResult } from "../src/sync/ebay-queue.js";
+import { pickQueue, saveResult } from "../src/sync/ebay-queue.js";
 import { migrate } from "../src/migrate.js";
 import { PC_LAST_GAME, gameOfSlug, kindOfName, matchRows, numberKey, onlyPsa9, parseSales, parseTitle, parseUsd, pcCardQueue, saveCardResult, saveSetResult, saveSets, type PcRow } from "../src/pricecharting.js";
 
@@ -167,7 +167,7 @@ test("sets en inglés: solo empate (precio suelto sigue de TCGplayer); cartas po
     psa9Sales: [{ date: "2026-11-01", title: "Luffy PSA 9", price: "$40" }, { date: "2026-11-03", title: "Luffy CGC 9", price: "$20" },
       { date: "2026-11-04", title: "Luffy PSA 9", price: "$50" }],
   });
-  assert.deepEqual(r, { status: "ok", priced: 2 });
+  assert.deepEqual(r, { status: "ok", priced: 2, lang: "en", psa10: 120, psa9: 45 });
   const { rows: p } = await pool.query(
     "select sub_type, market::float8 as m from prices_current where product_id = 9900681 and source = 'pricecharting' order by sub_type");
   assert.deepEqual(p, [{ sub_type: "PSA 10", m: 120 }, { sub_type: "PSA 9", m: 45 }]);
@@ -184,6 +184,20 @@ test("sets en inglés: solo empate (precio suelto sigue de TCGplayer); cartas po
   // Ya leída: sale de la fila.
   const again = (await pcCardQueue(300)).map((c) => c.product_id);
   assert.ok(!again.includes(9900681));
+
+  // Shanks: la página trae PSA 10 pero en "Grade 9" solo hay CGC. Los dos grados quedan buscados con esa misma
+  // página, así eBay no vuelve a pedir su PSA 9 (ya estaba en su fila sin buscar).
+  await pool.query("insert into ebay_sales (product_id, lang, grade, priority) values (9900682, 'en', 'psa9', 3) on conflict do nothing");
+  const r2 = await saveCardResult({
+    pcId: 602, psa10: "$300.00", psa10Sales: [{ date: "2026-11-02", title: "Shanks PSA 10", price: "$300" }],
+    psa9Sales: [{ date: "2026-11-01", title: "Shanks CGC 9", price: "$80" }],
+  });
+  assert.deepEqual(r2, { status: "ok", priced: 1, lang: "en", psa10: 300, psa9: null });
+  const { rows: e2 } = await pool.query(
+    "select grade, status, fetched_at is not null as done from ebay_sales where product_id = 9900682 and grade <> '' order by grade");
+  assert.deepEqual(e2, [{ grade: "psa10", status: "ok", done: true }, { grade: "psa9", status: "none", done: true }]);
+  const ebayQ = (await pickQueue(500)).filter((x) => x.product_id === 9900682 && x.grade !== "");
+  assert.deepEqual(ebayQ, []);
 });
 
 test("fechas de venta y ventas juntas sin repetir", () => {
