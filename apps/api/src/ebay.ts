@@ -5,7 +5,39 @@ import { pool } from "./db.js";
 export const STALE_DAYS = 7;
 export const SALES = 3;
 
-export interface Sale { price: number; date: string | null; title: string }
+export interface Sale { price: number; date: string | null; title: string; src?: "pc" }
+
+const MONTHS: Record<string, number> = { jan: 1, ene: 1, feb: 2, mar: 3, apr: 4, abr: 4, may: 5, jun: 6, jul: 7, aug: 8, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dec: 12, dic: 12 };
+/** Fecha de una venta como "AAAA-MM-DD": PriceCharting ya la trae así; eBay "Dec 3, 2025" o "3 dic 2025". */
+export function saleDay(date: string | null | undefined): string | null {
+  if (!date) return null;
+  const iso = date.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const t = date.toLowerCase().replace(/\./g, "");
+  const y = t.match(/\b(20\d{2})\b/)?.[1];
+  const mon = Object.keys(MONTHS).find((m) => new RegExp(`\\b${m}`).test(t));
+  const d = t.replace(/\b20\d{2}\b/, "").match(/\b(\d{1,2})\b/)?.[1];
+  if (!y || !mon || !d) return null;
+  return `${y}-${String(MONTHS[mon]).padStart(2, "0")}-${d.padStart(2, "0")}`;
+}
+
+/**
+ * Junta ventas de eBay y de PriceCharting (que también son de eBay): sin repetir la misma venta (mismo día y precio),
+ * las más recientes primero, hasta 10. Las nuevas ganan si se repiten.
+ */
+export function mergeSales(fresh: Sale[], old: Sale[]): Sale[] {
+  const seen = new Set<string>();
+  const out: Sale[] = [];
+  for (const s of [...fresh, ...old]) {
+    const day = saleDay(s.date);
+    const key = `${day ?? s.title}|${Math.round(s.price)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  const ord = (s: Sale) => saleDay(s.date) ?? "";
+  return out.map((s, i) => [s, i] as const).sort((a, b) => ord(b[0]).localeCompare(ord(a[0])) || a[1] - b[1]).map(([s]) => s).slice(0, 10);
+}
 
 export type Lang = "en" | "jp";
 /** '' = sin certificar; 'psa10', 'psa9'... = certificada por PSA con ese grado (solo PSA). */

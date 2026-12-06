@@ -33,7 +33,7 @@ before(async () => {
     `insert into ebay_sales (product_id, lang, grade, status, sales, avg_price, fetched_at) values
        (991001, 'jp', '', 'ok', $1::jsonb, 189.99, now()),
        (991003, 'jp', '', 'ok', $2::jsonb, 288, now()),
-       (991004, 'jp', '', 'ok', $3::jsonb, 23.28, now())`,
+       (991004, 'jp', '', 'ok', $3::jsonb, 23.28, now()) on conflict (product_id, lang, grade) do update set status = excluded.status, sales = excluded.sales, avg_price = excluded.avg_price, fetched_at = excluded.fetched_at`,
     [sale(189.99, "[NM] Cell Dragon Ball Fusion World Japanese FB10-123 SY16"),
      sale(288, "Dragon Ball Fusion World Son Goku FB07-104 SR Ultimate Battle Promo Japanese JP"),
      sale(23.28, "Son Goku FB04-129 SCR Ultra Limit Dragon Ball Fusion World Japanese")],
@@ -69,7 +69,7 @@ test("al guardar: una venta con precio de alterna no cuenta", async () => {
 
 test("PSA: fuera premios de torneo y precios de otra versión", async () => {
   await pool.query(
-    `insert into ebay_sales (product_id, lang, grade, status, sales, avg_price, fetched_at) values (991003, 'jp', 'psa10', 'ok', $1::jsonb, 293, now())`,
+    `insert into ebay_sales (product_id, lang, grade, status, sales, avg_price, fetched_at) values (991003, 'jp', 'psa10', 'ok', $1::jsonb, 293, now()) on conflict (product_id, lang, grade) do update set status = excluded.status, sales = excluded.sales, avg_price = excluded.avg_price, fetched_at = excluded.fetched_at`,
     [JSON.stringify([
       { price: 200.5, date: "Dec 1, 2026", title: "2025 DRAGON BALL SUPER FUSION WORLD JAPANESE #FB07-104 SON GOKU PSA 10" },
       { price: 293, date: "Nov 13, 2026", title: "2025 DRAGON BALL SUPER FUSION WORLD JAPANESE #FB07-104 SON GOKU PSA 10" },

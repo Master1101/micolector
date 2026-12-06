@@ -131,7 +131,6 @@ export const EN: Record<string, string> = {
   "No encontramos ventas recientes de esta carta.": "We couldn't find recent sales of this card.",
   "Calificación: {g}. Cambiar": "Grade: {g}. Change",
   "Mediana de las últimas 3 ventas en {g}, solo PSA.": "Median of the last 3 {g} sales, PSA only.",
-  "Precio de PriceCharting para {g} y sus últimas ventas.": "PriceCharting price for {g} and its latest sales.",
   "Últimas ventas · {g}": "Last sales · {g}",
   "Cargando…": "Loading…",
   "No encontramos ventas recientes de esta carta en {g}.": "We couldn't find recent {g} sales of this card.",
