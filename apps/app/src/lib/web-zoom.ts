@@ -1,22 +1,24 @@
 // Pantallas anchas (web): todo el sitio se agranda en proporción para llenar la pantalla, en vez de dejar
 // una columna angosta con mucho espacio vacío a los lados. Se hace con CSS zoom en <html>: letras, botones,
-// cartas, espacios y márgenes crecen igual, y el diseño sigue calculándose como en una pantalla de ~1440 px.
+// cartas, espacios y márgenes crecen igual (1.13 en 1920, 1.36 en 2560; nada abajo de ~1700 px).
 // - Dimensions (react-native-web) lee document.documentElement.clientWidth, que ya viene en px "con zoom",
 //   así que useWindowDimensions/useContentWidth dan el ancho que de verdad cabe.
 // - 100dvh no se ajusta solo al zoom: el alto de html/body/#root se divide entre --page-zoom (ver _layout.tsx).
 // - Las coordenadas del mouse (clientX) vienen sin zoom en Chrome/Firefox: usa toLocalX() para convertirlas.
 import { Platform } from "react-native";
 
-/** Ancho de diseño: a partir de aquí todo crece en proporción. */
-export const ZOOM_FROM = 1440;
+/** Ancho de diseño: todo crece en proporción a este ancho... */
+export const ZOOM_BASE = 1440;
+/** ...pero 15% menos de lo que daría la proporción completa (Ogar, 6 dic: se veía gigante). */
+export const ZOOM_SCALE = 0.85;
 /** Tope de crecimiento (pantallas 2K/4K). */
-export const ZOOM_MAX = 1.6;
+export const ZOOM_MAX = 1.36;
 
 let current = 1;
 
 export function zoomFor(width: number) {
-  if (width <= ZOOM_FROM) return 1;
-  return Math.round(Math.min(ZOOM_MAX, width / ZOOM_FROM) * 100) / 100;
+  const z = Math.min(ZOOM_MAX, (width / ZOOM_BASE) * ZOOM_SCALE);
+  return z <= 1 ? 1 : Math.round(z * 100) / 100;
 }
 
 export function pageZoom() {
