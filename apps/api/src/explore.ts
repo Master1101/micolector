@@ -2,7 +2,7 @@
 import { byPopularity } from "./game-rank.js";
 import { pool } from "./db.js";
 import { STEADY_PRICE } from "./queries.js";
-import { withBanner } from "./set-banner.js";
+import { FAN_COLS, FAN_JOIN, withBanner } from "./set-banner.js";
 import { FREE_WEEKS, PERIODS, proOpen } from "./plans.js";
 
 const LIST = 10;
@@ -110,18 +110,20 @@ export async function getExplore(game?: number) {
       cards(byGame, "cs.market desc", p),
       pool.query(
         `select s.id, s.name, s.published_on, g.display_name as game_name, ss.value, ss.change_pct, ss.cards,
-                tp.image_url as top_image, tp.name as top_name
+                tp.image_url as top_image, tp.name as top_name, ${FAN_COLS}
          from set_stats ss join sets s on s.id = ss.set_id join games g on g.id = ss.game_id
          left join products tp on tp.id = ss.top_product
+         ${FAN_JOIN}
          where ($1::int = 0 or ss.game_id = $1) and ss.value >= 500 and ss.change_pct is not null
          order by ss.change_pct desc limit ${LIST}`,
         p,
       ),
       pool.query(
         `select s.id, s.name, s.published_on, g.display_name as game_name, ss.value, ss.change_pct, ss.cards,
-                tp.image_url as top_image, tp.name as top_name, tp.main_market as top_market
+                tp.image_url as top_image, tp.name as top_name, tp.main_market as top_market, ${FAN_COLS}
          from set_stats ss join sets s on s.id = ss.set_id join games g on g.id = ss.game_id
          left join products tp on tp.id = ss.top_product
+         ${FAN_JOIN}
          where ($1::int = 0 or ss.game_id = $1) and s.published_on <= current_date and ss.cards >= 20
            -- TCGplayer pone la fecha del día a sets viejos que siguen creciendo (promos, reimpresiones):
            -- si más de 10 sets "salieron" el mismo día, esa fecha no es un lanzamiento real.

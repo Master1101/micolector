@@ -42,6 +42,12 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm run jp -w api
+      - name: Portadas de sets japoneses (foto del producto en su sitio oficial)
+        if: always()
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run portadas-jp -w api
       - name: Resumen de visitas de la semana
         if: always()
         env:

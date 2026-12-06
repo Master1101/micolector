@@ -2,12 +2,12 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { Image } from "expo-image";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { CardSearch } from "@/components/card-search";
 import { LoadError } from "@/components/load-error";
 import { SetSkeleton } from "@/components/skeleton";
 import { SetProgressBox } from "@/components/set-progress";
+import { SetBanner } from "@/components/set-banner";
 import { api, pct, type SetInfo } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
@@ -41,8 +41,7 @@ export default function SetScreen() {
 
 function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
   const money = useMoney();
-  // Portada de TCGplayer junto al nombre; si el set no tiene, solo va el texto.
-  const [bannerFailed, setBannerFailed] = useState(false);
+  // Portada junto al nombre (TCGplayer, producto japonés o abanico de cartas); si el set no tiene, solo va el texto.
   const released = set.published_on
     ? new Date(set.published_on.slice(0, 10) + "T12:00:00Z").toLocaleDateString(locale(), { dateStyle: "medium", timeZone: "UTC" })
     : null;
@@ -57,13 +56,8 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
         { label: set.name },
       ]} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        {set.banner_url && !bannerFailed && (
-          <Image
-            source={set.banner_url}
-            style={{ width: 120, aspectRatio: 3 / 2, borderRadius: 8, backgroundColor: t.raised }}
-            contentFit="cover"
-            onError={() => setBannerFailed(true)}
-          />
+        {(set.banner_url || set.fan?.length) && (
+          <SetBanner t={t} banner={set.banner_url} fan={set.fan} style={{ width: 120, aspectRatio: 3 / 2, borderRadius: 8 }} />
         )}
         <View style={{ gap: 2, flex: 1, minWidth: 0 }}>
           <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>{set.name}</Text>

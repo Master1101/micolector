@@ -418,7 +418,7 @@ function NewSets({ t, sets, money, wide }: { t: Theme; sets: ExploreSet[]; money
   const tile = (x: ExploreSet, w?: number) => (
     <Link key={x.id} href={`/set/${x.id}`} asChild>
       <Pressable style={StyleSheet.flatten([ns.tile, { backgroundColor: t.raised }, w ? { width: w } : { flexBasis: "30%", flexGrow: 1, maxWidth: "33%" }])}>
-        <SetBanner t={t} banner={x.banner_url} fallback={x.top_image} code={x.name.slice(0, 3)} style={ns.banner} />
+        <SetBanner t={t} banner={x.banner_url} fan={x.fan} fallback={x.top_image} code={x.name.slice(0, 3)} style={ns.banner} />
         <Text style={{ color: t.text, fontSize: 13, fontWeight: "600" }} numberOfLines={1}>{x.name}</Text>
         <Text style={{ color: t.muted, fontSize: 11 }} numberOfLines={1}>
           {x.game_name}{x.published_on ? ` · ${weekLabel(x.published_on)}` : ""}

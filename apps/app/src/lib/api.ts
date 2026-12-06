@@ -79,8 +79,10 @@ export interface Game {
 export interface GameSet {
   id: number; name: string; code: string | null; published_on: string | null; products: number; cards: number;
   value: number | null; change_pct: number | null; image_url: string | null;
-  /** Portada del set en TCGplayer; puede no existir (la app cae a image_url). */
+  /** Portada del set en TCGplayer o foto del producto japonés; puede no existir (la app cae a fan o image_url). */
   banner_url: string | null;
+  /** Set japonés sin portada: fotos de sus cartas para el abanico. */
+  fan?: string[] | null;
 }
 
 export interface SearchResult {
@@ -284,6 +286,8 @@ export interface SetInfo {
   id: number; name: string; code: string | null; published_on: string | null; game_id: number; game_name: string;
   products: number; cards: number; value: number | null; change_pct: number | null;
   banner_url: string | null;
+  /** Set japonés sin portada: fotos de sus cartas para el abanico. */
+  fan?: string[] | null;
 }
 
 export interface ExploreCard {
@@ -296,8 +300,10 @@ export interface ExploreCard {
 export interface ExploreSet {
   id: number; name: string; published_on: string | null; game_name: string; value: number;
   change_pct: number | null; cards: number; top_image: string | null; top_name: string | null;
-  /** Portada de TCGplayer (puede no existir). */
+  /** Portada de TCGplayer o foto del producto japonés (puede no existir). */
   banner_url?: string | null;
+  /** Set japonés sin portada: fotos de sus cartas para el abanico. */
+  fan?: string[] | null;
 }
 
 export interface ExplorePeriod { key: string; label: string; weeks: number; pro: boolean }
