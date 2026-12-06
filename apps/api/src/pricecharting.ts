@@ -443,8 +443,8 @@ export async function pcUrlOf(productId: number) {
 // ---------- Cartas una por una: PSA 10 y PSA 9 con sus últimas ventas ----------
 
 /** Días para volver a leer una carta: las de portafolio más seguido. */
-export const PC_CARD_DAYS = 30;
-export const PC_CARD_DAYS_PORTFOLIO = 14;
+export const PC_CARD_DAYS = 60;
+export const PC_CARD_DAYS_PORTFOLIO = 60;
 
 export interface PcCardItem { pc_id: number; product_id: number; url: string; name: string; game_id: number }
 
@@ -452,8 +452,8 @@ export interface PcCardItem { pc_id: number; product_id: number; url: string; na
  * Cartas por leer en PriceCharting, en este orden:
  * 0) las de algún portafolio, 1) las que alguien abrió (su cuadro PSA las pidió) y aún no se leen desde entonces,
  * 2) relleno por popularidad: juego (game-rank), luego sets con más cartas en portafolios o abiertas, luego las más caras.
- * Solo cartas ya empatadas en pc_cards (su set de PriceCharting ya se leyó). Nunca leídas, o con más de 30 días
- * (14 en portafolio); las que pidieron verificación, otra vez al día siguiente.
+ * Solo cartas ya empatadas en pc_cards (su set de PriceCharting ya se leyó). Nunca leídas, o con más de 60 días
+ * (Ogar, 6 dic); las que pidieron verificación, otra vez al día siguiente.
  */
 export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
   const [ids, ranks] = await gameRanks();

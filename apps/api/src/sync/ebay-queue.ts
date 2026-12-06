@@ -21,11 +21,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  */
 /** Desde este precio (US$) también se buscan PSA 10 y PSA 9 en el relleno; las más baratas casi no se certifican. */
 export const FILL_PSA_MIN = 5;
+/** Orden del relleno (Ogar, 6 dic): primero PSA 10 de todos los juegos, luego PSA 9, al final sueltas. */
+export const FILL_GRADES: Grade[] = ["psa10", "psa9", ""];
 
 /**
- * Relleno por popularidad cuando lo pendiente no llena la corrida: juego (game-rank), luego sets con más cartas en
- * portafolios o abiertas, luego las más caras (japonesas sin precio también, al final de su juego). Suelta siempre; PSA 10 y PSA 9 si vale FILL_PSA_MIN o más.
- * Un juego a la vez para no ordenar las ~360 mil cartas (Vercel corta a los 10 s).
+ * Relleno cuando lo pendiente no llena la corrida. Va por grado (FILL_GRADES) y, dentro de cada grado, reparte la
+ * corrida entre los juegos por turnos en orden de popularidad (game-rank) para que no se la acabe un solo juego.
+ * En cada juego: sets con más cartas en portafolios o abiertas, luego las más caras (japonesas sin precio al final).
+ * PSA solo de cartas de FILL_PSA_MIN o más. Un juego a la vez para no ordenar las ~360 mil cartas (Vercel corta a 10 s).
  */
 export async function fillByPopularity(limit: number) {
   const { rows: due } = await pool.query<{ n: number }>(
@@ -40,32 +43,46 @@ export async function fillByPopularity(limit: number) {
     "select g.id, g.name from games g where exists (select 1 from products p where p.game_id = g.id and p.is_card)");
   games.sort((a, b) => gameRank(a.name) - gameRank(b.name) || a.id - b.id);
   let added = 0;
-  for (const g of games) {
-    if (need <= 0) break;
-    const r = await pool.query(
-      `insert into ebay_sales (product_id, lang, grade, priority)
-       select c.id, $3, c.grade, 2 from (
-         select p.id, gr.grade, coalesce(pop.n, 0) as pop, p.main_market
-         from products p
-         cross join (values (''), ('psa10'), ('psa9')) as gr(grade)
-         left join (
-           select p2.set_id, count(distinct p2.id)::int as n from products p2
-           where p2.game_id = $1 and (p2.id in (select product_id from portfolio_items)
-              or p2.id in (select product_id from ebay_sales where priority <= 1))
-           group by p2.set_id
-         ) pop on pop.set_id = p.set_id
-         where p.game_id = $1 and p.is_card and (p.main_market > 0 or $3 = 'jp') and (gr.grade = '' or p.main_market >= $4)
-           and not exists (select 1 from ebay_sales e where e.product_id = p.id and e.grade = gr.grade)
-         order by pop desc, p.main_market desc nulls last, p.id, gr.grade
-         limit $2
-       ) c
-       on conflict do nothing`,
-      [g.id, need, JP_ONLY_GAMES.has(g.id) ? "jp" : "en", FILL_PSA_MIN],
-    );
-    need -= r.rowCount ?? 0;
-    added += r.rowCount ?? 0;
+  for (const [i, grade] of FILL_GRADES.entries()) {
+    let open = [...games];
+    while (need > 0 && open.length) {
+      const share = Math.max(3, Math.ceil(need / open.length));
+      const still: typeof open = [];
+      for (const g of open) {
+        if (need <= 0) break;
+        const n = await fillGame(g.id, grade, Math.min(share, need), 2 + i);
+        need -= n;
+        added += n;
+        if (n >= Math.min(share, need + n)) still.push(g); // aún le quedan cartas de este grado
+      }
+      open = still;
+    }
   }
   return added;
+}
+
+/** Agrega hasta `max` cartas de un juego y grado a la fila; regresa cuántas. */
+async function fillGame(gameId: number, grade: Grade, max: number, priority: number) {
+  const r = await pool.query(
+    `insert into ebay_sales (product_id, lang, grade, priority)
+     select c.id, $3, $5, $6 from (
+       select p.id, coalesce(pop.n, 0) as pop, p.main_market
+       from products p
+       left join (
+         select p2.set_id, count(distinct p2.id)::int as n from products p2
+         where p2.game_id = $1 and (p2.id in (select product_id from portfolio_items)
+            or p2.id in (select product_id from ebay_sales where priority <= 1))
+         group by p2.set_id
+       ) pop on pop.set_id = p.set_id
+       where p.game_id = $1 and p.is_card and (p.main_market > 0 or $3 = 'jp') and ($5 = '' or p.main_market >= $4)
+         and not exists (select 1 from ebay_sales e where e.product_id = p.id and e.grade = $5)
+       order by pop desc, p.main_market desc nulls last, p.id
+       limit $2
+     ) c
+     on conflict do nothing`,
+    [gameId, max, JP_ONLY_GAMES.has(gameId) ? "jp" : "en", FILL_PSA_MIN, grade, priority],
+  );
+  return r.rowCount ?? 0;
 }
 
 export async function pickQueue(limit: number): Promise<QueueItem[]> {

@@ -2,7 +2,8 @@
 // vendidas de eBay que usa el trabajo programado. Si eBay bloquea o pide verificación, nos detenemos: no se evade.
 import { pool } from "./db.js";
 
-export const STALE_DAYS = 7;
+/** Días para volver a buscar una carta ya buscada (Ogar, 6 dic: 60). */
+export const STALE_DAYS = 60;
 export const SALES = 3;
 
 export interface Sale { price: number; date: string | null; title: string; src?: "pc" }
