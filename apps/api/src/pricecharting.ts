@@ -536,13 +536,15 @@ export async function saveCardResult(r: PcCardResult) {
   const s9 = onlyPsa9(parseSales(r.psa9Sales));
   const listed10 = typeof r.psa10 === "number" ? r.psa10 : parseUsd(String(r.psa10 ?? ""));
   let priced = 0;
+  const prices: Record<"psa10" | "psa9", number | null> = { psa10: null, psa9: null };
   for (const [grade, label, fresh] of [["psa10", "PSA 10", s10], ["psa9", "PSA 9", s9]] as const) {
     // Se juntan con las de eBay que ya teníamos: el precio sale de las 3 ventas más recientes de las dos fuentes.
     const { rows: old } = await pool.query<{ sales: Sale[] }>(
       "select sales from ebay_sales where product_id = $1 and lang = $2 and grade = $3", [card.product_id, lang, grade]);
     const sales = mergeSales(fresh, old[0]?.sales ?? []);
     const price = average(sales) ?? (grade === "psa10" ? listed10 : null);
-    if (!sales.length && price == null) continue;
+    // Los dos grados quedan buscados con esta misma página, aunque uno no tenga ventas: así la fila de eBay
+    // no vuelve a pedir ese grado hasta que toque actualizar (STALE_DAYS).
     await pool.query(
       `insert into ebay_sales (product_id, lang, grade, priority, status, query, sales, avg_price, fetched_at)
        values ($1, $2, $3, 2, $4, 'pricecharting', $5::jsonb, $6, now())
@@ -552,11 +554,12 @@ export async function saveCardResult(r: PcCardResult) {
     );
     if (price == null) continue;
     await applyGradedPrice(card.product_id, label, price);
+    prices[grade] = price;
     priced++;
   }
   const status = priced ? "ok" : "none";
   await pool.query("update pc_cards set grade_status = $2, graded_at = now() where product_id = $1", [card.product_id, status]);
-  return { status, priced };
+  return { status, priced, lang, ...prices };
 }
 
 /** Variante "PSA 10"/"PSA 9" con fuente 'pricecharting' (y su punto semanal); quita la de eBay del mismo grado. */
