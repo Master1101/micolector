@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { currencyName, useCurrency } from "@/lib/currency";
 import { LANGS, tr, useLang } from "@/lib/i18n";
-import type { Theme } from "@/theme";
+import { sheetStyle, type Theme } from "@/theme";
 
 export function CurrencyToggle({ t }: { t: Theme }) {
   const { currency } = useCurrency();
@@ -38,14 +38,14 @@ function RegionDialog({ t, onClose }: { t: Theme; onClose: () => void }) {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center", padding: 16 }}>
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", alignItems: "center", justifyContent: "center", padding: 16 }}>
         {/* Tocar dentro de la tarjeta no la cierra */}
         <Pressable
           onPress={() => {}}
           accessibilityRole="none"
           aria-modal
           accessibilityLabel={tr("Idioma y moneda")}
-          style={{ width: "100%", maxWidth: 420, maxHeight: "90%", backgroundColor: t.card, borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 18, gap: 12 }}
+          style={{ width: "100%", maxWidth: 420, maxHeight: "90%", ...sheetStyle(t), borderRadius: 16, borderWidth: 1, borderColor: t.border, padding: 18, gap: 12 }}
         >
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <Text style={{ flex: 1, color: t.text, fontFamily: t.display, fontSize: 20, fontWeight: "700" }}>{tr("Idioma y moneda")}</Text>

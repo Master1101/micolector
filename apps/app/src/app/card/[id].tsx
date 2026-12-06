@@ -32,6 +32,8 @@ export default function CardScreen() {
   // En celular la foto va sola en su renglón: el cuadro de PSA baja debajo del precio para no esconderlo.
   const width = useWindowDimensions().width;
   const stacked = width < 600;
+  // Pantallas grandes: la ficha usa más ancho y la foto crece, para no dejar una columna angosta al centro.
+  const roomy = width >= 1100;
   usePageTitle(card ? `${card.name}${card.number ? ` ${card.number}` : ""} · ${card.set_name}` : null);
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export default function CardScreen() {
   const updated = main?.updated_at ? new Date(main.updated_at).toLocaleDateString(locale(), { dateStyle: "medium" }) : null;
 
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <ScrollView contentContainerStyle={roomy ? [s.page, s.pageWide] : s.page}>
       {/* En celular el nombre largo se corta con "…" en vez de ensanchar la página. */}
       <Stack.Screen options={{
         title: card.name,
@@ -67,8 +69,8 @@ export default function CardScreen() {
         { label: card.name },
       ]} />
       <View style={s.top}>
-        <View style={s.left}>
-          <CardImage url={card.image_url} style={s.image} large alt={card.name} />
+        <View style={roomy ? [s.left, s.leftWide] : s.left}>
+          <CardImage url={card.image_url} style={roomy ? [s.image, s.imageWide] : s.image} large alt={card.name} />
           {!stacked && <GradedBox t={t} card={card} />}
           {!stacked && <AddToPortfolio t={t} productId={card.id} prices={raw} defaultSubType={main?.sub_type} />}
         </View>
@@ -406,6 +408,9 @@ function Stat({ t, label, value, tone }: { t: Theme; label: string; value: strin
 const styles = (t: Theme) =>
   StyleSheet.create({
     page: { padding: 16, gap: 16, maxWidth: 900, width: "100%", alignSelf: "center" },
+    pageWide: { maxWidth: 1180, padding: 24, gap: 20 },
+    leftWide: { width: 380 },
+    imageWide: { width: 380, height: 528 },
     top: { flexDirection: "row", flexWrap: "wrap", gap: 20 },
     // Centrada cuando queda sola en su renglón (celular); a la izquierda de la info en pantallas anchas.
     image: {
