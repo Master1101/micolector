@@ -5,23 +5,64 @@
 import { pool } from "./db.js";
 import { HISTORY_MIN_MARKET } from "./sync/derived.js";
 import { normalCeiling } from "./sync/ebay-queue.js";
+import { average, langFor, type Sale } from "./ebay.js";
+import { gameRank } from "./game-rank.js";
 
 export const PC_SOURCE = "pricecharting";
 export const PC_BASE = "https://www.pricecharting.com";
 
-/** Categorías de PriceCharting donde viven los sets japoneses que nos sirven. */
-export const PC_CATEGORIES = ["one-piece-cards", "dragon-ball-cards", "other-tcg-cards"];
+/** Categorías de PriceCharting donde viven los sets que nos sirven (japoneses e ingleses). */
+export const PC_CATEGORIES = ["pokemon-cards", "one-piece-cards", "dragon-ball-cards", "digimon-cards", "yugioh-cards",
+  "lorcana-cards", "star-wars-cards", "magic-cards", "other-tcg-cards"];
 
-/** Juego nuestro de cada set japonés de PriceCharting (por su slug), o null si no lo usamos. */
+/** Juegos japoneses cuyo precio suelto (Normal) es el de PriceCharting. Pokémon Japón sigue con TCGplayer. */
+export const PC_RAW_GAMES = new Set([1068, 1080, 1086]);
+
+// [regex del slug, juego]. El primero que empata gana; otros idiomas (chino, coreano...) se ignoran.
+const SLUG_GAMES: [RegExp, number | null][] = [
+  [/^pokemon-japanese-/, 85],
+  [/^pokemon-(chinese|korean|german|french|spanish|italian|portuguese|thai|indonesian|dutch|polish|russian)-/, null],
+  [/^pokemon-/, 3],
+  [/^one-piece-japanese-/, 1068],
+  [/^one-piece-(chinese|korean|french)-/, null],
+  [/^one-piece-/, 68],
+  [/^dragon-ball-(fusion-world-japanese|japanese-fusion-world)-/, 1080],
+  [/^dragon-ball-fusion-world-/, 80],
+  [/^dragon-ball-super-/, 27],
+  [/^gundam-japanese-/, 1086],
+  [/^gundam-/, 86],
+  [/^digimon-japanese-/, null],
+  [/^digimon-/, 63],
+  [/^yugioh-japanese-/, null],
+  [/^yugioh-/, 2],
+  [/^lorcana-/, 71],
+  [/^magic-/, 1],
+  [/^star-wars-unlimited-/, 79],
+  [/^sorcery-contested-realm/, 77],
+];
+const SLUG_PREFIX = /^(pokemon-japanese|pokemon|one-piece-japanese|one-piece|dragon-ball-fusion-world-japanese|dragon-ball-japanese-fusion-world|dragon-ball-fusion-world|dragon-ball-super|gundam-japanese|gundam|digimon|yugioh|lorcana|magic|star-wars-unlimited|sorcery-contested-realms?)-/;
+
+/** Juego nuestro de cada set de PriceCharting (por su slug), o null si no lo usamos. */
 export function gameOfSlug(slug: string): number | null {
-  if (/^one-piece-japanese-/.test(slug)) return 1068;
-  if (/^dragon-ball-(fusion-world-japanese|japanese-fusion-world)-/.test(slug)) return 1080;
-  if (/^gundam-japanese-/.test(slug)) return 1086;
+  for (const [re, game] of SLUG_GAMES) if (re.test(slug)) return game;
   return null;
 }
 
-/** Número comparable (igual que NUMBER_KEY de ebay-queue): sin "#", sin prefijo "UA01ST/", en mayúsculas. */
-export const numberKey = (n: string) => n.trim().replace(/^#/, "").split(/\s+/)[0].toUpperCase().replace(/^[A-Z0-9]+\//, "");
+/**
+ * Número comparable entre PriceCharting y nosotros: sin "#", sin prefijo "UA01ST/", en mayúsculas; "025/191" y "25"
+ * quedan iguales (Pokémon). Igual que PC_KEY en SQL.
+ */
+export function numberKey(n: string) {
+  let k = n.trim().replace(/^#/, "").split(/\s+/)[0].toUpperCase();
+  const m = k.match(/^(\d+)\/[A-Z0-9-]+$/);
+  k = m ? m[1] : k.replace(/^[A-Z0-9]+\//, "");
+  return /^\d+$/.test(k) ? k.replace(/^0+(\d)/, "$1") : k;
+}
+const PC_KEY = (col: string) => {
+  const first = `upper(split_part(trim(${col}), ' ', 1))`;
+  const k = `(case when ${first} ~ '^[0-9]+/[A-Z0-9-]+$' then split_part(${first}, '/', 1) else regexp_replace(${first}, '^[A-Z0-9]+/', '') end)`;
+  return `(case when ${k} ~ '^[0-9]+$' then regexp_replace(${k}, '^0+([0-9])', '\\1') else ${k} end)`;
+};
 
 export type Kind = "normal" | "alt" | "other";
 export interface PcRow { pcId: number; title: string; url: string; price: number | null; name: string; number: string; key: string; kind: Kind }
@@ -80,7 +121,7 @@ interface Ours { id: number; name: string; key: string; set_id: number; set_name
 const words = (s: string) => new Set(s.toLowerCase().replace(/&/g, " and ").split(/[^a-z0-9]+/).filter((w) => w.length > 1 && w !== "the" && w !== "of"));
 /** Cuántas palabras del slug (sin el prefijo del juego) comparte el nombre de nuestro set. */
 export function setScore(slug: string, setName: string) {
-  const s = words(slug.replace(/^(one-piece-japanese|dragon-ball-fusion-world-japanese|dragon-ball-japanese-fusion-world|gundam-japanese)-/, ""));
+  const s = words(slug.replace(SLUG_PREFIX, ""));
   let n = 0;
   for (const w of words(setName)) if (s.has(w)) n++;
   return n;
@@ -136,35 +177,49 @@ export function matchRows(slug: string, rows: PcRow[], ours: Ours[]): [PcRow, Ou
   return out;
 }
 
-/** Sets por leer: los que nunca se leyeron o tienen más de 6 días, los más viejos primero. */
+/** Orden de popularidad de cada juego (game-rank.ts) para usarlo en SQL: [ids, lugares]. */
+async function gameRanks() {
+  const { rows } = await pool.query<{ id: number; name: string }>("select id, name from games");
+  return [rows.map((g) => g.id), rows.map((g) => gameRank(g.name))];
+}
+
+/**
+ * Sets por leer: los que nunca se leyeron, los japoneses con precio suelto de aquí (PC_RAW_GAMES) cada 6 días y los
+ * demás cada 30 (de esos solo se usa el empate carta a carta). Los nunca leídos primero, por popularidad del juego.
+ */
 export async function pcQueue(limit: number) {
+  const [ids, ranks] = await gameRanks();
   const { rows } = await pool.query<{ slug: string }>(
-    `select slug from pc_sets
-     where fetched_at is null or fetched_at < now() - interval '6 days'
-        or (status = 'blocked' and fetched_at < now() - interval '1 day')
-     order by fetched_at nulls first, slug limit $1`,
-    [limit],
+    `select s.slug from pc_sets s left join unnest($2::int[], $3::int[]) as r(id, rank) on r.id = s.game_id
+     where s.fetched_at is null
+        or s.fetched_at < now() - case when s.game_id = any($4::int[]) then interval '6 days' else interval '30 days' end
+        or (s.status = 'blocked' and s.fetched_at < now() - interval '1 day')
+     order by s.fetched_at is not null, coalesce(r.rank, 999), s.fetched_at nulls first, s.slug limit $1`,
+    [limit, ids, ranks, [...PC_RAW_GAMES]],
   );
   const { rows: last } = await pool.query<{ last: string | null }>("select max(found_at)::text as last from pc_sets");
   const discover = !last[0]?.last || Date.now() - Date.parse(last[0].last) > 7 * 86400000;
   return { discover, categories: PC_CATEGORIES, sets: rows.map((r) => r.slug) };
 }
 
-/** Guarda los sets japoneses encontrados en las categorías (los que no usamos se ignoran). */
+/** Guarda los sets encontrados en las categorías (los de juegos o idiomas que no usamos se ignoran). En una consulta. */
 export async function saveSets(slugs: unknown) {
   if (!Array.isArray(slugs)) return 0;
-  let n = 0;
-  for (const raw of slugs.slice(0, 2000)) {
-    const slug = decodeURIComponent(String(raw)).replace(/^\/console\//, "").trim();
+  const found = new Map<string, number>();
+  for (const raw of slugs.slice(0, 8000)) {
+    let slug: string;
+    try { slug = decodeURIComponent(String(raw)).replace(/^\/console\//, "").trim(); } catch { continue; }
     const game = gameOfSlug(slug);
-    if (!game || !/^[\w'.&-]+$/.test(slug)) continue;
-    const r = await pool.query(
-      `insert into pc_sets (slug, game_id) values ($1, $2) on conflict (slug) do update set found_at = now()`, [slug, game]);
-    n += r.rowCount ?? 0;
+    if (game && /^[\w'.&-]+$/.test(slug)) found.set(slug, game);
   }
+  const r = await pool.query(
+    `insert into pc_sets (slug, game_id) select * from unnest($1::text[], $2::int[])
+     on conflict (slug) do update set found_at = now()`,
+    [[...found.keys()], [...found.values()]],
+  );
   // Aunque no haya nada nuevo, que no se vuelvan a buscar esta semana.
   await pool.query("update pc_sets set found_at = now()");
-  return n;
+  return r.rowCount ?? 0;
 }
 
 /** Resultado de un set: sus filas (o que PriceCharting pidió verificación). */
@@ -182,7 +237,7 @@ export async function saveSetResult(slug: string, result: { blocked: true } | { 
     `select p.id, p.name, p.number, p.set_id, s.name as set_name
      from products p join sets s on s.id = p.set_id
      where p.game_id = $1 and p.is_card and p.number is not null
-       and regexp_replace(upper(split_part(trim(p.number), ' ', 1)), '^[A-Z0-9]+/', '') = any($2::text[])`,
+       and ${PC_KEY("p.number")} = any($2::text[])`,
     [game, keys],
   );
   const ours: Ours[] = found.map((p) => ({ ...p, key: numberKey(p.number), kind: kindOfName(p.name) }));
@@ -200,7 +255,8 @@ export async function saveSetResult(slug: string, result: { blocked: true } | { 
       [slug, pairs.map(([r]) => r.pcId), pairs.map(([, p]) => p.id), pairs.map(([r]) => r.url), pairs.map(([r]) => r.title), pairs.map(([r]) => r.price)],
     );
   }
-  const withPrice = pairs.filter(([r]) => r.price != null);
+  // En inglés el precio suelto sigue siendo el de TCGplayer: de esos sets solo se guarda el empate (para leer PSA).
+  const withPrice = PC_RAW_GAMES.has(game) ? pairs.filter(([r]) => r.price != null) : [];
   // Alternas primero: su precio sirve de tope para la normal del mismo número.
   const alts = withPrice.filter(([, p]) => p.kind === "alt");
   await applyPcPrices(alts.map(([r, p]) => ({ id: p.id, price: r.price! })));
@@ -379,4 +435,139 @@ export async function pcUrlOf(productId: number) {
   const { rows } = await pool.query<{ url: string }>(
     "select url from pc_cards where product_id = $1 order by updated_at desc limit 1", [productId]);
   return rows[0] ? PC_BASE + rows[0].url : null;
+}
+
+// ---------- Cartas una por una: PSA 10 y PSA 9 con sus últimas ventas ----------
+
+/** Días para volver a leer una carta: las de portafolio más seguido. */
+export const PC_CARD_DAYS = 30;
+export const PC_CARD_DAYS_PORTFOLIO = 14;
+
+export interface PcCardItem { pc_id: number; product_id: number; url: string; name: string; game_id: number }
+
+/**
+ * Cartas por leer en PriceCharting, en este orden:
+ * 0) las de algún portafolio, 1) las que alguien abrió (su cuadro PSA las pidió) y aún no se leen desde entonces,
+ * 2) relleno por popularidad: juego (game-rank), luego sets con más cartas en portafolios o abiertas, luego las más caras.
+ * Solo cartas ya empatadas en pc_cards (su set de PriceCharting ya se leyó). Nunca leídas, o con más de 30 días
+ * (14 en portafolio); las que pidieron verificación, otra vez al día siguiente.
+ */
+export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
+  const [ids, ranks] = await gameRanks();
+  const { rows } = await pool.query<PcCardItem & { prio: number }>(
+    `with c as (
+       select distinct on (pc.product_id) pc.pc_id, pc.product_id, pc.url, pc.graded_at, pc.grade_status, p.name, p.game_id, p.set_id,
+              p.main_market,
+              exists (select 1 from portfolio_items i where i.product_id = pc.product_id) as in_portfolio,
+              (select max(e.requested_at) from ebay_sales e where e.product_id = pc.product_id and e.grade <> '' and e.priority <= 1) as asked_at
+       from pc_cards pc join products p on p.id = pc.product_id
+       order by pc.product_id, pc.updated_at desc
+     ),
+     pop as (
+       select p.set_id, count(distinct p.id)::int as n from products p
+       where p.id in (select product_id from portfolio_items)
+          or p.id in (select product_id from ebay_sales where priority <= 1 and requested_at > now() - interval '60 days')
+       group by p.set_id
+     )
+     select c.pc_id, c.product_id, c.url, c.name, c.game_id,
+            case when c.in_portfolio then 0 when c.asked_at > coalesce(c.graded_at, 'epoch') then 1 else 2 end as prio
+     from c left join pop on pop.set_id = c.set_id
+            left join unnest($2::int[], $3::int[]) as r(id, rank) on r.id = c.game_id
+     where c.graded_at is null
+        or (c.grade_status = 'blocked' and c.graded_at < now() - interval '1 day')
+        or c.graded_at < now() - (case when c.in_portfolio then $4::int else $5::int end) * interval '1 day'
+        or c.asked_at > c.graded_at
+     order by prio, coalesce(r.rank, 999), coalesce(pop.n, 0) desc, c.main_market desc nulls last, c.product_id
+     limit $1`,
+    [limit, ids, ranks, PC_CARD_DAYS_PORTFOLIO, PC_CARD_DAYS],
+  );
+  return rows.map(({ pc_id, product_id, url, name, game_id }) => ({ pc_id, product_id, url, name, game_id }));
+}
+
+/** Ventas tal como las manda la extensión: [{date, title, price}] (precio "$1,234.56" o número, en dólares). */
+export function parseSales(raw: unknown): Sale[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Sale[] = [];
+  for (const s of raw.slice(0, 20)) {
+    if (!s || typeof s !== "object") continue;
+    const o = s as Record<string, unknown>;
+    const price = typeof o.price === "number" ? o.price : parseUsd(String(o.price ?? ""));
+    if (price == null || !Number.isFinite(price) || price <= 0) continue;
+    const date = /^\d{4}-\d{2}-\d{2}/.test(String(o.date ?? "")) ? String(o.date).slice(0, 10) : null;
+    out.push({ price: Math.round(price * 100) / 100, date, title: String(o.title ?? "").slice(0, 200) });
+  }
+  // Más recientes primero.
+  return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+}
+
+/** PSA 9 de la tabla "Grade 9" de PriceCharting, que mezcla casas: solo títulos con "PSA 9" exacto y sin autógrafo. */
+export function onlyPsa9(sales: Sale[]) {
+  return sales.filter((s) => (/\bpsa\s*(mint\s*)?9(?!\d|\.\d)/i.test(s.title) && !/\b(auto|autograph|signed|bgs|cgc|sgc|beckett)\b/i.test(s.title)));
+}
+
+export interface PcCardResult { pcId: number; blocked?: boolean; psa10?: unknown; psa10Sales?: unknown; psa9Sales?: unknown }
+
+/**
+ * Resultado de una carta: precio PSA 10 de PriceCharting (o la mediana de sus últimas 3 ventas si no lo trae),
+ * PSA 9 = mediana de las últimas 3 ventas PSA 9. Van como variantes "PSA 10"/"PSA 9" con fuente 'pricecharting'
+ * (quitan las de eBay del mismo grado) y sus ventas al cuadro "Gradeadas (PSA)" de la ficha.
+ */
+export async function saveCardResult(r: PcCardResult) {
+  const pcId = Number(r.pcId);
+  if (!Number.isInteger(pcId)) return { status: "unknown" };
+  const { rows } = await pool.query<{ product_id: number; game_id: number }>(
+    "select pc.product_id, p.game_id from pc_cards pc join products p on p.id = pc.product_id where pc.pc_id = $1", [pcId]);
+  const card = rows[0];
+  if (!card) return { status: "unknown" };
+  if (r.blocked) {
+    await pool.query("update pc_cards set grade_status = 'blocked', graded_at = now() where pc_id = $1", [pcId]);
+    return { status: "blocked" };
+  }
+  const lang = langFor(card.game_id, "en")!;
+  const s10 = parseSales(r.psa10Sales);
+  const s9 = onlyPsa9(parseSales(r.psa9Sales));
+  const listed10 = typeof r.psa10 === "number" ? r.psa10 : parseUsd(String(r.psa10 ?? ""));
+  const grades: [string, string, Sale[], number | null][] = [
+    ["psa10", "PSA 10", s10, listed10 ?? average(s10)],
+    ["psa9", "PSA 9", s9, average(s9)],
+  ];
+  let priced = 0;
+  for (const [grade, label, sales, price] of grades) {
+    if (!sales.length && price == null) continue;
+    await pool.query(
+      `insert into ebay_sales (product_id, lang, grade, priority, status, query, sales, avg_price, fetched_at)
+       values ($1, $2, $3, 2, $4, 'pricecharting', $5::jsonb, $6, now())
+       on conflict (product_id, lang, grade) do update set status = excluded.status, query = excluded.query,
+         sales = excluded.sales, avg_price = excluded.avg_price, fetched_at = now()`,
+      [card.product_id, lang, grade, sales.length ? "ok" : "none", JSON.stringify(sales.slice(0, 10)), price],
+    );
+    if (price == null) continue;
+    await applyGradedPrice(card.product_id, label, price);
+    priced++;
+  }
+  const status = priced ? "ok" : "none";
+  await pool.query("update pc_cards set grade_status = $2, graded_at = now() where product_id = $1", [card.product_id, status]);
+  return { status, priced };
+}
+
+/** Variante "PSA 10"/"PSA 9" con fuente 'pricecharting' (y su punto semanal); quita la de eBay del mismo grado. */
+async function applyGradedPrice(productId: number, label: string, price: number) {
+  await pool.query(
+    `insert into prices_current (product_id, sub_type, source, market, updated_at) values ($1, $2, $3, $4, now())
+     on conflict (product_id, sub_type, source) do update set
+       market_prev = case when prices_current.updated_at < now() - interval '5 days'
+                          then prices_current.market else prices_current.market_prev end,
+       market = excluded.market, updated_at = now()`,
+    [productId, label, PC_SOURCE, price],
+  );
+  if (price >= HISTORY_MIN_MARKET) {
+    await pool.query(
+      `insert into price_history (product_id, sub_type, source, week, market)
+       values ($1, $2, $3, date_trunc('week', current_date)::date, $4)
+       on conflict (product_id, sub_type, source, week) do update set market = excluded.market`,
+      [productId, label, PC_SOURCE, price],
+    );
+  }
+  await pool.query("delete from prices_current where product_id = $1 and sub_type = $2 and source = 'ebay'", [productId, label]);
+  await pool.query("delete from price_history where product_id = $1 and sub_type = $2 and source = 'ebay'", [productId, label]);
 }

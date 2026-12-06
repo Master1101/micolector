@@ -262,7 +262,9 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
             <Text style={s.gradeLabel}>{label}</Text>
             <Text style={s.gradePrice}>{money(g.avg)}</Text>
           </View>
-          <Text style={s.small}>{tr("Mediana de las últimas 3 ventas en {g}, solo PSA.", { g: label })}</Text>
+          <Text style={s.small}>{g.source === "pricecharting"
+            ? tr("Precio de PriceCharting para {g} y sus últimas ventas.", { g: label })
+            : tr("Mediana de las últimas 3 ventas en {g}, solo PSA.", { g: label })}</Text>
           <SaleRows t={t} sales={g.sales} heading={tr("Últimas ventas · {g}", { g: label })} open />
         </>
       ) : (
