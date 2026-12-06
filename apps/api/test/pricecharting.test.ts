@@ -5,7 +5,7 @@ import { pool } from "../src/db.js";
 import { mergeSales, saleDay } from "../src/ebay.js";
 import { saveResult } from "../src/sync/ebay-queue.js";
 import { migrate } from "../src/migrate.js";
-import { gameOfSlug, kindOfName, matchRows, numberKey, onlyPsa9, parseSales, parseTitle, parseUsd, pcCardQueue, saveCardResult, saveSetResult, saveSets, type PcRow } from "../src/pricecharting.js";
+import { PC_LAST_GAME, gameOfSlug, kindOfName, matchRows, numberKey, onlyPsa9, parseSales, parseTitle, parseUsd, pcCardQueue, saveCardResult, saveSetResult, saveSets, type PcRow } from "../src/pricecharting.js";
 
 test("lee nombre, número y versión del título", () => {
   assert.deepEqual(parseTitle("Roronoa Zoro OP01-001"), { name: "Roronoa Zoro", number: "OP01-001", kind: "normal" });
@@ -193,4 +193,8 @@ test("fechas de venta y ventas juntas sin repetir", () => {
   const m = mergeSales([{ price: 10, date: "Dec 3, 2025", title: "a" }],
     [{ price: 10.2, date: "2025-12-03", title: "b", src: "pc" }, { price: 5, date: "2025-12-05", title: "c", src: "pc" }]);
   assert.deepEqual(m.map((x) => x.price), [5, 10]);
+});
+
+test("Pokémon Japón al final: su precio suelto viene de TCGplayer", () => {
+  assert.equal(PC_LAST_GAME, 85);
 });

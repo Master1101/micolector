@@ -17,6 +17,11 @@ export const PC_CATEGORIES = ["pokemon-cards", "one-piece-cards", "dragon-ball-c
 
 /** Juegos japoneses cuyo precio suelto (Normal) es el de PriceCharting. Pokémon Japón sigue con TCGplayer. */
 export const PC_RAW_GAMES = new Set([1068, 1080, 1086]);
+/**
+ * Pokémon Japón: su precio suelto ya viene gratis de TCGplayer, así que aquí solo se lee su PSA 10 / PSA 9, y al final:
+ * después de todos los demás juegos (sus sets y sus cartas de relleno). Portafolios y fichas abiertas siguen primero.
+ */
+export const PC_LAST_GAME = 85;
 
 // [regex del slug, juego]. El primero que empata gana; otros idiomas (chino, coreano...) se ignoran.
 const SLUG_GAMES: [RegExp, number | null][] = [
@@ -194,8 +199,8 @@ export async function pcQueue(limit: number) {
      where s.fetched_at is null
         or s.fetched_at < now() - case when s.game_id = any($4::int[]) then interval '6 days' else interval '30 days' end
         or (s.status = 'blocked' and s.fetched_at < now() - interval '1 day')
-     order by s.fetched_at is not null, coalesce(r.rank, 999), s.fetched_at nulls first, s.slug limit $1`,
-    [limit, ids, ranks, [...PC_RAW_GAMES]],
+     order by s.fetched_at is not null, s.game_id = $5, coalesce(r.rank, 999), s.fetched_at nulls first, s.slug limit $1`,
+    [limit, ids, ranks, [...PC_RAW_GAMES], PC_LAST_GAME],
   );
   const { rows: last } = await pool.query<{ last: string | null }>("select max(found_at)::text as last from pc_sets");
   // También si aún no hay sets en inglés: antes solo se guardaban los japoneses.
@@ -480,9 +485,9 @@ export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
         or (c.grade_status = 'blocked' and c.graded_at < now() - interval '1 day')
         or c.graded_at < now() - (case when c.in_portfolio then $4::int else $5::int end) * interval '1 day'
         or c.asked_at > c.graded_at
-     order by prio, coalesce(r.rank, 999), coalesce(pop.n, 0) desc, c.main_market desc nulls last, c.product_id
+     order by prio, (c.game_id = $6 and not c.in_portfolio and not coalesce(c.asked_at > coalesce(c.graded_at, 'epoch'), false)), coalesce(r.rank, 999), coalesce(pop.n, 0) desc, c.main_market desc nulls last, c.product_id
      limit $1`,
-    [limit, ids, ranks, PC_CARD_DAYS_PORTFOLIO, PC_CARD_DAYS],
+    [limit, ids, ranks, PC_CARD_DAYS_PORTFOLIO, PC_CARD_DAYS, PC_LAST_GAME],
   );
   return rows.map(({ pc_id, product_id, url, name, game_id }) => ({ pc_id, product_id, url, name, game_id }));
 }
