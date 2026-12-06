@@ -198,7 +198,10 @@ export async function pcQueue(limit: number) {
     [limit, ids, ranks, [...PC_RAW_GAMES]],
   );
   const { rows: last } = await pool.query<{ last: string | null }>("select max(found_at)::text as last from pc_sets");
-  const discover = !last[0]?.last || Date.now() - Date.parse(last[0].last) > 7 * 86400000;
+  // También si aún no hay sets en inglés: antes solo se guardaban los japoneses.
+  const { rows: en } = await pool.query<{ n: number }>(
+    "select count(*)::int as n from pc_sets where not (game_id = any($1::int[]))", [[...PC_RAW_GAMES]]);
+  const discover = !last[0]?.last || Date.now() - Date.parse(last[0].last) > 7 * 86400000 || en[0].n === 0;
   return { discover, categories: PC_CATEGORIES, sets: rows.map((r) => r.slug) };
 }
 
