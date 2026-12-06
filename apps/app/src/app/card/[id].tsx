@@ -13,6 +13,7 @@ import { api, type EbaySales, type Graded, isGraded, JP_ONLY_GAMES, pct, type Ca
 import { useCurrency, useMoney } from "@/lib/currency";
 import { sheetStyle, useTheme, type Theme } from "@/theme";
 import { eventQuery, variantWords } from "@/lib/ebay-variant";
+import { openExternal } from "@/lib/open-external";
 import { usePageTitle } from "@/lib/page-title";
 import { locale, tr, trn } from "@/lib/i18n";
 
@@ -105,7 +106,7 @@ export default function CardScreen() {
           <SalesBox t={t} card={card} lang={JP_ONLY_GAMES.has(card.game_id) ? "jp" : "en"} />
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={mainPrice} />
           {main?.source === "pricecharting" && isHttps(card.pc_url) && (
-            <Pressable onPress={() => Linking.openURL(card.pc_url!)} accessibilityRole="link">
+            <Pressable onPress={() => openExternal(card.pc_url!)} accessibilityRole="link">
               <Text style={[s.small, { color: t.accent }]}>{tr("Precio de PriceCharting (ventas en eBay y otras tiendas) ↗")}</Text>
             </Pressable>
           )}
@@ -139,7 +140,7 @@ export default function CardScreen() {
       <History t={t} card={card} subType={main?.sub_type} />
 
       {isHttps(card.extended?.source_url) && (
-        <Pressable onPress={() => Linking.openURL(card.extended.source_url)} style={s.link}>
+        <Pressable onPress={() => openExternal(card.extended.source_url)} style={s.link}>
           <Text style={{ color: t.accent }}>{tr("Ver en la lista oficial de cartas ↗")}</Text>
         </Pressable>
       )}
@@ -207,7 +208,7 @@ function SalesBox({ t, card, lang }: { t: Theme; card: Card; lang: "en" | "jp" }
             : tr("Estamos juntando las ventas recientes de esta carta. Mientras, revisa la búsqueda:")}
         </Text>
       )}
-      <Pressable onPress={() => Linking.openURL(ebayUrl(card, true, lang))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
+      <Pressable onPress={() => openExternal(ebayUrl(card, true, lang))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
         <Text style={s.outText}>{tr("Ver vendidas ↗")}</Text>
       </Pressable>
     </View>
@@ -276,7 +277,7 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
       )}
       {/* Botón de buscar en eBay solo si ese grado aún no tiene precio. */}
       {!priced && data && (
-        <Pressable onPress={() => Linking.openURL(ebayUrl(card, true, lang, label))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
+        <Pressable onPress={() => openExternal(ebayUrl(card, true, lang, label))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
           <Text style={s.outText}>{tr("{g} vendidas ↗", { g: label })}</Text>
         </Pressable>
       )}
