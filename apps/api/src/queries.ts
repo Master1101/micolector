@@ -1,7 +1,7 @@
 import { pcUrlOf } from "./pricecharting.js";
 import { byPopularity } from "./game-rank.js";
 import { pool } from "./db.js";
-import { setBanner, withBanner } from "./set-banner.js";
+import { FAN_COLS, FAN_JOIN, withBanner } from "./set-banner.js";
 
 export const SORTS = ["relevance", "price_desc", "price_asc", "change_desc", "change_asc", "name", "newest", "number"] as const;
 export type Sort = (typeof SORTS)[number];
@@ -146,13 +146,14 @@ export async function getSet(id: number) {
     `select s.id, s.name, s.abbreviation as code, s.published_on, g.id as game_id, g.display_name as game_name,
             (select count(*)::int from products p where p.set_id = s.id) as products,
             (select count(*)::int from products p where p.set_id = s.id and p.is_card) as cards,
-            ss.value, ss.change_pct
+            ss.value, ss.change_pct, ${FAN_COLS}
      from sets s join games g on g.id = s.game_id
      left join set_stats ss on ss.set_id = s.id
+     ${FAN_JOIN}
      where s.id = $1`,
     [id],
   );
-  return rows[0] ? { ...rows[0], banner_url: setBanner(rows[0].id, rows[0].name) } : null;
+  return rows[0] ? withBanner(rows)[0] : null;
 }
 
 /** Sets cuyo nombre o código coincide con el texto (sin acentos); los más nuevos primero entre iguales. */
@@ -170,7 +171,7 @@ export async function searchSets(q: string, game?: number, limit = 6) {
   const qp = add(terms.join(" "));
   const { rows } = await pool.query(
     `select s.id, s.name, s.abbreviation as code, s.published_on, g.display_name as game_name,
-            (select count(*)::int from products p where p.set_id = s.id) as products
+            (select count(*)::int from products p where p.set_id = s.id) as products, s.cover_url
      from sets s join games g on g.id = s.game_id and g.enabled
      where ${where.join(" and ")} and exists (select 1 from products p where p.set_id = s.id)
      order by word_similarity(lower(f_unaccent(${qp})), ${doc}) desc, s.published_on desc nulls last
@@ -275,7 +276,7 @@ export async function listGames() {
 export async function listGameSets(game: number) {
   const { rows } = await pool.query(
     `select s.id, s.name, s.abbreviation as code, s.published_on, c.products, c.cards,
-            ss.value, ss.change_pct, img.image_url
+            ss.value, ss.change_pct, img.image_url, ${FAN_COLS}
      from sets s
      join lateral (
        select count(*)::int as products, count(*) filter (where p.is_card)::int as cards from products p where p.set_id = s.id
@@ -291,6 +292,7 @@ export async function listGameSets(game: number) {
                 p.main_market desc nulls last
        limit 1
      ) img on true
+     ${FAN_JOIN}
      where s.game_id = $1
      order by s.published_on desc nulls last, s.name`,
     [game],

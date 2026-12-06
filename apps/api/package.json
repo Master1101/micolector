@@ -16,6 +16,7 @@
     "ebay:pc": "node --env-file-if-exists=.env --import tsx src/sync/ebay-pc.ts",
     "resumen": "tsx src/sync/resumen-run.ts",
     "jp": "tsx src/sync/jp-run.ts",
+    "portadas-jp": "tsx src/sync/portadas-run.ts",
     "respaldo": "tsx src/respaldo.ts",
     "restablecer": "tsx src/sync/reset-run.ts",
     "avisos": "tsx src/sync/avisos-run.ts",

@@ -167,7 +167,7 @@ export function GameSets({ t, game, gameName, inner, onBack }: {
             {g.sets.map((x) => (
               <Link key={x.id} href={`/set/${x.id}`} asChild>
                 <Pressable style={StyleSheet.flatten([s.setTile, { width }])}>
-                  <SetBanner t={t} banner={x.banner_url} fallback={x.image_url} code={x.code ?? x.name.slice(0, 3)} codeSize={22} style={s.setImageBox} />
+                  <SetBanner t={t} banner={x.banner_url} fan={x.fan} fallback={x.image_url} code={x.code ?? x.name.slice(0, 3)} codeSize={22} style={s.setImageBox} />
                   <Text style={s.setName} numberOfLines={2}>{x.name}</Text>
                   <Text style={s.small} numberOfLines={1}>
                     {[x.code, x.published_on ? fecha(x.published_on) : null, x.cards ? trn(x.cards, "{n} carta", "{n} cartas") : trn(x.products, "{n} producto", "{n} productos")]
