@@ -1,7 +1,7 @@
 // Vista para explorar en Buscar sin texto: primero los juegos y, al elegir uno, todos sus sets con su imagen.
 // Cada set abre su página (/set/[id]).
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Link } from "expo-router";
 import { Image } from "expo-image";
 import { ChangeBadge } from "@/components/chip";
@@ -24,12 +24,38 @@ function grid(inner: number, min: number, max: number) {
  * Abanico de 3 cartas del juego. La API manda hasta 8 candidatas: si una no carga (TCGplayer aún sin foto)
  * o sale cuadrada (caja o sellado), se cambia por la siguiente.
  */
-function GameFan({ t, urls }: { t: Theme; urls: string[] }) {
+/**
+ * Nombre corto para poner grande sobre el abanico: sin "Card Game"/"TCG" ni subtítulo tras ":".
+ * Las versiones japonesas se marcan aparte con la etiqueta JP.
+ */
+export function gameLabel(name: string) {
+  const jp = /\((Jap[oó]n|Japan)\)/i.test(name);
+  const base = name
+    .replace(/\((Jap[oó]n|Japan)\)/i, "")
+    .replace(/:.*$/, "")
+    .replace(/\b(Trading Card Game|Card Game|TCG|CCG)\b/gi, "")
+    .replace(/^Dragon Ball Super (?=Fusion World)/i, "Dragon Ball ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return { text: base || name, jp };
+}
+
+/** Nombres largos más chicos (y hasta 2 renglones) para que quepan sin cortarse. */
+const labelSize = (text: string) => (text.length <= 12 ? 22 : text.length <= 18 ? 19 : 16);
+
+// Degradado oscuro abajo del abanico para que el nombre se lea encima de cualquier carta.
+const scrimBg = "linear-gradient(180deg, rgba(8,6,20,0) 0%, rgba(8,6,20,0.55) 45%, rgba(8,6,20,0.92) 100%)";
+const scrim = (Platform.OS === "web"
+  ? { backgroundImage: scrimBg }
+  : { experimental_backgroundImage: scrimBg }) as object;
+
+function GameFan({ t, urls, name }: { t: Theme; urls: string[]; name: string }) {
   const s = styles(t);
   const [bad, setBad] = useState<Set<string>>(() => new Set());
   const drop = (url: string) => setBad((b) => (b.has(url) ? b : new Set(b).add(url)));
   const shown = urls.filter((u) => !bad.has(u)).slice(0, 3);
   const mid = (shown.length - 1) / 2;
+  const label = gameLabel(name);
   return (
     <View style={s.fan}>
       {shown.map((url, i) => (
@@ -45,6 +71,10 @@ function GameFan({ t, urls }: { t: Theme; urls: string[] }) {
           ]}
         />
       ))}
+      <View style={[s.scrim, scrim]} pointerEvents="none">
+        <Text style={[s.fanLabel, { fontSize: labelSize(label.text) }]} numberOfLines={2}>{label.text}</Text>
+      </View>
+      {label.jp && <Text style={s.jpTag}>JP</Text>}
     </View>
   );
 }
@@ -63,7 +93,7 @@ export function GamesGrid({ t, games, inner, onPick, failed }: { t: Theme; games
           accessibilityRole="button"
           accessibilityLabel={tr("{name}, {v} sets", { name: g.name, v: g.sets ?? 0 })}
         >
-          <GameFan t={t} urls={g.images ?? []} />
+          <GameFan t={t} urls={g.images ?? []} name={g.name} />
           <Text style={s.gameName} numberOfLines={2}>{g.name}</Text>
           <Text style={s.muted}>{tr("{v} sets · {products} productos", { v: g.sets ?? 0, products: g.products.toLocaleString(locale()) })}</Text>
         </Pressable>
@@ -176,6 +206,21 @@ const styles = (t: Theme) =>
       alignItems: "center", justifyContent: "center", overflow: "hidden",
     },
     fanCard: { position: "absolute", width: 74, height: 103, borderRadius: 5 },
+    // Mismo alto de abanico: el nombre va encima de la parte de abajo de las cartas.
+    scrim: {
+      position: "absolute", left: 0, right: 0, bottom: 0, height: 62, zIndex: 5,
+      justifyContent: "flex-end", paddingHorizontal: 10, paddingBottom: 8,
+    },
+    fanLabel: {
+      color: "#fff", fontFamily: t.display, fontWeight: "800", textAlign: "center", 
+      textTransform: "uppercase", letterSpacing: 0.6,
+      textShadowColor: "rgba(0,0,0,0.85)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6,
+    },
+    jpTag: {
+      position: "absolute", top: 8, right: 8, zIndex: 6, overflow: "hidden",
+      backgroundColor: "#BC002D", color: "#fff", fontSize: 11, fontWeight: "800",
+      paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, letterSpacing: 0.5,
+    },
     gameName: { color: t.text, fontFamily: t.display, fontSize: 15, fontWeight: "700" },
     muted: { color: t.muted, fontSize: 12 },
     small: { color: t.muted, fontSize: 11 },
