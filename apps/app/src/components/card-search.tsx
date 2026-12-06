@@ -105,8 +105,8 @@ export function CardSearch({
   }, [locked, gamesTry]);
 
   const term = q.trim().length >= 2 ? q.trim() : undefined;
-  // Sin texto, "Relevancia" no aplica: se exploran las que más subieron (o por número dentro de un set).
-  const fallback: Sort = locked ? "number" : "change_desc";
+  // Sin texto, "Relevancia" no aplica: se exploran las que más subieron (dentro de un set, de mayor a menor precio).
+  const fallback: Sort = locked ? "price_desc" : "change_desc";
   const sort: Sort = filters.sort && (filters.sort !== "relevance" || term) ? filters.sort : term ? "relevance" : fallback;
   // Sin tipo elegido: con texto se busca todo (cartas y sellado); sin texto, solo cartas.
   const kind: Kind = filters.kind ?? (term ? "all" : defaultKind ?? "cards");
