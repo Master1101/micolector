@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { AddToPortfolio } from "@/components/add-to-portfolio";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PriceAlertBox } from "@/components/price-alerts";
 import { CardImage } from "@/components/card-image";
+import { ShareCardButton } from "@/components/share-card";
 import { LoadError } from "@/components/load-error";
 import { CardSkeleton } from "@/components/skeleton";
 import { AreaChart, weekLabel } from "@/components/charts";
@@ -34,6 +35,25 @@ export default function CardScreen() {
   const stacked = width < 600;
   // Pantallas grandes: la ficha usa más ancho y la foto crece, para no dejar una columna angosta al centro.
   const roomy = width >= 1100;
+  // Datos de la imagen para compartir (Vendo / Busco): precio y gráfica de la variante principal.
+  const shareData = useCallback(() => {
+    const c = card!;
+    const raw = c.prices.filter((p) => !isGraded(p.sub_type));
+    const main = raw.find((p) => p.market !== null) ?? raw.find((p) => p.low !== null) ?? raw[0];
+    const listed = isListed(main);
+    return {
+      name: c.name,
+      setName: c.set_name,
+      detail: [c.number ? `#${c.number}` : "", c.rarity ?? ""].filter(Boolean).join(" · "),
+      variant: main && main.sub_type !== "Normal" ? main.sub_type : "",
+      priceLabel: listed ? tr("Precio listado") : tr("Precio actual"),
+      price: main ? `${listed ? "⚠ " : ""}${money(priceOf(main))}` : "—",
+      listed,
+      points: historyOf(c, main?.sub_type).map((h) => ({ date: Date.parse(h.week), value: h.market! })),
+      format: (v: number) => money(v),
+      imageUrl: c.image_url,
+    };
+  }, [card, money]);
   usePageTitle(card ? `${card.name}${card.number ? ` ${card.number}` : ""} · ${card.set_name}` : null);
 
   useEffect(() => {
@@ -81,6 +101,10 @@ export default function CardScreen() {
             <Link href={`/set/${card.set_id}`} style={{ color: t.accent }}>{card.set_name}</Link>
             {card.number ? ` · #${card.number}` : ""}{card.rarity ? ` · ${card.rarity}` : ""}
           </Text>
+          <View style={{ marginVertical: 4 }}>
+            <ShareCardButton t={t} build={shareData} slug={slugOf(card.name, card.number)}
+              url={typeof location !== "undefined" ? `${location.host}/card/${card.id}` : `micolector.vercel.app/card/${card.id}`} />
+          </View>
 
           {raw.length > 0 && <View style={s.priceBox}>
             <Text style={s.label}>{mainListed ? tr("Precio listado") : tr("Precio actual")}</Text>
@@ -384,6 +408,12 @@ function History({ t, card, subType }: { t: Theme; card: Card; subType?: string 
       </Text>
     </View>
   );
+}
+
+/** Nombre de archivo sin acentos ni símbolos: "piccolo-sb02-043". */
+function slugOf(name: string, number: string | null) {
+  const base = `${name} ${number ?? ""}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return base.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "carta";
 }
 
 /** Tipo de cambio legible: 17.85, 1,452.30, 0.92. */

@@ -867,6 +867,22 @@ export const EN: Record<string, string> = {
   "No autorizado.": "Not authorized.",
   "No encontrada.": "Not found.",
   "Periodo inválido.": "Invalid period.",
+  // Imagen para compartir una carta (Vendo / Busco)
+  "Compartir imagen": "Share image",
+  "Compartir imagen para vender o buscar esta carta": "Share an image to sell or look for this card",
+  "Vendo": "For sale",
+  "Busco": "Wanted",
+  "vendo": "for-sale",
+  "busco": "wanted",
+  "Precios de cartas en {site}": "Card prices at {site}",
+  "No se pudo crear la imagen.": "Could not create the image.",
+  "Imagen copiada. Pégala en tu chat o publicación.": "Image copied. Paste it in your chat or post.",
+  "No se pudo. Prueba con Descargar.": "That didn't work. Try Download.",
+  "Vista previa de la imagen": "Image preview",
+  "Usa los colores de tu tema. Cambia el tema con el botón de paleta para otro estilo.": "It uses your theme colors. Change the theme with the palette button for another style.",
+  "Compartir": "Share",
+  "Descargar": "Download",
+  "Copiar imagen": "Copy image",
 };
 
 /** Mensajes con números que llegan ya armados (errores de la API). */
