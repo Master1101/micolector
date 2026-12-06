@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import type { Theme } from "@/theme";
+import { tr } from "@/lib/i18n";
 
 type DomNode = HTMLElement & { scrollLeft: number };
 
@@ -65,7 +66,7 @@ export function ChipRail({ t, children, label }: { t: Theme; children: ReactNode
   const arrow = (dir: 1 | -1) => (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={dir === 1 ? "Ver más a la derecha" : "Ver más a la izquierda"}
+      accessibilityLabel={dir === 1 ? tr("Ver más a la derecha") : tr("Ver más a la izquierda")}
       onPress={() => page(dir)}
       style={[s.arrow, dir === 1 ? { right: 0 } : { left: 0 }, { backgroundColor: t.bg, borderColor: t.border }]}
     >

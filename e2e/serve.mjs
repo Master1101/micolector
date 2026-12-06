@@ -4,11 +4,12 @@ import { createServer, request } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SECURITY_HEADERS } from "../scripts/security-headers.mjs";
 
 const root = fileURLToPath(new URL("../apps/app/dist/", import.meta.url));
 const port = Number(process.argv[2] ?? 8081);
 const api = new URL(process.argv[3] ?? "http://127.0.0.1:3001");
-const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".ttf": "font/ttf", ".txt": "text/plain" };
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".ttf": "font/ttf", ".txt": "text/plain", ".mjs": "text/javascript", ".wasm": "application/wasm" };
 
 async function file(path) {
   const p = normalize(join(root, path));
@@ -19,6 +20,8 @@ async function file(path) {
 }
 
 createServer(async (req, res) => {
+  // Mismas cabeceras de seguridad que en Vercel (menos HSTS, que aquí es http).
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (k !== "strict-transport-security") res.setHeader(k, v);
   const url = new URL(req.url ?? "/", "http://x");
   if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
     const path = url.pathname.replace(/^\/api/, "") || "/";

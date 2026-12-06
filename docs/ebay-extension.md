@@ -1,4 +1,4 @@
-# Ventas de eBay con la extensión (PC de Ogar)
+# Ventas de eBay y precios de PriceCharting con la extensión (PC de Ogar)
 
 eBay pide iniciar sesión para ver las **vendidas**, y al navegador controlado por un programa (Playwright) le pone captcha.
 Por eso la lectura semanal la hace una **extensión** en tu Edge o Chrome normal: usa tu sesión de eBay tal cual,
@@ -32,3 +32,26 @@ El navegador tiene que estar abierto (puede estar minimizado) a la hora elegida.
 - "eBay pidió iniciar sesión": entra de nuevo a eBay en ese perfil y vuelve a marcar **Encendida**.
 - "eBay pidió verificación": no resuelvas nada desde la extensión; espera unos días y vuelve a encenderla.
   Si pasa seguido, baja las cartas por semana.
+
+## PriceCharting (cartas japonesas)
+
+Desde la versión 1.1, después de eBay la misma corrida abre **pricecharting.com** en una pestaña en segundo plano y lee las
+páginas de los sets japoneses de **One Piece, Fusion World y Gundam** (precio sin certificar, en dólares). Pokémon Japón
+sigue con TCGplayer; Digimon y Union Arena japoneses no están en PriceCharting.
+
+- **40 sets por semana** de inicio (casilla "Sets de PriceCharting por semana", máximo 300). Hay unos 140 sets, así que todos se
+  renuevan cada 3 o 4 semanas; cada set son 1 a 3 páginas, una cada **10 a 20 segundos** (unos 30 minutos en total).
+- Una vez por semana revisa las categorías por si salió un set nuevo.
+- Si PriceCharting pide verificación (o responde 403/429), **se detiene esa parte** y lo dice en la ventanita. No resuelvas
+  nada desde la extensión: abre pricecharting.com tú mismo y vuelve a intentarlo otro día.
+- Casilla **PriceCharting (japonesas)** para apagar esa parte, y botón **Solo PriceCharting ahora** para probarla sola.
+- Usa el mismo token. Tu moneda en PriceCharting no importa: las páginas vienen en dólares.
+
+En MiColector el precio de PriceCharting pasa a ser el **precio principal** de la carta (variante Normal, fuente
+`pricecharting`) y se quita su Normal de eBay; las ventas de eBay y los precios PSA siguen en sus cuadros. Solo se empata lo
+seguro: mismo número, misma versión (normal o una sola alterna) y mismo set; lo demás se salta. La ficha liga a la carta en
+PriceCharting, como piden sus términos.
+
+**Riesgo aceptado por Ogar (5 dic 2026):** el robots.txt de PriceCharting permite leer estas páginas, pero sus términos dicen
+que una app que usan otros no puede mostrar sus precios sin permiso escrito. Si lo piden, se apaga la casilla y se borra con
+`delete from prices_current where source = 'pricecharting'` (y lo mismo en `price_history`).

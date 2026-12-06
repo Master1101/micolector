@@ -57,6 +57,36 @@ Qué revisar tú en vivo: abre /escanear en el celular, prueba una carta suelta 
 
 Límites conocidos: cartas japonesas (el modelo lee kanji pero los nombres de la base están en inglés), fotos muy de lado o con reflejo encima del nombre. Pruebas en `apps/api/test/scan.test.ts` con las líneas que salieron de tus fotos.
 
+### Pulido con tus 10 fotos nuevas (5 dic)
+
+One Piece en mica y en carpeta, Pokémon en inglés, español y japonés, Fusion World en PSA y en carpeta. Probado contra una copia local de la base (398 mil productos).
+
+- **PSA**: la etiqueta ya no sale como otra carta. Su código (#FB02-139) y su versión ("SUPER ALT ART") eligen la versión exacta, y la carta sale con **PSA 10**; al agregarla se guarda como PSA 10 en el portafolio.
+- **Pokémon (nombre arriba, número abajo)**: el número de abajo ya confirma el nombre aunque estén lejos (Lugia 149/147). Las promos con número suelto también ("052" del Mewtwo SVP, "174" del Eevee ex). Nunca se pega el número de la carta de al lado: solo si es de una carta con el mismo nombre.
+- **Códigos mal leídos**: "120098/09658" → 098/096, "3156/128" → 156/128, "PST24-0045" (con la rareza pegada) → ST24-004.
+- **Japonesas**: el nombre en japonés todavía no se lee, pero si el número sí, la carta sale por número y primero las versiones japonesas (Raikou 015/076, Ninetales V 098/096). Con texto en inglés alrededor, primero las versiones en inglés.
+- **Menos basura**: "STRIKE" (atributo de One Piece) ya no sale como la carta Striker, ni el ataque "Tipo Cristal" como la carta Fire Crystal.
+- **"¿No es esta?"**: un nombre con muchas impresiones ya no llena la lista; "MVenusaur" ahora ofrece también M Venusaur EX.
+
+| Foto | Antes | Ahora |
+|---|---|---|
+| Vegito en PSA | 3 cartas (etiqueta + carta + código) | 1 carta, versión exacta, PSA 10 |
+| Lugia en español | Lugia sin versión + "Fire Crystal" + carta repetida por el número | 1 carta, Lugia 149/147 |
+| Luffy promo en mica | Luffy + "Striker" | Luffy promo exacta |
+| Law & Bepo / Mr.2 en mica | Law sin código | las 2 con código |
+| Carpeta Pokémon (8) | 3 nombres, ninguna versión exacta, japonesas 0 | Salamence ex y Eevee ex exactas, Raikou y Ninetales V por número, Venusaur con opciones |
+| Mewtwo promo | Mewtwo de otro set | Mewtwo SVP 052 |
+| Lote One Piece (8), carpeta DBS, Shin, Nami | igual de bien (7, 5, 2, 1) | igual |
+
+Lo que sigue sin salir: títulos dorados o con reflejo (Nico Robin), fotos borrosas de carpeta (Vegito e Instant Kamehameha de arriba), y los nombres en japonés cuando el número no se ve (Cinccino, Charizard radiante). Leer la foto a más resolución lee un poco más en carpetas, pero tarda 2-3 veces más y empeora otras; se quedó igual.
+
+### Japonés y códigos chiquitos (5 dic, tarde)
+
+- **Cartas japonesas por nombre**: si la foto trae japonés, esas líneas se releen con un segundo lector (PP-OCRv5, ~16 MB, se baja solo la primera vez que escaneas algo en japonés) y el nombre del Pokémon se pasa a inglés, que es como está en la base: キュウコンV → Ninetales V, かがやくリザードン → Radiant Charizard, マリィのモルペコ → Marnie's Morpeko.
+- **Códigos que no se alcanzaban a leer**: a cada carta que salió sin código se le lee de cerca la zona del código, con la foto a más resolución, en segundo plano (las cartas ya se ven mientras). Solo se usa si el código es de una carta con el mismo nombre.
+- En tu carpeta de Pokémon: de 7 cartas con nombre o número visible, 7 salen y 6 en su versión exacta (antes 3 con nombre y ninguna japonesa por nombre). Nami ahora sale con su código OP11-041.
+- Sigue igual: el título dorado de Nico Robin y las cartas borrosas de carpeta: ni ampliando ni con más contraste se leen. Para esas, búscalas a mano abajo.
+
 ## Pulido visual y accesibilidad (3 dic)
 
 Revisado en celular (390 px), tablet (820 px) y escritorio con datos reales, axe-core y Lighthouse.
@@ -77,6 +107,12 @@ Qué revisar tú en vivo: abre un link de carta en el celular (debe salir "‹ I
 - **Explorar** se movió a **/explorar** (acepta `?game=` para abrir un juego). Los links viejos a "/" ahora caen en Inicio.
 - **Barra de abajo** (components/bottom-nav.tsx): Inicio, Explorar, Escanear (botón foil al centro), Buscar y Portafolio. Vive en el _layout raíz, así que también se ve en cartas, sets y cuenta; respeta el área segura del iPhone y usa 100dvh para que la barra del navegador no la tape.
 - **Cuadrículas**: se calculaban con el ancho de la ventana incluyendo la barra de desplazamiento y la última columna no cabía (una sola columna con medio espacio vacío). Ahora usan `useContentWidth()` (lib/layout.ts) y en pantallas angostas no se muestra barra de desplazamiento.
+
+## Temas de vidrio (5 dic)
+
+- Botón de paleta junto a MXN/USD (arriba en PC, en el encabezado en celular): elige entre **Holo** (el de siempre, sigue siendo el que ve todo mundo al entrar) y seis temas de vidrio: Ember & Slate, Ocean Frost, Soft Bloom, Warm Sunset, Emerald Mist y Liquid Glass (claro).
+- Los temas de vidrio siguen el estilo glassmorphism: fondo con manchas de color grandes y difuminadas que flotan despacio, paneles de vidrio blanco translúcido (el color lo da el fondo), botones principales sólidos del color de acento, y menús/ventanas casi opacos con desenfoque. Sin animación si el sistema pide menos movimiento.
+- La elección se guarda en el navegador. Código: `apps/app/src/theme.ts` (temas, `ThemeProvider`, `sheetStyle`) y `components/theme-picker.tsx`.
 
 ## Lo que te falta a ti, en orden
 

@@ -9,6 +9,10 @@ on:
         required: true
         default: "8"
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   backfill:
     runs-on: ubuntu-latest

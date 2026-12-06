@@ -14,6 +14,10 @@ concurrency:
   group: publicar
   cancel-in-progress: true
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   publicar:
     runs-on: ubuntu-latest
@@ -40,6 +44,17 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: npm run migrate -w api
+      # Normales japonesas con precio de alterna o premio (se nota en el precio): se corrigen o se quedan sin precio.
+      - name: Revisar precios japoneses
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run revisar-japonesas -w api
+      # Monedas del selector (si las fuentes fallan se quedan las anteriores; no detiene la publicación).
+      - name: Actualizar tipos de cambio
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: npm run fx -w api
 
       - name: Pedir despliegue a Vercel
         env:

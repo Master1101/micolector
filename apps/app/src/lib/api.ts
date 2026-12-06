@@ -1,5 +1,6 @@
 // Cliente de nuestra API. La app nunca consulta fuentes externas directamente.
 import { Platform } from "react-native";
+import { locale, tr } from "@/lib/i18n";
 
 // Web en desarrollo usa la API local; en celular (Expo Go o la app instalada) la de producción,
 // porque "localhost" ahí sería el propio teléfono. EXPO_PUBLIC_API_URL siempre manda.
@@ -8,7 +9,7 @@ const API_URL = (
 ).replace(/\/$/, "");
 
 /** Fotos de sitios que no se dejan mostrar desde otro dominio: pasan por nuestra API (/img). */
-const PROXIED = /^https:\/\/www\.unionarena-tcg\.com\//;
+const PROXIED = /^https:\/\/www\.(unionarena-tcg|onepiece-cardgame|gundam-gcg)\.com\//;
 export function imageSrc(url: string | null): string | null {
   return url && PROXIED.test(url) ? `${API_URL}/img?u=${encodeURIComponent(url)}` : url;
 }
@@ -86,6 +87,8 @@ export interface SearchResult {
   id: number; name: string; number: string | null; rarity: string | null; is_card: boolean;
   image_url: string | null; set_id: number; set_name: string; game_id: number; game_name: string;
   sub_type: string | null; market: number | null; change_pct: number | null;
+  /** Sin ventas: market es el precio del listado más barato. */
+  listed?: boolean;
 }
 
 /** Candidato del escáner: un producto y qué tanto se parece su nombre a lo leído. */
@@ -130,8 +133,10 @@ export interface Card {
   stats: { ret_1w: number | null; ret_4w: number | null; ret_8w: number | null; vol: number | null;
            avg_8w: number | null; vs_avg: number | null; weeks: number } | null;
   /** La misma carta (mismo número) en el otro idioma: One Piece en inglés <-> One Piece (Japón). */
+  /** Liga a la carta en PriceCharting cuando su precio viene de ahí (piden citar la fuente). */
+  pc_url?: string | null;
   other_versions?: { lang: "jp" | "en"; game_id: number;
-    cards: { id: number; name: string; image_url: string | null; set_name: string; market: number | null }[] } | null;
+    cards: { id: number; name: string; image_url: string | null; set_name: string; market: number | null; listed?: boolean }[] } | null;
 }
 
 /** Error de la API con el mensaje en español que manda el servidor. */
@@ -147,14 +152,27 @@ export function setSessionToken(token: string | null) {
   sessionToken = token;
 }
 
+/**
+ * En la web, index.html pide los datos de la primera pantalla mientras baja el JavaScript (ver
+ * scripts/vercel-build.mjs). La primera vez que la app pide esa misma URL usa esa respuesta en vez de esperar otra.
+ */
+function takePreloaded(url: string): Promise<Response> | undefined {
+  if (Platform.OS !== "web" || typeof window === "undefined") return undefined;
+  const pre = (window as { __mcPre?: Record<string, Promise<Response>> }).__mcPre;
+  const p = pre?.[url];
+  if (p) delete pre[url];
+  return p;
+}
+
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers["content-type"] = "application/json";
   if (sessionToken) headers.authorization = `Bearer ${sessionToken}`;
-  const res = await fetch(`${API_URL}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await ((method === "GET" && takePreloaded(`${API_URL}${path}`)) ||
+    fetch(`${API_URL}${path}`, { method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body) }));
   if (!res.ok) {
     const msg = await res.json().then((j: { error?: string }) => j.error).catch(() => undefined);
-    throw new ApiError(res.status, msg ?? `Error ${res.status}`);
+    throw new ApiError(res.status, tr(msg ?? `Error ${res.status}`));
   }
   return res.json() as Promise<T>;
 }
@@ -186,7 +204,7 @@ export const api = {
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
   ebay: (id: number, lang: "en" | "jp" = "en") => get<EbaySales>(`/cards/${id}/ebay${lang === "jp" ? "?lang=jp" : ""}`),
-  graded: (id: number) => get<Graded>(`/cards/${id}/graded`),
+  graded: (id: number, grade?: string) => get<Graded>(`/cards/${id}/graded${grade ? `?grade=${grade}` : ""}`),
   alerts: () => get<Alerts>("/alerts"),
   createAlert: (a: { product_id: number; sub_type?: string; direction: "below" | "above"; target: number }) =>
     request<{ id: number }>("POST", "/alerts", a),
@@ -219,8 +237,8 @@ export const api = {
   removeItems: (ids: number[]) => request<{ removed: number }>("POST", "/portfolio/items/delete", { ids }),
   matchLines: (lines: string[]) =>
     request<{ lines: { query: string; quantity: number; candidates: SearchResult[] }[] }>("POST", "/portfolio/match", { lines }),
-  scanMatch: (lines: string[], codes: string[], game?: number) =>
-    request<{ lines: ScanCandidate[][]; codes: Record<string, ScanCandidate[]>; game: number | null }>("POST", "/scan/match", { lines, codes, game }),
+  scanMatch: (lines: string[], codes: string[], weak: string[] = [], game?: number) =>
+    request<{ lines: ScanCandidate[][]; codes: Record<string, ScanCandidate[]>; game: number | null }>("POST", "/scan/match", { lines, codes, weak, game }),
   addToPortfolio: (items: { product_id: number; sub_type?: string; quantity?: number }[], portfolioId?: number) =>
     request<{ added: number; portfolio_id: number }>("POST", "/portfolio/items", { items, portfolio_id: portfolioId }),
   cardHoldings: (productId: number) => get<{ items: CardHolding[] }>(`/portfolio/card/${productId}`).then((r) => r.items),
@@ -231,6 +249,7 @@ export const api = {
   exploreHistory: (period: string, game?: number) =>
     get<ExploreHistory>(`/explore/history?period=${period}${game ? `&game=${game}` : ""}`),
   fx: () => get<{ rates: Record<string, number> }>("/fx").then((r) => r.rates),
+  geo: () => get<{ country: string | null }>("/geo"),
 };
 
 export interface User { id: number; email: string; name: string | null; plan?: string }
@@ -247,6 +266,8 @@ export interface PortfolioItem {
   name: string; number: string | null; rarity: string | null; is_card: boolean; image_url: string | null;
   set_id: number; set_name: string; game_name: string;
   market: number | null; market_prev: number | null; change_pct: number | null;
+  /** Sin ventas: market es el precio del listado más barato. */
+  listed?: boolean;
 }
 
 export interface Portfolio {
@@ -304,7 +325,7 @@ export interface Explore {
 
 export function money(v: number | null | undefined, currency = "USD") {
   if (v === null || v === undefined) return "—";
-  return new Intl.NumberFormat("es-MX", { style: "currency", currency, minimumFractionDigits: 2 }).format(v);
+  return new Intl.NumberFormat(locale(), { style: "currency", currency, minimumFractionDigits: 2 }).format(v);
 }
 
 /** "+12.5%" / "−3.0%"; null si no hay dato. */
@@ -328,7 +349,7 @@ export interface PortfolioHistory {
 /** Certificadas PSA de una carta: mediana de sus últimas 3 ventas en eBay por grado. */
 export interface Graded {
   lang: "en" | "jp";
-  grades: { grade: string; label: string; status: EbaySales["status"]; avg: number | null; sales: EbaySales["sales"]; fetched_at: string | null }[];
+  grades: { grade: string; label: string; status: EbaySales["status"]; avg: number | null; sales: EbaySales["sales"]; fetched_at: string | null; source?: "pricecharting" | "ebay" }[];
 }
 
 /** Variante certificada del portafolio ("PSA 10"): su precio viene de eBay, no de TCGplayer. */

@@ -11,6 +11,10 @@ on:
         description: "Correo de la cuenta"
         required: true
 
+# El token de GitHub de estos trabajos solo puede leer el repo.
+permissions:
+  contents: read
+
 jobs:
   link:
     runs-on: ubuntu-latest

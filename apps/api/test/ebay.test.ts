@@ -1,7 +1,7 @@
 // Lector de la página de vendidas de eBay con HTML de muestra (mismo acomodo que la página real, diseño s-card y s-item).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { average, cleanName, ebayQuery, variantWords, hasNumber, isChallenge, keepSale, langFor, parseMxn, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
+import { average, cleanName, ebayQuery, eventWords, variantWords, hasNumber, isChallenge, keepSale, langFor, parseMxn, sameVariant, parseSold, parseUsd, soldUrl } from "../src/ebay.js";
 
 const card = (title: string, price: string, sold: string) => `
 <li class="s-card s-card--horizontal s-card--pagination-below" id="item1"><div><div class="s-card__caption"><span class="su-styled-text positive default">${sold}</span></div>
@@ -120,4 +120,31 @@ test("la búsqueda lleva la versión especial y PSA sin comillas", () => {
   const q = ebayQuery("Nami (Gold Energy Marker)", "OP01-016", "Romance Dawn", "en", "psa10");
   assert.match(q, /^Nami Gold Energy Marker OP01-016 PSA 10 /);
   assert.doesNotMatch(q, /"/);
+});
+
+test("premios de torneo: solo empatan con la carta de premio", () => {
+  assert.equal(sameVariant("Son Goku", "Dragon Ball Fusion World Son Goku FB07-104 SR Ultimate Battle Promo Japanese JP"), false);
+  assert.equal(sameVariant("Vegeta - FS11-14 (Ultimate Battle 2026 Vol. 4 Winner)", "Vegeta FS11-14 Ultimate Battle Winner Promo"), true);
+  assert.equal(sameVariant("Son Goku", "Son Goku FB04-129 SCR Ultra Limit Dragon Ball Fusion World Japanese"), true);
+});
+
+test("torneos, eventos y packs especiales: la etiqueta va en la búsqueda y en el título de la venta", () => {
+  const goku = "Son Goku - FB05-053 (1st Anniversary Event Winner)";
+  const set = "Tournament and Championship Promos";
+  assert.match(ebayQuery(goku, "FB05-053", set, "en", "psa10"), /^Son Goku 1st Anniversary Event Winner FB05-053 PSA 10 /);
+  assert.match(ebayQuery("Son Goku - FB05-053 (Tournament Pack -Winner- 06)", "FB05-053", set), /^Son Goku Tournament Pack Winner 06 FB05-053 /);
+  assert.match(ebayQuery("Vegeta - FS11-14 (Ultimate Battle 2026 Vol. 4 Winner)", "FS11-14", set), /^Vegeta Ultimate Battle Vol. 4 Winner FS11-14 /);
+  assert.match(ebayQuery("Son Goku - FB11-007", "FB11-007", "Brightness of Hope Release Event Cards"), /^Son Goku Release Event FB11-007 /);
+  assert.deepEqual(eventWords(goku), ["anniversary", "winner"]);
+  // La de aniversario empata con su venta (antes "anniversary" la marcaba como reimpresión) y no con la del Tournament Pack.
+  assert.equal(keepSale("2025 Dragon Ball Fusion World Son Goku FB05-053 1st Anniversary Winner PSA 10", "en", goku, set, "FB05-053", "psa10"), true);
+  assert.equal(keepSale("Son Goku FB05-053 Tournament Pack 06 Winner PSA 10", "en", goku, set, "FB05-053", "psa10"), false);
+  assert.equal(keepSale("Son Goku FB05-053 1st Anniversary Winner PSA 10", "en", "Son Goku - FB05-053 (Tournament Pack -Winner- 06)", set, "FB05-053", "psa10"), false);
+  assert.equal(keepSale("Son Goku FB05-053 Tournament Pack 06 Winner PSA 10", "en", "Son Goku - FB05-053 (Tournament Pack -Winner- 06)", set, "FB05-053", "psa10"), true);
+  // Juez de tienda solo con su venta; la normal no se lleva las de juez ni las de evento de lanzamiento.
+  assert.equal(sameVariant("Vegeta - FB01-001 (Store Judge)", "Vegeta FB01-001 Store Judge Promo"), true);
+  assert.equal(sameVariant("Vegeta - FB01-001 (Store Judge)", "Vegeta FB01-001 Event Judge Promo"), false);
+  assert.equal(sameVariant("Vegeta - FB01-001", "Vegeta FB01-001 Judge Promo"), false);
+  assert.equal(sameVariant("Son Goku - FB11-007", "Son Goku FB11-007 Release Event Promo", "Brightness of Hope"), false);
+  assert.equal(sameVariant("Son Goku - FB11-007", "Son Goku FB11-007 Release Event Promo", "Brightness of Hope Release Event Cards"), true);
 });

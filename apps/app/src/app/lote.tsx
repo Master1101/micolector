@@ -9,13 +9,14 @@ import { TargetButton } from "@/components/portfolio-picker";
 import { useMoney } from "@/lib/currency";
 import { useTheme, holoFill } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
+import { tr, trn } from "@/lib/i18n";
 
 type Line = { query: string; quantity: number; candidates: SearchResult[]; pick: number; on: boolean };
 
-const EXAMPLE = "3x Charizard 4/102\nPikachu x2\nBooster Box Team Up";
+const EXAMPLE = tr("3x Charizard 4/102\nPikachu x2\nBooster Box Team Up");
 
 export default function BatchScreen() {
-  usePageTitle("Agregar en lote");
+  usePageTitle(tr("Agregar en lote"));
   const t = useTheme();
   const money = useMoney();
   const router = useRouter();
@@ -33,11 +34,11 @@ export default function BatchScreen() {
   if (!user) {
     return (
       <View style={{ padding: 16, maxWidth: 760, width: "100%", alignSelf: "center" }}>
-        <Stack.Screen options={{ title: "Agregar en lote" }} />
+        <Stack.Screen options={{ title: tr("Agregar en lote") }} />
         <View style={box}>
-          <Text style={{ color: t.text, fontWeight: "700" }}>Crea tu cuenta para agregar cartas en lote</Text>
+          <Text style={{ color: t.text, fontWeight: "700" }}>{tr("Crea tu cuenta para agregar cartas en lote")}</Text>
           <Pressable onPress={() => router.push("/portafolio?modo=registro")} style={primary}>
-            <Text style={{ color: t.accentText, fontWeight: "700" }}>Crear cuenta o entrar</Text>
+            <Text style={{ color: t.accentText, fontWeight: "700" }}>{tr("Crear cuenta o entrar")}</Text>
           </Pressable>
         </View>
       </View>
@@ -74,10 +75,10 @@ export default function BatchScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 12, maxWidth: 760, width: "100%", alignSelf: "center" }}>
-      <Stack.Screen options={{ title: "Agregar en lote" }} />
-      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>Agregar en lote</Text>
+      <Stack.Screen options={{ title: tr("Agregar en lote") }} />
+      <Text style={{ color: t.text, fontFamily: t.display, fontSize: 24, fontWeight: "700" }}>{tr("Agregar en lote")}</Text>
       <Text style={{ color: t.muted, fontSize: 14 }}>
-        Pega tu lista, una carta o producto por línea. Puedes poner la cantidad al inicio o al final (3x Charizard, Pikachu x2). Máximo 50 líneas.
+        {tr("Pega tu lista, una carta o producto por línea. Puedes poner la cantidad al inicio o al final (3x Charizard, Pikachu x2). Máximo 50 líneas.")}
       </Text>
       <TextInput
         value={text}
@@ -86,10 +87,10 @@ export default function BatchScreen() {
         placeholder={EXAMPLE}
         placeholderTextColor={t.muted}
         style={{ minHeight: 140, color: t.text, backgroundColor: t.card, borderWidth: 1, borderColor: t.border, borderRadius: 12, padding: 12, fontSize: 15, textAlignVertical: "top" }}
-        accessibilityLabel="Lista de cartas"
+        accessibilityLabel={tr("Lista de cartas")}
       />
       <Pressable onPress={search} disabled={busy || !text.trim()} style={[primary, (busy || !text.trim()) && { opacity: 0.6 }]}>
-        <Text style={{ color: t.accentText, fontWeight: "700" }}>{lines ? "Buscar de nuevo" : "Buscar cartas"}</Text>
+        <Text style={{ color: t.accentText, fontWeight: "700" }}>{lines ? tr("Buscar de nuevo") : tr("Buscar cartas")}</Text>
       </Pressable>
       {error && <Text style={{ color: t.down }}>{error}</Text>}
       {busy && !lines && <ActivityIndicator color={t.accent} />}
@@ -107,16 +108,16 @@ export default function BatchScreen() {
               {l.on && <Text style={{ color: t.accentText, fontSize: 13, fontWeight: "800" }}>✓</Text>}
             </Pressable>
             <Text style={{ color: t.text, fontWeight: "700", flex: 1 }} numberOfLines={1}>{l.query}</Text>
-            <Pressable onPress={() => update(i, { quantity: Math.max(1, l.quantity - 1) })} style={{ paddingHorizontal: 8 }} accessibilityLabel="Menos">
+            <Pressable onPress={() => update(i, { quantity: Math.max(1, l.quantity - 1) })} style={{ paddingHorizontal: 8 }} accessibilityLabel={tr("Menos")}>
               <Text style={{ color: t.text, fontSize: 18 }}>−</Text>
             </Pressable>
             <Text style={{ color: t.text, fontWeight: "700", minWidth: 22, textAlign: "center" }}>{l.quantity}</Text>
-            <Pressable onPress={() => update(i, { quantity: Math.min(9999, l.quantity + 1) })} style={{ paddingHorizontal: 8 }} accessibilityLabel="Más">
+            <Pressable onPress={() => update(i, { quantity: Math.min(9999, l.quantity + 1) })} style={{ paddingHorizontal: 8 }} accessibilityLabel={tr("Más")}>
               <Text style={{ color: t.text, fontSize: 18 }}>+</Text>
             </Pressable>
           </View>
           {l.candidates.length === 0 ? (
-            <Text style={{ color: t.muted, fontSize: 13 }}>No encontramos esta. Prueba con el nombre y el número de la carta.</Text>
+            <Text style={{ color: t.muted, fontSize: 13 }}>{tr("No encontramos esta. Prueba con el nombre y el número de la carta.")}</Text>
           ) : (
             l.candidates.map((c, j) => (
               <Pressable
@@ -130,7 +131,7 @@ export default function BatchScreen() {
                     {c.set_name}{c.number ? ` · ${c.number}` : ""} · {c.game_name}
                   </Text>
                 </View>
-                <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? "Sin precio" : money(c.market)}</Text>
+                <Text style={{ color: t.text, fontWeight: "600", fontSize: 13 }}>{c.market == null ? tr("Sin precio") : `${c.listed ? "⚠ " : ""}${money(c.market)}`}</Text>
               </Pressable>
             ))
           )}
@@ -141,7 +142,7 @@ export default function BatchScreen() {
       {lines && (
         <Pressable onPress={addAll} disabled={busy || !chosen.length} style={[primary, (busy || !chosen.length) && { opacity: 0.6 }]}>
           <Text style={{ color: t.accentText, fontWeight: "700" }}>
-            {busy ? "Agregando…" : `Agregar ${chosen.length} ${chosen.length === 1 ? "línea" : "líneas"} al portafolio`}
+            {busy ? tr("Agregando…") : trn(chosen.length, "Agregar {n} línea al portafolio", "Agregar {n} líneas al portafolio")}
           </Text>
         </Pressable>
       )}

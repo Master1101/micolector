@@ -16,30 +16,31 @@ import { useMoney } from "@/lib/currency";
 import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
 import { ExploreSkeleton } from "@/components/skeleton";
 import { usePageTitle } from "@/lib/page-title";
+import { tr, trn } from "@/lib/i18n";
 
 type CardList = "gainers" | "losers" | "momentum" | "dips" | "blue_chips" | "volatile" | "valuable";
 
 const CARD_SECTIONS: { key: CardList; title: string; hint: string; metric: (c: ExploreCard) => number | null; metricLabel: string }[] = [
-  { key: "gainers", title: "Más subieron", hint: "Mayor alza contra la semana pasada (cartas de $5 USD o más).", metric: (c) => c.ret_1w, metricLabel: "1 sem" },
-  { key: "losers", title: "Más bajaron", hint: "Mayor caída contra la semana pasada. Puede ser oportunidad o señal de alerta.", metric: (c) => c.ret_1w, metricLabel: "1 sem" },
-  { key: "momentum", title: "Tendencia sostenida", hint: "Suben esta semana y también en el último mes.", metric: (c) => c.ret_4w, metricLabel: "4 sem" },
-  { key: "dips", title: "Debajo de su promedio", hint: "Cotizan por debajo de su promedio de 8 semanas y suelen ser estables.", metric: (c) => c.vs_avg, metricLabel: "vs prom." },
-  { key: "blue_chips", title: "Valores estables", hint: "Cartas de $100 USD o más con el precio menos volátil.", metric: (c) => c.ret_8w, metricLabel: "8 sem" },
-  { key: "volatile", title: "Más volátiles", hint: "Los precios que más se mueven semana a semana. Más riesgo, más oportunidad.", metric: (c) => c.ret_4w, metricLabel: "4 sem" },
-  { key: "valuable", title: "Las más caras", hint: "Las cartas con mayor precio de mercado.", metric: (c) => c.ret_4w, metricLabel: "4 sem" },
+  { key: "gainers", title: tr("Más subieron"), hint: tr("Mayor alza contra la semana pasada (cartas de $5 USD o más)."), metric: (c) => c.ret_1w, metricLabel: tr("1 sem") },
+  { key: "losers", title: tr("Más bajaron"), hint: tr("Mayor caída contra la semana pasada. Puede ser oportunidad o señal de alerta."), metric: (c) => c.ret_1w, metricLabel: tr("1 sem") },
+  { key: "momentum", title: tr("Tendencia sostenida"), hint: tr("Suben esta semana y también en el último mes."), metric: (c) => c.ret_4w, metricLabel: tr("4 sem") },
+  { key: "dips", title: tr("Debajo de su promedio"), hint: tr("Cotizan por debajo de su promedio de 8 semanas y suelen ser estables."), metric: (c) => c.vs_avg, metricLabel: tr("vs prom.") },
+  { key: "blue_chips", title: tr("Valores estables"), hint: tr("Cartas de $100 USD o más con el precio menos volátil."), metric: (c) => c.ret_8w, metricLabel: tr("8 sem") },
+  { key: "volatile", title: tr("Más volátiles"), hint: tr("Los precios que más se mueven semana a semana. Más riesgo, más oportunidad."), metric: (c) => c.ret_4w, metricLabel: tr("4 sem") },
+  { key: "valuable", title: tr("Las más caras"), hint: tr("Las cartas con mayor precio de mercado."), metric: (c) => c.ret_4w, metricLabel: tr("4 sem") },
 ];
 
 const ROWS = 6;
 
 // Por si la API todavía no manda los periodos (versión vieja en caché).
 const DEFAULT_PERIODS: ExplorePeriod[] = [
-  { key: "week", label: "Semana", weeks: 1, pro: false },
-  { key: "month", label: "Mes", weeks: 4, pro: false },
-  { key: "6m", label: "6 meses", weeks: 26, pro: true },
-  { key: "12m", label: "12 meses", weeks: 52, pro: true },
+  { key: "week", label: tr("Semana"), weeks: 1, pro: false },
+  { key: "month", label: tr("Mes"), weeks: 4, pro: false },
+  { key: "6m", label: tr("6 meses"), weeks: 26, pro: true },
+  { key: "12m", label: tr("12 meses"), weeks: 52, pro: true },
 ];
 /** "en la última semana", "en el último mes"… */
-const PHRASE: Record<string, string> = { week: "la última semana", month: "el último mes", "6m": "los últimos 6 meses", "12m": "los últimos 12 meses" };
+const PHRASE: Record<string, string> = { week: tr("la última semana"), month: tr("el último mes"), "6m": tr("los últimos 6 meses"), "12m": tr("los últimos 12 meses") };
 const SHORT: Record<string, string> = { week: "sem", month: "mes", "6m": "6 m", "12m": "12 m" };
 
 type Pt = { week: string; value: number };
@@ -68,7 +69,7 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  usePageTitle("Explorar");
+  usePageTitle(tr("Explorar"));
   const [searching, setSearching] = useState(false);
   const { user } = useAuth();
   const [period, setPeriod] = useState("month");
@@ -81,12 +82,13 @@ export default function ExploreScreen() {
     api
       .explore(game || undefined)
       .then((d) => { if (alive) { setData(d); setError(null); } })
-      .catch(() => { if (alive) setError("No se pudo cargar Explorar. Intenta de nuevo."); })
+      .catch(() => { if (alive) setError(tr("No se pudo cargar Explorar. Intenta de nuevo.")); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [game, reload]);
 
-  const periods = data?.periods ?? DEFAULT_PERIODS;
+  // Las etiquetas vienen de la API en español: se traducen aquí.
+  const periods = (data?.periods ?? DEFAULT_PERIODS).map((p) => ({ ...p, label: tr(p.label) }));
   const sel = periods.find((p) => p.key === period) ?? periods[1];
   const unlocked = !sel.pro || !!data?.pro_open || user?.plan === "pro";
 
@@ -133,14 +135,14 @@ export default function ExploreScreen() {
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Pressable onPress={() => setSearching(true)} style={[s.searchBar, { flex: 1 }]} accessibilityRole="search">
           <SearchIcon color={t.muted} size={18} />
-          <Text style={{ color: t.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>Busca cartas, sets o producto sellado…</Text>
+          <Text style={{ color: t.muted, fontSize: 15, flexShrink: 1 }} numberOfLines={1}>{tr("Busca cartas, sets o producto sellado…")}</Text>
         </Pressable>
-        <Pressable onPress={() => router.push("/escanear")} style={[s.searchBar, { paddingHorizontal: 12 }]} accessibilityRole="button" accessibilityLabel="Escanear carta con la cámara">
+        <Pressable onPress={() => router.push("/escanear")} style={[s.searchBar, { paddingHorizontal: 12 }]} accessibilityRole="button" accessibilityLabel={tr("Escanear carta con la cámara")}>
           <CameraIcon color={t.accent} size={20} />
         </Pressable>
       </View>
       <ChipRail t={t}>
-        <Chip t={t} label="Todos" active={!game} onPress={() => setGame(0)} />
+        <Chip t={t} label={tr("Todos")} active={!game} onPress={() => setGame(0)} />
         {(data?.markets ?? []).map((m) => (
           <Chip key={m.id} t={t} label={m.name} active={game === m.id} onPress={() => setGame(m.id)} />
         ))}
@@ -148,7 +150,7 @@ export default function ExploreScreen() {
 
       {error && (
         <Pressable onPress={() => setReload((n) => n + 1)}>
-          <Text style={s.error}>{error} Toca para reintentar.</Text>
+          <Text style={s.error}>{tr("{error} Toca para reintentar.", { error })}</Text>
         </Pressable>
       )}
       {loading && !data && !error && <ExploreSkeleton t={t} />}
@@ -158,7 +160,7 @@ export default function ExploreScreen() {
           {/* Índice del mercado */}
           <View style={[s.card, s.hero]}>
             <View style={[s.heroShine, holoFill()]} />
-            <Text style={s.kicker}>Valor del mercado{gameName ? ` · ${gameName}` : " · todos los juegos"}</Text>
+            <Text style={s.kicker}>{tr("Valor del mercado{v}", { v: gameName ? ` · ${gameName}` : tr(" · todos los juegos") })}</Text>
 
             <View style={[s.periods, !wide && { alignSelf: "stretch" }]} accessibilityRole="tablist">
               {periods.map((p) => {
@@ -170,7 +172,7 @@ export default function ExploreScreen() {
                     onPress={() => setPeriod(p.key)}
                     accessibilityRole="tab"
                     aria-selected={active}
-                    accessibilityLabel={lockedChip ? `${p.label}, plan Coleccionista` : p.label}
+                    accessibilityLabel={lockedChip ? tr("{label}, plan Coleccionista", { label: p.label }) : p.label}
                     style={[s.period, !wide && { flexGrow: 1, paddingHorizontal: 6 }, active && s.periodActive]}
                   >
                     {lockedChip && <LockIcon color={active ? t.accentText : t.muted} />}
@@ -184,13 +186,13 @@ export default function ExploreScreen() {
               <View style={s.lockBox}>
                 <LockIcon color={t.accent} size={22} />
                 <Text style={{ color: t.text, fontFamily: t.display, fontSize: 16, fontWeight: "700", textAlign: "center" }}>
-                  La gráfica de {sel.label} es del plan Coleccionista
+                  {tr("La gráfica de {label} es del plan Coleccionista", { label: sel.label })}
                 </Text>
                 <Text style={{ color: t.muted, fontSize: 13, textAlign: "center" }}>
-                  Con el plan gratis ves la última semana y el último mes.
+                  {tr("Con el plan gratis ves la última semana y el último mes.")}
                 </Text>
                 <Link href="/planes" asChild>
-                  <Pressable style={s.lockBtn}><Text style={{ color: t.accentText, fontWeight: "700" }}>Ver plan Coleccionista</Text></Pressable>
+                  <Pressable style={s.lockBtn}><Text style={{ color: t.accentText, fontWeight: "700" }}>{tr("Ver plan Coleccionista")}</Text></Pressable>
                 </Link>
               </View>
             ) : sel.pro && !proData ? (
@@ -203,8 +205,8 @@ export default function ExploreScreen() {
                   </Text>
                   <Text style={s.heroCaption}>
                     {periodChange === null
-                      ? "Aún no hay suficientes semanas para medir el cambio."
-                      : `Del ${points[0].label} a hoy, el valor de las cartas ${periodChange >= 0 ? "subió" : "bajó"} ${Math.abs(periodChange).toFixed(1)}% (${PHRASE[shown.key] ?? shown.label}).`}
+                      ? tr("Aún no hay suficientes semanas para medir el cambio.")
+                      : tr("Del {label} a hoy, el valor de las cartas {v} {v2}% ({v3}).", { label: points[0].label, v: periodChange >= 0 ? tr("subió") : tr("bajó"), v2: Math.abs(periodChange).toFixed(1), v3: PHRASE[shown.key] ?? shown.label })}
                   </Text>
                 </View>
                 <AreaChart
@@ -213,28 +215,28 @@ export default function ExploreScreen() {
                   height={wide ? 200 : 150}
                   format={(v) => signed(v - 100)}
                   reference={points.length ? { value: 100, label: `${points[0].label} = 0%` } : undefined}
-                  unit={points.length ? `desde el ${points[0].label}` : undefined}
+                  unit={points.length ? tr("desde el {label}", { label: points[0].label }) : undefined}
                   showChange={false}
                 />
                 {shown.key === "week" && (
-                  <Text style={s.note}>Los precios se actualizan cada lunes, así que la semana compara este lunes contra el anterior.</Text>
+                  <Text style={s.note}>{tr("Los precios se actualizan cada lunes, así que la semana compara este lunes contra el anterior.")}</Text>
                 )}
                 {shortHistory && shown.key !== "week" && (
                   <Text style={s.note}>
-                    Por ahora hay {historyWeeks} {historyWeeks === 1 ? "semana" : "semanas"} de historial: la gráfica se va llenando sola cada lunes.
+                    {trn(historyWeeks, "Por ahora hay {n} semana de historial: la gráfica se va llenando sola cada lunes.", "Por ahora hay {n} semanas de historial: la gráfica se va llenando sola cada lunes.")}
                   </Text>
                 )}
               </>
             )}
             <Text style={s.hint}>
-              Cómo se calcula: sumamos el precio de mercado de las cartas y lo comparamos semana a semana con las mismas cartas, así un set nuevo no infla el número.{locked ? "" : " Pasa el mouse o toca la gráfica para ver cada semana."}
+              {tr("Cómo se calcula: sumamos el precio de mercado de las cartas y lo comparamos semana a semana con las mismas cartas, así un set nuevo no infla el número.{v}", { v: locked ? "" : tr(" Pasa el mouse o toca la gráfica para ver cada semana.") })}
             </Text>
           </View>
 
           {/* Mercados por juego */}
           {!game && data.markets.length > 0 && (
             <View style={{ gap: 8 }}>
-              <SectionTitle t={t} title="Mercados" hint={`Cuánto cambió el valor de cada juego en ${PHRASE[shown.key] ?? shown.label}. Toca uno para verlo a detalle.`} />
+              <SectionTitle t={t} title={tr("Mercados")} hint={tr("Cuánto cambió el valor de cada juego en {v}. Toca uno para verlo a detalle.", { v: PHRASE[shown.key] ?? shown.label })} />
               <View style={s.grid}>
                 {data.markets.map((m) => {
                   const ms = marketSeries(m);
@@ -242,7 +244,7 @@ export default function ExploreScreen() {
                     <Pressable key={m.id} onPress={() => setGame(m.id)} style={[s.card, s.market, { flexBasis: wide ? "22%" : "44%" }]}>
                       <Text style={s.marketName} numberOfLines={1}>{m.name}</Text>
                       <Sparkline t={t} values={ms.series} width={wide ? 180 : 130} height={34} />
-                      <Delta t={t} value={ms.change} suffix={` en ${SHORT[shown.key] === "sem" ? "la semana" : SHORT[shown.key] === "mes" ? "el mes" : shown.label}`} />
+                      <Delta t={t} value={ms.change} suffix={" " + (SHORT[shown.key] === "sem" ? tr("en la semana") : SHORT[shown.key] === "mes" ? tr("en el mes") : tr("en {period}", { period: shown.label }))} />
                     </Pressable>
                   );
                 })}
@@ -252,7 +254,7 @@ export default function ExploreScreen() {
 
           {/* Listas de cartas */}
           <Text style={s.legend}>
-            En cada carta: la línea es su precio de las últimas 8 semanas y el % es cuánto cambió (sem = contra la semana pasada, 4 sem = contra hace un mes, vs prom. = contra su promedio de 8 semanas).
+            {tr("En cada carta: la línea es su precio de las últimas 8 semanas y el % es cuánto cambió (sem = contra la semana pasada, 4 sem = contra hace un mes, vs prom. = contra su promedio de 8 semanas).")}
           </Text>
           <View style={[s.columns, wide && s.columnsWide]}>
             {CARD_SECTIONS.map((sec) => {
@@ -267,12 +269,12 @@ export default function ExploreScreen() {
                 </View>
               );
             })}
-            <SetSection t={t} s={s} wide={wide} title="Sets en tendencia" hint="Sets con valor total de $500 USD o más que más subieron esta semana." sets={data.hot_sets} money={money} />
-            <SetSection t={t} s={s} wide={wide} title="Lanzamientos recientes" hint="Los sets más nuevos y cuánto vale el set completo." sets={data.new_sets} money={money} showDate />
+            <SetSection t={t} s={s} wide={wide} title={tr("Sets en tendencia")} hint={tr("Sets con valor total de $500 USD o más que más subieron esta semana.")} sets={data.hot_sets} money={money} />
+            <SetSection t={t} s={s} wide={wide} title={tr("Lanzamientos recientes")} hint={tr("Los sets más nuevos y cuánto vale el set completo.")} sets={data.new_sets} money={money} showDate />
           </View>
 
           <Text style={s.disclaimer}>
-            Datos de precios de mercado actualizados cada semana. Rendimientos pasados no garantizan resultados futuros. No es consejo financiero.
+            {tr("Datos de precios de mercado actualizados cada semana. Rendimientos pasados no garantizan resultados futuros. No es consejo financiero.")}
           </Text>
           <LegalLinks center />
         </View>
@@ -347,9 +349,9 @@ function SetSection({
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.name} numberOfLines={2}>{st.name}</Text>
             <Text style={s.muted} numberOfLines={1}>
-              {st.game_name} · {st.cards} cartas{showDate && st.published_on ? ` · ${weekLabel(st.published_on)} ${st.published_on.slice(0, 4)}` : ""}
+              {st.game_name} · {trn(st.cards, "{n} carta", "{n} cartas")}{showDate && st.published_on ? ` · ${weekLabel(st.published_on)} ${st.published_on.slice(0, 4)}` : ""}
             </Text>
-            {st.top_name && <Text style={s.small} numberOfLines={1}>Top: {st.top_name}</Text>}
+            {st.top_name && <Text style={s.small} numberOfLines={1}>{tr("Top: {top_name}", { top_name: st.top_name })}</Text>}
           </View>
           <View style={s.priceCol}>
             <Text style={s.price}>{money(st.value, { compact: true })}</Text>
@@ -375,7 +377,7 @@ const styles = (t: Theme) =>
     kicker: { color: t.accent, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
     heroRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
     heroValue: { color: t.text, fontFamily: t.display, fontSize: 40, fontWeight: "700", letterSpacing: -1 },
-    hero: { overflow: "hidden", paddingTop: 18, borderColor: "#3A3160" },
+    hero: { overflow: "hidden", paddingTop: 18, borderColor: t.borderStrong },
     heroShine: { position: "absolute", top: 0, left: 0, right: 0, height: 3 },
     heroCaption: { color: t.muted, fontSize: 13, flex: 1, minWidth: 180 },
     periods: { flexDirection: "row", gap: 4, backgroundColor: t.raised, borderRadius: 999, padding: 3, alignSelf: "flex-start" },

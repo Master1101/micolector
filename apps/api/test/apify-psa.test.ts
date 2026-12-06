@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { pool } from "../src/db.js";
 import { migrate } from "../src/migrate.js";
 import { getGraded } from "../src/ebay.js";
-import { gradeFromTitle, gradeOfSale, normalizeTitle, importApify, numbersIn, photoOf, pickProduct, type Candidate } from "../src/sync/apify-psa.js";
+import { gradeFromTitle, gradeOfSale, normalizeTitle, importApify, looseKeysIn, numKey, numbersIn, photoOf, pickProduct, type Candidate } from "../src/sync/apify-psa.js";
 import { looksLikeLabel } from "../src/sync/psa-label.js";
 
 const SET = 990950, SET2 = 990951, BASE = 990950, ALT = 990951, SUPER = 990952, TP = 990953, OTHER = 990954;
@@ -122,6 +122,8 @@ test("suelta japonesa: empata con la carta japonesa y le pone precio", async () 
   const JSET = 990952, JBASE = 990960, JALT = 990961;
   await pool.query("delete from products where set_id = $1", [JSET]);
   await pool.query("delete from sets where id = $1", [JSET]);
+  // En una base nueva (CI) el juego japonés todavía no existe: lo crea la sincronización.
+  await pool.query("insert into games (id, name, display_name, enabled) values (1080, 'Fusion World Japan', 'Dragon Ball Fusion World (Japón)', true) on conflict (id) do nothing");
   await pool.query("insert into sets (id, game_id, name, published_on) values ($1, 1080, 'Prueba JP', '2099-01-01')", [JSET]);
   await pool.query(
     "insert into products (id, game_id, set_id, name, number, rarity, is_card) values ($2, 1080, $1, 'Vegeta', 'ZZ01-066', 'R', true), ($3, 1080, $1, 'Vegeta (Alternate Art)', 'ZZ01-066', 'R', true)",
@@ -142,4 +144,39 @@ test("suelta japonesa: empata con la carta japonesa y le pone precio", async () 
     await pool.query("delete from products where set_id = $1", [JSET]);
     await pool.query("delete from sets where id = $1", [JSET]);
   }
+});
+
+test("Pokémon y One Piece: número suelto de la etiqueta PSA (#104) con el set en el título", () => {
+  assert.equal(numKey("104/108"), "104");
+  assert.equal(numKey("015/102"), "15");
+  assert.equal(numKey("ST29-001"), "1");
+  assert.equal(numKey("TG19/TG30"), "TG19");
+  assert.equal(numKey("SWSH050"), "SWSH50");
+  assert.deepEqual(looseKeysIn("White Flare SV11W #045 GEM MINT"), ["45"]);
+  assert.deepEqual(looseKeysIn("Galarian Zapdos V TG19 Astral Radiance"), ["TG19"]);
+  assert.deepEqual(looseKeysIn("PSA 10 #FB99-122 Gogeta"), []);
+  const pk = (id: number, name: string, number: string, set_name: string, set_code: string | null = null): Candidate => ({ id, game_id: 3, name, number, set_name, set_code });
+  const ray = [pk(1, "Rayquaza EX (75)", "75/108", "XY - Roaring Skies", "ROS"), pk(2, "Rayquaza EX (104 Full Art)", "104/108", "XY - Roaring Skies", "ROS"), pk(3, "Rayquaza", "104/113", "Legendary Treasures", "LTR")];
+  const pick = (t: string, c: Candidate[]) => pickProduct(normalizeTitle(t), "en", gradeOfSale(t)!, c, looseKeysIn(t))?.id ?? null;
+  assert.equal(pick("2015 POKEMON XY ROARING SKIES #104 FULL ART/RAYQUAZA EX PSA 7", ray), 2);
+  assert.equal(pick("POKEMON RAYQUAZA EX FULL ART #104 PSA 7", ray), null); // sin set no se adivina
+  assert.equal(pick("Rayquaza EX 104/113 Roaring Skies PSA 7", ray), 3); // manda el número completo
+  // "Special Illustration Rare" es rareza, no la versión "special"; "card" tras el número no es un lote.
+  assert.equal(pick("2025 PSA 9 Pokemon White Flare Hydreigon ex SIR 169/086 card Mint", [pk(4, "Hydreigon ex", "169/086", "SV: White Flare", "WHT")]), 4);
+  // Base Set (Shadowless) solo si el título lo dice.
+  const base = [pk(5, "Venusaur", "015/102", "Base Set", "BS"), pk(6, "Venusaur", "015/102", "Base Set (Shadowless)", "BS")];
+  assert.equal(pick("PSA 9 Venusaur Holo 15/102 Base Set Unlimited English POKEMON", base), 5);
+  assert.equal(pick("PSA 9 Venusaur Holo 15/102 Base Set Shadowless POKEMON", base), 6);
+  // Master Ball: "poke" de "Pokemon" no cuenta como "Poke Ball".
+  const gig = [pk(7, "Gigalith", "048/086", "SV: White Flare", "WHT"), pk(8, "Gigalith (Master Ball Pattern)", "048/086", "SV: White Flare", "WHT"), pk(9, "Gigalith (Poke Ball Pattern)", "048/086", "SV: White Flare", "WHT")];
+  assert.equal(pick("POKEMON PSA 10 GIGALITH Master Ball Reverse Holo White Flare #048 GEM MINT", gig), 8);
+  const op = (id: number, name: string, number: string, set_name: string, set_code: string): Candidate => ({ id, game_id: 68, name, number, set_name, set_code });
+  assert.equal(pick("2026 ONE PIECE OP17-THE WORLD'S STRONGEST WARRIORS #084 TONY TONY.CHOPPER PSA 10",
+    [op(10, "Tony Tony.Chopper", "OP17-084", "OP17: The World's Strongest Warriors", "OP17"), op(11, "Nami", "OP16-084", "OP16: The Time of Battle", "OP16")]), 10);
+});
+
+test("otros idiomas no cuentan", () => {
+  assert.equal(gradeOfSale("2022 ONE PIECE CHINESE OP01-ROMANCE DAWN #120 SHANKS PSA 10"), null);
+  assert.equal(gradeOfSale("2026 ONE PIECE KOREAN OP13 #118 MONKEY D LUFFY PSA10"), null);
+  assert.equal(gradeOfSale("2024 POKEMON INDONESIAN SV-P PROMO #190 PIKACHU PSA 10"), null);
 });

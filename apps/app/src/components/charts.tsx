@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { Text, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Stop, Text as SvgText } from "react-native-svg";
-import type { Theme } from "@/theme";
+import { sheetStyle, type Theme } from "@/theme";
+import { locale, tr } from "@/lib/i18n";
 
 function pathFor(values: number[], w: number, h: number, pad = 2) {
   const min = Math.min(...values);
@@ -94,7 +95,7 @@ export function AreaChart({
   return (
     <View onLayout={onLayout} style={{ width: "100%", gap: 4 }}>
       {values.length < 2 ? (
-        <Text style={{ color: t.muted, fontSize: 13 }}>Aún no hay suficientes semanas para la gráfica.</Text>
+        <Text style={{ color: t.muted, fontSize: 13 }}>{tr("Aún no hay suficientes semanas para la gráfica.")}</Text>
       ) : (
         <>
           {ok && (
@@ -117,10 +118,10 @@ export function AreaChart({
                 {values.length <= 14 &&
                   pts.map(([px, py], i) => <Circle key={i} cx={px} cy={py} r={i === values.length - 1 ? 4 : 2.5} fill={color} stroke={t.card} strokeWidth={1.5} />)}
                 {ticks.map((v, i) => (
-                  <SvgText key={`t${i}`} x={4} y={y(v) - 4} fill={t.muted} fontSize={10} fontFamily="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">{format(v)}</SvgText>
+                  <SvgText key={`t${i}`} x={4} y={y(v) - 4} fill={t.muted} fontSize={10} fontFamily={"system-ui, -apple-system, Segoe UI, Roboto, sans-serif"}>{format(v)}</SvgText>
                 ))}
                 {reference && (
-                  <SvgText x={width - 4} y={y(reference.value) - 4} fill={t.muted} fontSize={10} fontFamily="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" textAnchor="end">{reference.label}</SvgText>
+                  <SvgText x={width - 4} y={y(reference.value) - 4} fill={t.muted} fontSize={10} fontFamily={"system-ui, -apple-system, Segoe UI, Roboto, sans-serif"} textAnchor="end">{reference.label}</SvgText>
                 )}
                 {h !== null && (
                   <>
@@ -139,17 +140,17 @@ export function AreaChart({
                 onResponderMove={at}
                 onResponderRelease={() => setHover(null)}
                 role="img"
-                accessibilityLabel={`Gráfica: de ${format(values[0])} el ${points[0].label} a ${format(values.at(-1)!)} el ${points.at(-1)!.label}`}
+                accessibilityLabel={tr("Gráfica: de {v} el {label} a {v2} el {label2}", { v: format(values[0]), label: points[0].label, v2: format(values.at(-1)!), label2: points.at(-1)!.label })}
               />
               {h !== null && (
                 <View
                   pointerEvents="none"
                   style={{
-                    position: "absolute", top: 0, left: tipLeft, width: tipW, backgroundColor: t.raised,
+                    position: "absolute", top: 0, left: tipLeft, width: tipW, ...sheetStyle(t),
                     borderRadius: 10, borderWidth: 1, borderColor: t.border, paddingHorizontal: 10, paddingVertical: 6,
                   }}
                 >
-                  <Text style={{ color: t.muted, fontSize: 11 }}>Semana del {points[h].label}</Text>
+                  <Text style={{ color: t.muted, fontSize: 11 }}>{tr("Semana del {label}", { label: points[h].label })}</Text>
                   <Text style={{ color: t.text, fontSize: 15, fontWeight: "700" }}>
                     {format(values[h])}{unit ? <Text style={{ color: t.muted, fontSize: 11, fontWeight: "400" }}> {unit}</Text> : null}
                   </Text>
@@ -157,7 +158,7 @@ export function AreaChart({
                     <Text style={{ color: t.muted, fontSize: 11 }}>
                       <Text style={{ color: changeAt >= 0 ? t.up : t.down, fontWeight: "700" }}>
                         {changeAt >= 0 ? "+" : ""}{changeAt.toFixed(1)}%
-                      </Text>{" "}desde el {points[0].label}
+                      </Text>{" "}{tr("desde el {date}", { date: points[0].label })}
                     </Text>
                   )}
                 </View>
@@ -178,5 +179,5 @@ export function AreaChart({
 /** Etiqueta corta de semana: "30 nov". */
 export function weekLabel(iso: string) {
   const d = new Date(iso.slice(0, 10) + "T12:00:00Z");
-  return d.toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
+  return d.toLocaleDateString(locale(), { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
 }

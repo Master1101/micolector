@@ -1,3 +1,4 @@
+import { pcUrlOf } from "./pricecharting.js";
 import { byPopularity } from "./game-rank.js";
 import { pool } from "./db.js";
 import { setBanner, withBanner } from "./set-banner.js";
@@ -98,7 +99,7 @@ export async function searchProducts(p: SearchParams) {
   const { rows } = await pool.query(
     `select p.id, p.name, p.number, p.rarity, p.is_card, p.image_url,
             s.id as set_id, s.name as set_name, g.id as game_id, g.display_name as game_name,
-            p.main_sub_type as sub_type, p.main_market as market, p.main_change_pct as change_pct
+            p.main_sub_type as sub_type, p.main_market as market, p.main_change_pct as change_pct, p.main_listed as listed
      from products p
      join sets s on s.id = p.set_id
      join games g on g.id = p.game_id
@@ -189,7 +190,7 @@ export async function getCard(id: number) {
     [id],
   );
   if (!rows[0]) return null;
-  const [prices, history, stats, versions] = await Promise.all([
+  const [prices, history, stats, versions, pcUrl] = await Promise.all([
     pool.query(
       `select sub_type, source, low, mid, high, market, market_prev, change_pct, direct_low, currency, updated_at
        from prices_current where product_id = $1 order by (market is null), market desc`,
@@ -205,8 +206,9 @@ export async function getCard(id: number) {
       [id],
     ),
     otherVersions(rows[0].game_id, rows[0].number),
+    pcUrlOf(id),
   ]);
-  return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null, other_versions: versions };
+  return { ...rows[0], prices: prices.rows, history: history.rows, stats: stats.rows[0] ?? null, other_versions: versions, pc_url: pcUrl };
 }
 
 /** Juego en inglés (TCGplayer) <-> su versión japonesa de la lista oficial (id + 1000): misma numeración de cartas. */
@@ -219,10 +221,11 @@ async function otherVersions(gameId: number, number: string | null) {
   const pair = LANG_PAIRS[gameId];
   if (!pair || !number) return null;
   const { rows } = await pool.query(
-    `select p.id, p.name, p.image_url, s.name as set_name, m.market
+    `select p.id, p.name, p.image_url, s.name as set_name, m.market, coalesce(m.listed, false) as listed
      from products p join sets s on s.id = p.set_id
-     left join lateral (select market from prices_current pc where pc.product_id = p.id and pc.market is not null
-                        order by pc.market desc limit 1) m on true
+     left join lateral (select coalesce(pc.market, pc.low) as market, pc.market is null as listed
+                        from prices_current pc where pc.product_id = p.id and coalesce(pc.market, pc.low) is not null
+                        order by (pc.market is null), coalesce(pc.market, pc.low) desc limit 1) m on true
      where p.game_id = $1 and p.is_card
        and regexp_replace(split_part(upper(trim(p.number)), ' ', 1), '^[A-Z0-9]+/', '') = regexp_replace(split_part(upper(trim($2)), ' ', 1), '^[A-Z0-9]+/', '')
      order by p.set_id, p.id limit 12`,

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Text, type StyleProp, type ViewStyle, View } from "react-native";
 import { Image } from "expo-image";
 import { type Theme } from "@/theme";
+import { imageSrc } from "@/lib/api";
 
 // Si una portada falló una vez, no se vuelve a pedir mientras la app esté abierta.
 const failed = new Set<string>();
@@ -13,7 +14,7 @@ export function SetBanner({ t, banner, fallback, code, codeSize = 18, style }: {
 }) {
   const [bad, setBad] = useState(() => !!banner && failed.has(banner));
   const useBanner = !!banner && !bad;
-  const src = useBanner ? banner : fallback;
+  const src = useBanner ? banner : imageSrc(fallback ?? null);
   return (
     <View style={[{ backgroundColor: t.raised, alignItems: "center", justifyContent: "center", overflow: "hidden" }, style]}>
       {src ? (

@@ -5,7 +5,39 @@ import { pool } from "./db.js";
 export const STALE_DAYS = 7;
 export const SALES = 3;
 
-export interface Sale { price: number; date: string | null; title: string }
+export interface Sale { price: number; date: string | null; title: string; src?: "pc" }
+
+const MONTHS: Record<string, number> = { jan: 1, ene: 1, feb: 2, mar: 3, apr: 4, abr: 4, may: 5, jun: 6, jul: 7, aug: 8, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dec: 12, dic: 12 };
+/** Fecha de una venta como "AAAA-MM-DD": PriceCharting ya la trae así; eBay "Dec 3, 2025" o "3 dic 2025". */
+export function saleDay(date: string | null | undefined): string | null {
+  if (!date) return null;
+  const iso = date.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const t = date.toLowerCase().replace(/\./g, "");
+  const y = t.match(/\b(20\d{2})\b/)?.[1];
+  const mon = Object.keys(MONTHS).find((m) => new RegExp(`\\b${m}`).test(t));
+  const d = t.replace(/\b20\d{2}\b/, "").match(/\b(\d{1,2})\b/)?.[1];
+  if (!y || !mon || !d) return null;
+  return `${y}-${String(MONTHS[mon]).padStart(2, "0")}-${d.padStart(2, "0")}`;
+}
+
+/**
+ * Junta ventas de eBay y de PriceCharting (que también son de eBay): sin repetir la misma venta (mismo día y precio),
+ * las más recientes primero, hasta 10. Las nuevas ganan si se repiten.
+ */
+export function mergeSales(fresh: Sale[], old: Sale[]): Sale[] {
+  const seen = new Set<string>();
+  const out: Sale[] = [];
+  for (const s of [...fresh, ...old]) {
+    const day = saleDay(s.date);
+    const key = `${day ?? s.title}|${Math.round(s.price)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(s);
+  }
+  const ord = (s: Sale) => saleDay(s.date) ?? "";
+  return out.map((s, i) => [s, i] as const).sort((a, b) => ord(b[0]).localeCompare(ord(a[0])) || a[1] - b[1]).map(([s]) => s).slice(0, 10);
+}
 
 export type Lang = "en" | "jp";
 /** '' = sin certificar; 'psa10', 'psa9'... = certificada por PSA con ese grado (solo PSA). */
@@ -47,6 +79,9 @@ const SPECIAL: [RegExp, RegExp][] = [
   [/manga/i, /\bmanga\b/i],
   [/wanted/i, /\bwanted\b/i],
   [/\bSP\b|special/i, /\bSP\b|\bspecial\b/i],
+  // Premios de torneo ("Ultimate Battle ... Winner", "Championship Finals"): valen cientos de dólares y comparten número.
+  [/ultimate battle|winner|championship|finals|tournament|prize/i, /\bultimate\s*battle\b|\bwinner\b|\bchampionship\b|\bfinals?\b|\btournament\b|\bprize\b/i],
+  [/\bjudge\b/i, /\bjudge\b/i],
 ];
 const REPRINT_SET = /premium booster|the best|\bPRB|celebration|classic collection/i;
 const REPRINT_TITLE = /\bPRB-?\d*|premium booster|the best|\bPB\b|anniversary|celebration|classic collection/i;
@@ -61,11 +96,43 @@ export function hasNumber(title: string, number: string) {
 
 /** ¿El título es de la misma versión que la carta? Normal con normal, alterna con alterna, reimpresión con reimpresión. */
 export function sameVariant(cardName: string, title: string, setName = "") {
-  if (REPRINT_SET.test(setName) !== REPRINT_TITLE.test(title)) return false;
+  // La versión de aniversario ("1st Anniversary Event Winner") no es reimpresión: ahí "anniversary" no cuenta como tal.
+  const forReprint = /anniversary/i.test(cardName) ? title.replace(/\d*(st|nd|rd|th)?\s*anniv(ersary)?\.?/gi, " ") : title;
+  if (REPRINT_SET.test(setName) !== REPRINT_TITLE.test(forReprint)) return false;
+  // Lo de un evento de lanzamiento no es la carta normal del set.
+  if (!/release/i.test(`${cardName} ${setName}`) && /\brelease\s*event\b/i.test(title)) return false;
+  if (!eventWords(cardName, setName).every((w) => new RegExp(`\\b${w}`, "i").test(title))) return false;
   const specials = SPECIAL.filter(([inName]) => inName.test(cardName));
   if (SPECIAL.some(([inName, inTitle]) => inName.test(cardName) !== inTitle.test(title))) return false;
   // Las manga, wanted y SP también se anuncian como "alt art": ahí no se revisa.
   return specials.length > 0 || ALT[0].test(cardName) === ALT[1].test(title);
+}
+
+/** Etiquetas de torneo, evento o pack especial: "(1st Anniversary Event Winner)", "(Tournament Pack -Winner- 06)", "(Store Judge)".
+ *  Comparten número con la carta normal y valen muy distinto, así que van completas en la búsqueda de eBay. */
+const EVENT_TAG = /event|tournament|championship|champion|winner|finalist|regional|finals?\b|prize|judge|store|release|anniversary|promo|pack\b|ultimate battle|celebration|staff|participation|place\b|limited|selection|campaign|top\s?\d/i;
+/** Palabras de esas etiquetas que no distinguen la versión (los vendedores casi nunca las ponen). */
+const EVENT_STOP = new Set(["pack", "event", "cards", "card", "ver", "version", "vol", "the", "of", "and", "promo", "special", "edition"]);
+
+/** Etiquetas de evento de la carta, sin paréntesis. Las cartas de un set "... Release Event Cards" llevan "Release Event". */
+export function eventTags(name: string, setName = ""): string[] {
+  const tags = [...name.matchAll(/\(([^()]*)\)/g)].map((m) => m[1].trim()).filter((t) => EVENT_TAG.test(t) && !ALT[0].test(t));
+  if (/release event/i.test(setName) && !tags.some((t) => /release/i.test(t))) tags.push("Release Event");
+  return tags;
+}
+
+/** Texto de las etiquetas para la búsqueda: "Tournament Pack -Winner- 06" -> "Tournament Pack Winner 06"; sin años ("2024-2025", "26-27"). */
+export function eventQuery(name: string, setName = ""): string[] {
+  return eventTags(name, setName)
+    .map((t) => t.replace(/\b\d{2,4}\s?-\s?\d{2,4}\b|\b(19|20)\d{2}\b/g, " ").replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/** Palabras de esas etiquetas que el título de la venta debe traer: "anniversary", "winner", "tournament", "store", "judge"... */
+export function eventWords(name: string, setName = ""): string[] {
+  const out = eventTags(name, setName).flatMap((t) => t.toLowerCase().split(/[^a-z0-9]+/))
+    .filter((w) => w.length >= 4 && !/\d/.test(w) && !EVENT_STOP.has(w));
+  return [...new Set(out)];
 }
 
 /** Palabras de la versión especial de la carta que van en la búsqueda de eBay (vienen en su nombre, casi siempre entre paréntesis):
@@ -108,7 +175,10 @@ export function cleanName(name: string, number: string | null) {
 export function ebayQuery(name: string, number: string | null, setName: string, lang: Lang = "en", grade: Grade = "") {
   const clean = cleanName(name, number);
   // La alterna no se pide aquí: en eBay también se anuncia como "AA" o "Parallel"; el filtro de títulos la separa.
-  const words = [clean, ...variantWords(name, { altArt: false }), number || setName];
+  // Torneos, eventos y packs especiales: la etiqueta completa ("1st Anniversary Event Winner"); lo demás, sus palabras clave.
+  const events = eventQuery(name, setName);
+  const joined = events.join(" ").toLowerCase();
+  const words = [clean, ...events, ...variantWords(name, { altArt: false }).filter((w) => !joined.includes(w.toLowerCase())), number || setName];
   if (grade) words.push(gradeLabel(grade));
   if (lang === "jp") words.push("japanese");
   words.push(...(grade ? EXCLUDE_GRADED : EXCLUDE).map((w) => `-${w}`));
@@ -125,11 +195,11 @@ export function keepSale(title: string, lang: Lang, cardName?: string, setName?:
     // Solo PSA con ese grado exacto ("PSA 10", "PSA10", "PSA GEM MINT 10"), sin otras casas ni lotes.
     const n = grade.slice(3);
     if (!new RegExp(`\\bPSA\\s?(?:(?:gem\\s)?mint\\s|nm-mt\\s|nm\\s|ex-mt\\s)?${n}(?![0-9.])`, "i").test(title)) return false;
-    if (/\b(bgs|cgc|sgc|pcg|beckett|tag\s?\d+|ace\s?\d+|lot|proxy|custom|\d+\s?cards?|set of \d+)\b/i.test(title)) return false;
+    if (/\b(bgs|cgc|sgc|pcg|beckett|tag\s?\d+|ace\s?\d+|lot|proxy|custom|(?<![/\d-])\d+\s?cards?|set of \d+)\b/i.test(title)) return false;
     return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
   }
   // Certificadas (PSA, TAG 9, ACE 10...) y lotes ("10 Cards", "3 set", "set of 4").
-  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|tag\\s?\\d+|ace\\s?\\d+|\\d+\\s?cards?|\\d+\\s?set|set of \\d+|x\\s?[2-9]|[2-9]\\s?x)\\b`, "i").test(title)) return false;
+  if (new RegExp(`\\b(${EXCLUDE.join("|")}|beckett|tag\\s?\\d+|ace\\s?\\d+|(?<![/\\d-])\\d+\\s?cards?|\\d+\\s?set|set of \\d+|x\\s?[2-9]|[2-9]\\s?x)\\b`, "i").test(title)) return false;
   return lang === "jp" ? JP_WORDS.test(title) : !JP_WORDS.test(title);
 }
 
@@ -233,17 +303,17 @@ export async function getEbay(productId: number, wanted: Lang = "en") {
 export const VIEW_GRADES: Grade[] = ["psa10"];
 
 /** Para el cuadro "Gradeadas (PSA)" de la ficha: lo guardado de cada grado, y pide PSA 10 si falta o es viejo. */
-export async function getGraded(productId: number) {
+export async function getGraded(productId: number, wanted?: Grade) {
   const game = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [productId]);
   if (!game.rows[0]) return null;
   const lang = langFor(game.rows[0].game_id, "en")!;
   await pool.query(
     `insert into ebay_sales (product_id, lang, grade, priority) select $1, $2, g, 1 from unnest($3::text[]) g
      on conflict (product_id, lang, grade) do update set requested_at = now(), priority = least(ebay_sales.priority, 1)`,
-    [productId, lang, VIEW_GRADES],
+    [productId, lang, wanted && !VIEW_GRADES.includes(wanted) ? [...VIEW_GRADES, wanted] : VIEW_GRADES],
   );
   const { rows } = await pool.query(
-    `select grade, status, avg_price::float8 as avg, sales, fetched_at from ebay_sales
+    `select grade, status, avg_price::float8 as avg, sales, fetched_at, query from ebay_sales
      where product_id = $1 and lang = $2 and grade <> ''
      order by substr(grade, 4)::int desc`,
     [productId, lang],
@@ -253,6 +323,7 @@ export async function getGraded(productId: number) {
     grades: rows.map((r) => ({
       grade: r.grade as Grade, label: gradeLabel(r.grade), status: r.status as string, avg: r.avg as number | null,
       sales: (r.sales as Sale[]).slice(0, SALES), fetched_at: r.fetched_at,
+      source: r.query === "pricecharting" ? "pricecharting" : "ebay",
     })),
   };
 }

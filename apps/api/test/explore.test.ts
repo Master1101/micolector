@@ -110,3 +110,11 @@ test("/explore/history: mes libre, 6 y 12 meses solo plan Coleccionista", async 
   }
   await pool.query("delete from users where id = $1", [reg.user.id]);
 });
+
+test("/geo devuelve el país del visitante solo si viene un código válido", async () => {
+  const res = await app.inject({ url: "/geo", headers: { "x-vercel-ip-country": "MX" } });
+  assert.equal(res.json().country, "MX");
+  assert.match(String(res.headers["cache-control"]), /no-store/);
+  const bad = await app.inject({ url: "/geo", headers: { "x-vercel-ip-country": "<x>" } });
+  assert.equal(bad.json().country, null);
+});
