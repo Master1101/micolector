@@ -3,7 +3,8 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "./db.js";
 
-const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
+// Se calcula al migrar (en Cloudflare Workers import.meta.url no existe, y ahí nunca se migra).
+const migrationsDir = () => join(dirname(fileURLToPath(import.meta.url)), "..", "db", "migrations");
 
 export async function migrate() {
   // Crear la tabla de control también bajo el candado: dos procesos en una base nueva chocaban aquí.
@@ -22,10 +23,10 @@ export async function migrate() {
     }
   }
   const done = new Set((await pool.query<{ name: string }>("select name from schema_migrations")).rows.map((r) => r.name));
-  const files = (await readdir(dir)).filter((f) => f.endsWith(".sql")).sort();
+  const files = (await readdir(migrationsDir())).filter((f) => f.endsWith(".sql")).sort();
   for (const f of files) {
     if (done.has(f)) continue;
-    const sql = await readFile(join(dir, f), "utf8");
+    const sql = await readFile(join(migrationsDir(), f), "utf8");
     const client = await pool.connect();
     try {
       await client.query("begin");

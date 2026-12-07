@@ -12,6 +12,7 @@
     "test": "npm test -w api",
     "vercel-build": "node scripts/vercel-build.mjs",
     "e2e": "node --test --test-concurrency=1 e2e/flujos.test.mjs",
-    "i18n": "node scripts/i18n-check.mjs"
+    "i18n": "node scripts/i18n-check.mjs",
+    "cloudflare-build": "node scripts/cloudflare-build.mjs"
   }
 }

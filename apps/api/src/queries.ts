@@ -198,7 +198,7 @@ export async function getCard(id: number) {
       [id],
     ),
     pool.query(
-      `select sub_type, source, week, low, mid, market
+      `select sub_type, source, week, market
        from price_history where product_id = $1 and week > now() - interval '1 year' order by week`,
       [id],
     ),
