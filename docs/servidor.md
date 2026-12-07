@@ -37,3 +37,32 @@ El plan gratis de Workers da 10 ms de CPU por visita. El escáner (`POST /api/sc
 
 Instalar (una vez): `sudo cp ~/micolector/servidor/micolector-api.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now micolector-api`.
 Probar: `curl -s localhost:4849/health`.
+
+## Trabajos de precios del servidor
+
+`~/actualizar-precios.sh` es una copia de `servidor/correr.sh`: baja `main` y corre `servidor/actualizar-precios.sh`
+del repo (así los cambios llegan con cada merge). Cron del servidor (`crontab -l`):
+
+| Cuándo (UTC) | Modo | Qué hace |
+| :--- | :--- | :--- |
+| Lunes 10:00 (4 a.m. CDMX) | `semanal` | TCGCSV, listas oficiales japonesas, portadas JP, `diario`, resumen |
+| Diario 15:00 (9 a.m. CDMX) | `diario` | `npm run diario -w api`: revisa lo que subió la extensión, rearma Explorar y su caché, tipos de cambio, avisos de alertas |
+
+El Worker ya no tiene cron (`wrangler.jsonc`): sus avisos se pasaban de los 10 ms de CPU.
+
+## Quién pone cada precio (7 dic 2026)
+
+| Precio | Fuente | Quién lo trae |
+| :--- | :--- | :--- |
+| Suelta inglesa (y Pokémon Japón) | TCGplayer (ventas, o listado con ⚠) | Servidor, lunes (TCGCSV) |
+| Suelta japonesa One Piece / Fusion World / Gundam | PriceCharting (páginas de set) | Extensión, cada 6 días por set |
+| Suelta japonesa Digimon / Union Arena | eBay (mediana de 3 ventas) | Extensión |
+| PSA 10 / PSA 9 (todas) | PriceCharting carta por carta; eBay si lo corres | Extensión |
+| Últimas ventas (ficha) | eBay + PriceCharting juntas | Extensión |
+
+- Un solo precio por variante: el de la corrida más reciente (eBay o PriceCharting) borra el de la otra fuente **solo de esta
+  semana**; las semanas pasadas quedan en la gráfica.
+- PriceCharting no relee por popularidad las PSA que eBay ya trajo en los últimos 60 días (y eBay no relee lo que
+  PriceCharting guardó: esa página deja los dos grados como buscados).
+- El servidor **no** puede leer PriceCharting ni eBay por su cuenta: PriceCharting le responde 403 con verificación de
+  Cloudflare (probado 7 dic desde el servidor) y eBay pide sesión. No se evade: eso se queda en la extensión de la PC.

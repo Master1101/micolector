@@ -20,8 +20,8 @@
   },
   // La API corre cerca de la base (servidor Oracle en Querétaro) y no cerca de cada visitante: cada visita hace varias consultas.
   "placement": { "mode": "smart" },
-  // Avisos de alertas de precio, diario a las 9:00 a.m. de CDMX (15:00 UTC).
-  "triggers": { "crons": ["0 15 * * *"] },
+  // Sin cron: los avisos de alertas los manda el servidor Oracle (npm run diario, 9 a.m. CDMX). Ver docs/servidor.md.
+  "triggers": { "crons": [] },
   "observability": { "enabled": true },
   // Hyperdrive "micolector-oracle": Postgres 18 del servidor Oracle, por el túnel de Cloudflare
   // (Workers VPC "micolector-db"); la base no tiene ningún puerto abierto a internet. Ver docs/servidor.md.
