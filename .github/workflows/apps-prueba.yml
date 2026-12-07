@@ -44,6 +44,15 @@ jobs:
       - run: cp apps/app/android/app/build/outputs/apk/release/app-release.apk TCGHits-prueba.apk
       - uses: actions/upload-artifact@v4
         with: { name: TCGHits-android-apk, path: TCGHits-prueba.apk, retention-days: 30 }
+
+  android-prueba:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: TCGHits-android-apk }
       - name: Activar KVM para el emulador
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -56,6 +65,9 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash scripts/apps/probar-android.sh TCGHits-prueba.apk prueba-android
+      - name: Resumen en el log
+        if: always()
+        run: bash scripts/apps/resumen.sh prueba-android
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: prueba-android, path: prueba-android, retention-days: 14 }
@@ -94,6 +106,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build | tail -40
       - name: Probar en simulador
         run: bash scripts/apps/probar-ios.sh "$(ls -d apps/app/ios/build-sim/Build/Products/Release-iphonesimulator/*.app | head -1)" prueba-ios
+      - name: Resumen en el log
+        if: always()
+        run: bash scripts/apps/resumen.sh prueba-ios
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: prueba-ios, path: prueba-ios, retention-days: 14 }
