@@ -23,7 +23,9 @@ test("toProductRow saca número, rareza y marca cartas sueltas", () => {
   assert.equal(row.rarity, "Common");
   assert.equal(row.is_card, true);
   assert.equal(row.image_url, "https://tcgplayer-cdn.tcgplayer.com/product/589855_200w.jpg");
-  assert.equal(row.extended.HP, "50");
+  // Atributos que la app no usa ya no se guardan (espacio en la base).
+  assert.deepEqual(row.extended, {});
+  assert.equal(row.tcgplayer_url, null);
 });
 
 test("toProductRow: producto sellado no es carta", () => {

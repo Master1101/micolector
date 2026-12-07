@@ -32,7 +32,12 @@ async function upsertProducts(rows: ReturnType<typeof toProductRow>[]) {
      on conflict (id) do update set
        game_id = excluded.game_id, set_id = excluded.set_id, name = excluded.name, clean_name = excluded.clean_name,
        number = excluded.number, rarity = excluded.rarity, is_card = excluded.is_card, image_url = excluded.image_url,
-       tcgplayer_url = excluded.tcgplayer_url, extended = excluded.extended, updated_at = now()`,
+       tcgplayer_url = excluded.tcgplayer_url, extended = excluded.extended, updated_at = now()
+     -- Solo si algo cambió: reescribir las 400 mil filas cada semana duplicaba el tamaño de la tabla.
+     where (products.game_id, products.set_id, products.name, products.clean_name, products.number, products.rarity,
+            products.is_card, products.image_url, products.tcgplayer_url, products.extended)
+       is distinct from (excluded.game_id, excluded.set_id, excluded.name, excluded.clean_name, excluded.number,
+            excluded.rarity, excluded.is_card, excluded.image_url, excluded.tcgplayer_url, excluded.extended)`,
     [JSON.stringify(rows)],
   );
 }
