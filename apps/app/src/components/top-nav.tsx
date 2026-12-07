@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Platform, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { usePathname, useRouter } from "expo-router";
+import { AlertsBell } from "@/components/alerts-bell";
 import { CurrencyToggle } from "@/components/currency-toggle";
 import { ThemePicker } from "@/components/theme-picker";
 import { CameraIcon, ExploreIcon, HomeIcon, PortfolioIcon, SearchIcon } from "@/components/icons";
@@ -88,6 +89,7 @@ export function TopNav() {
         <View style={{ flexGrow: 1 }} />
         <ThemePicker t={t} />
         <CurrencyToggle t={t} />
+        <AlertsBell t={t} />
         <AccountMenu t={t} hideLogin={tight} />
       </View>
     </View>
@@ -144,6 +146,7 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
         }}>
           <Text style={{ color: t.muted, fontSize: 12, paddingHorizontal: 14, paddingVertical: 6 }} numberOfLines={1}>{user.email}</Text>
           {item(tr("Mi portafolio"), () => router.navigate("/portafolio"))}
+          {item(tr("Alertas"), () => router.push("/alertas"))}
           {item(tr("Mi cuenta"), () => router.push("/cuenta"))}
           {item(tr("Buscar cartas"), () => router.navigate("/buscar"))}
           {item(tr("Planes"), () => router.push("/planes"))}

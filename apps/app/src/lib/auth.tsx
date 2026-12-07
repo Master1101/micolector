@@ -4,7 +4,8 @@ import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import { api, ApiError, setSessionToken, type User } from "@/lib/api";
 
-const KEY = "micolector.session";
+export const SESSION_KEY = "micolector.session";
+const KEY = SESSION_KEY;
 
 async function readToken(): Promise<string | null> {
   try {

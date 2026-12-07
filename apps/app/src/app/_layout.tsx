@@ -13,6 +13,7 @@ import { NAV_WIDE } from "@/lib/layout";
 import { AuthProvider } from "@/lib/auth";
 import { CurrencyProvider } from "@/lib/currency";
 import { registerServiceWorker } from "@/lib/pwa";
+import { NotifyRunner } from "@/components/alerts-bell";
 import { installWebZoom } from "@/lib/web-zoom";
 import { ThemeProvider as AppThemeProvider, useTheme, type Theme } from "@/theme";
 import { BRAND } from "@/lib/brand";
@@ -121,11 +122,13 @@ function RootStack() {
         <Stack.Screen name="privacidad" options={{ title: tr("Aviso de privacidad") }} />
         <Stack.Screen name="terminos" options={{ title: tr("Términos de uso") }} />
         <Stack.Screen name="cuenta" options={{ title: tr("Mi cuenta") }} />
+        <Stack.Screen name="alertas" options={{ title: tr("Alertas") }} />
         <Stack.Screen name="ayuda" options={{ title: tr("Ayuda") }} />
         <Stack.Screen name="restablecer" options={{ title: tr("Nueva contraseña") }} />
         <Stack.Screen name="olvide" options={{ title: tr("Olvidé mi contraseña") }} />
       </Stack>
       <InstallBanner bottom={16} />
+      <NotifyRunner />
       </View>
       {/* Celular y ventanas angostas: barra de abajo siempre visible, en todas las pantallas. */}
       {!wide && <BottomNav />}

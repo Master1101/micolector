@@ -9,6 +9,8 @@ import { useCurrency, useMoney } from "@/lib/currency";
 import { type Theme, holoFill } from "@/theme";
 import { tr, trn } from "@/lib/i18n";
 import { cardPath } from "@/lib/slug";
+import { setUnseen } from "@/lib/alerts-badge";
+import { NotifySettings } from "@/components/notify-settings";
 
 const box = (t: Theme) => ({ backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }) as const;
 
@@ -32,9 +34,10 @@ export function PriceAlertBox({ t, productId, subType, market }: { t: Theme; pro
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState(false);
 
-  const load = useCallback(() => { api.alerts().then(setData).catch(() => setData(null)); }, []);
-  useEffect(() => { if (user) load(); setMsg(null); setValue(""); }, [user, productId, load]);
+  const load = useCallback(() => { api.alerts().then((d) => { setData(d); setUnseen(d.unseen); }).catch(() => setData(null)); }, []);
+  useEffect(() => { if (user) load(); setMsg(null); setValue(""); setCreated(false); }, [user, productId, load]);
   if (!user) return null;
 
   const mine = data?.alerts.filter((a) => a.product_id === productId) ?? [];
@@ -47,7 +50,7 @@ export function PriceAlertBox({ t, productId, subType, market }: { t: Theme; pro
     setBusy(true); setMsg(null);
     try {
       await api.createAlert({ product_id: productId, sub_type: subType, direction, target: Math.round(toUsd(v) * 10000) / 10000 });
-      setValue(""); setMsg(tr("Listo, te avisamos aquí y en tu Portafolio.")); load();
+      setValue(""); setMsg(tr("Listo. Te avisamos cuando se cumpla (campanita, Alertas y notificación si la prendes).")); setCreated(true); load();
     } catch (e) {
       setMsg((e as Error).message);
     } finally {
@@ -97,21 +100,22 @@ export function PriceAlertBox({ t, productId, subType, market }: { t: Theme; pro
               <Text style={{ color: t.accentText, fontWeight: "700" }}>{tr("Crear alerta")}</Text>
             </Pressable>
           </View>
-          <Text style={{ color: t.muted, fontSize: 12 }}>{tr("Plan gratis: 1 alerta. Revisamos el precio cada semana.")}</Text>
+          <Text style={{ color: t.muted, fontSize: 12 }}>{data?.limit && data.limit > 1 ? tr("Tu plan: {n} alertas. Revisamos el precio todos los días.", { n: data.limit }) : tr("Plan gratis: 1 alerta. Revisamos el precio todos los días.")}</Text>
         </>
       ))}
       {msg && <Text style={{ color: t.muted, fontSize: 13 }}>{msg}</Text>}
+      {(created || mine.length > 0) && <NotifySettings t={t} compact />}
     </View>
   );
 }
 
-/** Lista de alertas para el Portafolio. Al verlas, las cumplidas quedan como vistas. */
-export function AlertsList({ t, refreshKey, hideEmpty }: { t: Theme; refreshKey?: number; hideEmpty?: boolean }) {
+/** Lista de alertas (Portafolio y página Alertas). Al verlas, las cumplidas quedan como vistas. */
+export function AlertsList({ t, refreshKey, hideEmpty, onPage }: { t: Theme; refreshKey?: number; hideEmpty?: boolean; onPage?: boolean }) {
   const money = useMoney();
   const router = useRouter();
   const [data, setData] = useState<Alerts | null>(null);
   const load = useCallback(() => {
-    api.alerts().then((d) => { setData(d); if (d.unseen) api.alertsSeen().catch(() => null); }).catch(() => setData(null));
+    api.alerts().then((d) => { setData(d); if (d.unseen) api.alertsSeen().then(() => setUnseen(0)).catch(() => null); }).catch(() => setData(null));
   }, []);
   useEffect(load, [load, refreshKey]);
   if (!data || (hideEmpty && !data.alerts.length)) return null;
@@ -122,6 +126,7 @@ export function AlertsList({ t, refreshKey, hideEmpty }: { t: Theme; refreshKey?
         <Text style={{ color: t.text, fontWeight: "700", flex: 1 }}>
           {tr("Tus alertas")} {data.unseen ? <Text style={{ color: t.up }}>· {trn(data.unseen, "{n} nueva", "{n} nuevas")}</Text> : null}
         </Text>
+        {!onPage && <Link href="/alertas" style={{ color: t.accent, fontSize: 12, marginRight: 10 }}>{tr("Avisos")}</Link>}
         <Link href="/planes" style={{ color: t.muted, fontSize: 12 }}>{tr("{a} de {b}", { a: data.alerts.length, b: data.limit })}</Link>
       </View>
       {data.alerts.length === 0 && (

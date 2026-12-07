@@ -27,16 +27,18 @@
     "admin": "node --env-file-if-exists=.env --import tsx src/admin/server.ts"
   },
   "dependencies": {
-    "@fastify/cors": "^11.4.3",
     "7zip-bin": "^5.2.0",
+    "@fastify/cors": "^11.4.3",
     "fastify": "^5.12.8",
     "kuroshiro": "^1.2.1",
     "kuroshiro-analyzer-kuromoji": "^1.1.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
+    "@types/web-push": "^3.6.4",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
