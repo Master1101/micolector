@@ -3,9 +3,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker, { isHeavy } from "../src/worker.js";
 
-test("worker: el escáner y el lote van al servidor; lo demás no", () => {
+test("worker: el escáner, el lote y los mapas de cartas van al servidor; lo demás no", () => {
   assert.equal(isHeavy("/scan/match"), true);
   assert.equal(isHeavy("/portfolio/match"), true);
+  assert.equal(isHeavy("/sitemap-cartas-12.xml"), true);
+  assert.equal(isHeavy("/sitemap.xml"), false);
   assert.equal(isHeavy("/search"), false);
   assert.equal(isHeavy("/scan/match/x"), false);
 });
@@ -43,4 +45,15 @@ test("worker: si el servidor no responde, el escáner da 503 con mensaje", async
   const res = await worker.fetch(req, env as never, { waitUntil() {} });
   assert.equal(res.status, 503);
   assert.match((await res.json()).error, /servidor/);
+});
+
+test("worker: dos visitas con la instancia fría no comparten promesas (cada una arma la API)", async () => {
+  // En Workers una promesa de otra visita nunca termina; aquí basta con que las dos respondan.
+  const env = { ASSETS: { fetch: async () => new Response("<html></html>") } };
+  const [a, b] = await Promise.all([
+    worker.fetch(new Request("https://micolector.example/api/health"), env as never, { waitUntil() {} }),
+    worker.fetch(new Request("https://micolector.example/api/health"), env as never, { waitUntil() {} }),
+  ]);
+  assert.equal(a.status, 200);
+  assert.equal(b.status, 200);
 });

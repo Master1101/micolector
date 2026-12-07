@@ -17,18 +17,21 @@ interface Ctx {
   waitUntil(p: Promise<unknown>): void;
 }
 
-let ready: Promise<FastifyInstance> | null = null;
+// La API ya armada. Se guarda el resultado y no la promesa: en Workers una promesa creada en una visita no
+// puede terminar en otra ("This promise was created by a request that has since ended"), así que si dos
+// visitas llegan juntas con la instancia fría, cada una arma la suya y se queda la primera que termina.
+let ready: FastifyInstance | null = null;
 /** Cabeceras de seguridad del sitio (CSP, HSTS...): las mismas que _headers pone a la web, para la API y el SEO. */
 const SECURITY = ["content-security-policy", "strict-transport-security", "x-content-type-options", "x-frame-options",
   "referrer-policy", "permissions-policy", "cross-origin-opener-policy"];
 let securityHeaders: [string, string][] = [];
-function appFor(env: Env): Promise<FastifyInstance> {
+async function appFor(env: Env): Promise<FastifyInstance> {
   if (ready) return ready;
   // Los secretos y variables de Cloudflare llegan en env; el código de la API los lee de process.env.
   for (const [k, v] of Object.entries(env)) if (typeof v === "string") process.env[k] = v;
   process.env.CLOUDFLARE = "1";
   if (env.HYPERDRIVE) process.env.DATABASE_URL = env.HYPERDRIVE.connectionString;
-  ready = (async () => {
+  const app = await (async () => {
     const [{ buildApp }, seo] = await Promise.all([import("./app.js"), import("./seo.js")]);
     // Plantilla de las páginas con SEO: el index.html de la web, ya publicado como archivo estático.
     try {
@@ -38,12 +41,11 @@ function appFor(env: Env): Promise<FastifyInstance> {
     } catch {
       // sin plantilla se usa una mínima
     }
-    const app = await buildApp();
-    await app.ready();
-    return app;
+    const built = await buildApp();
+    await built.ready();
+    return built;
   })();
-  ready.catch(() => (ready = null));
-  return ready;
+  return (ready ??= app);
 }
 
 /** Qué ruta interna de la API atiende cada dirección. */
@@ -59,9 +61,10 @@ export function routeOf(pathname: string): string | null {
 /**
  * Rutas que gastan más CPU de los 10 ms por visita del plan gratis (Cloudflare responde 503/1102): se
  * atienden en el servidor Oracle, donde corre la misma API con Node. El escáner arma un índice de ~130k
- * nombres en memoria (1-4 s): en el Worker nunca cabe. Ver docs/servidor.md, "API en el servidor".
+ * nombres en memoria (1-4 s): en el Worker nunca cabe. Los mapas del sitio de cartas (~580 KB de XML cada uno)
+ * también se pasaban de CPU cuando Google pide varios seguidos. Ver docs/servidor.md, "API en el servidor".
  */
-export const HEAVY_ROUTES = [/^\/scan\/match$/, /^\/portfolio\/match$/];
+export const HEAVY_ROUTES = [/^\/scan\/match$/, /^\/portfolio\/match$/, /^\/sitemap-cartas-\d+\.xml$/];
 export const isHeavy = (route: string) => HEAVY_ROUTES.some((r) => r.test(route));
 
 /** Pasa la visita tal cual a la API del servidor Oracle (con la IP y el país del visitante). */
