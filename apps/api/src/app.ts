@@ -77,9 +77,14 @@ export async function buildApp() {
     reply.header("cache-control", SEO_CACHE).type("application/xml; charset=utf-8").send(await sitemap()));
 
   // Analítica anónima: la app avisa qué tipo de página se abrió. Si falla, no afecta nada.
-  app.post<{ Body: { path?: unknown } }>("/events/view", async (req, reply) => {
+  app.post<{ Body: { path?: unknown; ref?: unknown; nuevo?: unknown; cuenta?: unknown; lang?: unknown } }>("/events/view", async (req, reply) => {
     try { await limit(`view|${clientIp(req)}`, 300, 60); } catch { return reply.code(204).send(); }
-    await recordView(req.body?.path).catch(() => {});
+    const b = req.body ?? {};
+    const country = process.env.VERCEL ? String(req.headers["x-vercel-ip-country"] ?? "") : null;
+    await recordView({
+      path: b.path, ref: b.ref, nuevo: b.nuevo, cuenta: b.cuenta, lang: b.lang,
+      ip: clientIp(req), ua: String(req.headers["user-agent"] ?? ""), country,
+    }).catch(() => {});
     return reply.code(204).send();
   });
 

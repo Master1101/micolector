@@ -11,7 +11,7 @@ export default function Privacidad() {
   return (
     <LegalPage
       title={tr("Aviso de privacidad")}
-      updated={tr("3 de diciembre de 2026")}
+      updated={tr("7 de diciembre de 2026")}
       sections={[
         { h: tr("Quién es el responsable"), p: [
           tr("{name} es un servicio para consultar precios de cartas coleccionables y llevar el valor de tu colección. {v}", { name: BRAND.name, v: responsableTexto() }),
@@ -45,8 +45,8 @@ export default function Privacidad() {
           tr("Si crees que no atendimos bien tu solicitud, puedes acudir a la autoridad de protección de datos personales (actualmente la Secretaría Anticorrupción y Buen Gobierno)."),
         ] },
         { h: tr("Escaneo de cartas"), p: [tr("Cuando escaneas una carta, la foto se lee en tu propio dispositivo para sacar el nombre y el número. No subimos ni guardamos la foto.")] },
-        { h: tr("Cookies y almacenamiento local"), p: [tr("Usamos el almacenamiento de tu navegador o teléfono solo para mantener tu sesión y tus preferencias (por ejemplo, la vista, los filtros, el idioma y la moneda). No usamos cookies de publicidad ni de rastreo. Si borras ese almacenamiento, solo se cierra tu sesión.")] },
-        { h: tr("Estadísticas de uso"), p: [tr("Contamos cuántas veces se abre cada tipo de página por día (por ejemplo, \"ficha de carta\" o \"Explorar\") para saber qué mejorar. Es un conteo anónimo: no guarda tu IP, tu cuenta ni cookies, y no usamos servicios de analítica de terceros.")] },
+        { h: tr("Cookies y almacenamiento local"), p: [tr("Usamos el almacenamiento de tu navegador o teléfono solo para mantener tu sesión y tus preferencias (por ejemplo, la vista, los filtros, el idioma, la moneda y una marca de que ya habías venido). No usamos cookies de publicidad ni de rastreo. Si borras ese almacenamiento, solo se cierra tu sesión.")] },
+        { h: tr("Estadísticas de uso"), p: [tr("Contamos cuántas veces se abre cada tipo de página (por ejemplo, \"ficha de carta\" o \"Explorar\"), de qué sitio llegaste (solo el dominio, como google.com), tu país aproximado, si es celular o computadora y si es tu primera visita, para saber qué mejorar. Es anónimo: no guardamos tu IP, tu cuenta ni cookies; para no contar dos veces a la misma persona en un día usamos una huella que cambia cada día y no se puede ligar a ti. Estos datos se borran a los 90 días y no usamos servicios de analítica de terceros.")] },
         { h: tr("Menores de edad"), p: [tr("{name} es para mayores de 18 años. Si eres menor, usa el servicio con permiso y supervisión de tu madre, padre o tutor, quien crea la cuenta y contrata cualquier plan. Si sabemos que una cuenta es de un menor sin ese permiso, la borramos.", { name: BRAND.name })] },
         { h: tr("Seguridad"), p: [tr("Protegemos tus datos con conexiones cifradas, contraseñas guardadas con cifrado irreversible, sesiones que caducan y acceso restringido a la base de datos. Si ocurriera una vulneración que afecte tus derechos, te avisaremos sin demora.")] },
         { h: tr("Cambios a este aviso"), p: [tr("Si cambiamos este aviso lo publicaremos aquí con su nueva fecha y, si el cambio es importante (por ejemplo, una nueva finalidad o un nuevo tipo de dato), te avisaremos en la app o por correo.")] },

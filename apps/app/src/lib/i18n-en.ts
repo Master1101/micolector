@@ -714,6 +714,7 @@ export const EN: Record<string, string> = {
   "Última actualización: {updated}": "Last updated: {updated}",
   "Esta es una traducción de cortesía; si hay diferencias, vale la versión en español.": "This is a courtesy translation; if there are differences, the Spanish version prevails.",
   "3 de diciembre de 2026": "December 3, 2026",
+  "7 de diciembre de 2026": "December 7, 2026",
   "{nombre} es el responsable del tratamiento de tus datos personales{v}.": "{nombre} is the controller of your personal data{v}.",
   " y su domicilio para oír y recibir notificaciones es {domicilio}": ", and its address for notices is {domicilio}",
   "escríbenos a {correo} o usa el formulario de Ayuda eligiendo {topic}": "write to us at {correo} or use the Help form choosing {topic}",
@@ -811,11 +812,11 @@ export const EN: Record<string, string> = {
   "Cuando escaneas una carta, la foto se lee en tu propio dispositivo para sacar el nombre y el número. No subimos ni guardamos la foto.":
     "When you scan a card, the photo is read on your own device to get the name and number. We don't upload or store the photo.",
   "Cookies y almacenamiento local": "Cookies and local storage",
-  "Usamos el almacenamiento de tu navegador o teléfono solo para mantener tu sesión y tus preferencias (por ejemplo, la vista, los filtros, el idioma y la moneda). No usamos cookies de publicidad ni de rastreo. Si borras ese almacenamiento, solo se cierra tu sesión.":
-    "We use your browser's or phone's storage only to keep your session and preferences (for example view, filters, language and currency). We don't use advertising or tracking cookies. If you clear that storage, you're simply logged out.",
+  "Usamos el almacenamiento de tu navegador o teléfono solo para mantener tu sesión y tus preferencias (por ejemplo, la vista, los filtros, el idioma, la moneda y una marca de que ya habías venido). No usamos cookies de publicidad ni de rastreo. Si borras ese almacenamiento, solo se cierra tu sesión.":
+    "We use your browser's or phone's storage only to keep your session and preferences (for example view, filters, language, currency and a mark that you've visited before). We don't use advertising or tracking cookies. If you clear that storage, you're simply logged out.",
   "Estadísticas de uso": "Usage statistics",
-  "Contamos cuántas veces se abre cada tipo de página por día (por ejemplo, \"ficha de carta\" o \"Explorar\") para saber qué mejorar. Es un conteo anónimo: no guarda tu IP, tu cuenta ni cookies, y no usamos servicios de analítica de terceros.":
-    "We count how many times each type of page is opened per day (for example \"card page\" or \"Explore\") to know what to improve. It's an anonymous count: it doesn't store your IP, your account or cookies, and we don't use third-party analytics services.",
+  "Contamos cuántas veces se abre cada tipo de página (por ejemplo, \"ficha de carta\" o \"Explorar\"), de qué sitio llegaste (solo el dominio, como google.com), tu país aproximado, si es celular o computadora y si es tu primera visita, para saber qué mejorar. Es anónimo: no guardamos tu IP, tu cuenta ni cookies; para no contar dos veces a la misma persona en un día usamos una huella que cambia cada día y no se puede ligar a ti. Estos datos se borran a los 90 días y no usamos servicios de analítica de terceros.":
+    "We count how many times each type of page is opened (for example \"card page\" or \"Explore\"), which site you came from (only the domain, like google.com), your approximate country, whether it's a phone or a computer and whether it's your first visit, to know what to improve. It's anonymous: we don't store your IP, your account or cookies; to avoid counting the same person twice in a day we use a fingerprint that changes every day and can't be linked to you. This data is deleted after 90 days and we don't use third-party analytics services.",
   "Menores de edad": "Minors",
   "{name} es para mayores de 18 años. Si eres menor, usa el servicio con permiso y supervisión de tu madre, padre o tutor, quien crea la cuenta y contrata cualquier plan. Si sabemos que una cuenta es de un menor sin ese permiso, la borramos.":
     "{name} is for people over 18. If you're a minor, use the service with the permission and supervision of your parent or guardian, who creates the account and buys any plan. If we learn that an account belongs to a minor without that permission, we delete it.",
