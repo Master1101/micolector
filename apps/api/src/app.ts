@@ -10,6 +10,7 @@ import { emailErrorDigest, recordError } from "./errors.js";
 import { cardMeta, gameMeta, pageTemplate, renderPage, setMeta, sitemapIndex, sitemapPart, type PageMeta } from "./seo.js";
 import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, emailTriggeredAlerts, listAlerts, markAlertsSeen } from "./alerts.js";
+import { pushDevices, pushTriggeredAlerts, sendTestPush, subscribe, unsubscribe, vapidKeys } from "./push.js";
 import { emailEnabled } from "./email.js";
 import { pool } from "./db.js";
 import { ebayQuery, getEbay, getGraded, type Grade, type Lang, saleFromParts } from "./ebay.js";
@@ -263,9 +264,33 @@ export async function buildApp() {
     } else if (process.env.NODE_ENV !== "test") {
       try { await limit("cron-avisos", 1, 12 * 3600); } catch { return reply.code(429).send({ error: "Ya corrió hace poco." }); }
     }
-    if (!emailEnabled()) return { sent: 0, pending: 0, email: false };
+    // Primero los avisos push (no necesitan nada configurado), luego los correos si hay Resend.
+    const push = await pushTriggeredAlerts().catch((e) => ({ error: (e as Error).message }));
+    if (!emailEnabled()) return { sent: 0, pending: 0, email: false, push };
     const errors = await emailErrorDigest().catch(() => 0);
-    return { ...(await emailTriggeredAlerts()), errors };
+    return { ...(await emailTriggeredAlerts()), errors, push };
+  });
+
+  // Notificaciones push del navegador para las alertas.
+  app.get("/push/key", async (_req, reply) => {
+    reply.header("cache-control", "public, max-age=3600");
+    return { key: (await vapidKeys()).publicKey };
+  });
+  app.get("/push", async (req, reply) => pushDevices((await requireUser(req, reply)).id));
+  app.post<{ Body: Record<string, unknown> }>("/push/subscribe", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await limit(`push-sub|${user.id}`, 30, 3600);
+    return subscribe(user.id, req.body ?? {}, req.headers["user-agent"]);
+  });
+  // Sin sesión: al cerrar sesión el dispositivo deja de recibir avisos. La dirección del dispositivo es secreta.
+  app.post<{ Body: { endpoint?: unknown } }>("/push/unsubscribe", async (req) => {
+    await limit(`push-unsub|${clientIp(req)}`, 60, 3600);
+    return unsubscribe(req.body?.endpoint);
+  });
+  app.post("/push/test", async (req, reply) => {
+    const user = await requireUser(req, reply);
+    await limit(`push-test|${user.id}`, 5, 600);
+    return sendTestPush(user.id);
   });
 
   app.get("/alerts", async (req, reply) => listAlerts((await requireUser(req, reply)).id));

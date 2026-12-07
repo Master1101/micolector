@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Tabs } from "expo-router";
 import { Platform, View } from "react-native";
+import { AlertsBell } from "@/components/alerts-bell";
 import { CurrencyToggle } from "@/components/currency-toggle";
 import { ThemePicker } from "@/components/theme-picker";
 import { AccountMenu, Logo, useIsWide } from "@/components/top-nav";
@@ -26,6 +27,7 @@ export default function TabsLayout() {
           <View style={{ flexDirection: "row", alignItems: "center" }}>
             <ThemePicker t={t} />
             <CurrencyToggle t={t} />
+            <AlertsBell t={t} compact />
             <AccountMenu t={t} compact />
           </View>
         ),

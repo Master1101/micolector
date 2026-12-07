@@ -232,6 +232,11 @@ export const api = {
     request<{ id: number }>("POST", "/alerts", a),
   deleteAlert: (id: number) => request<{ ok: true }>("DELETE", `/alerts/${id}`),
   alertsSeen: () => request<{ ok: true }>("POST", "/alerts/seen", {}),
+  pushKey: () => get<{ key: string }>("/push/key"),
+  pushDevices: () => get<{ devices: number }>("/push"),
+  pushSubscribe: (b: { subscription: unknown; lang: string; currency: string }) => request<{ ok: true }>("POST", "/push/subscribe", b),
+  pushUnsubscribe: (endpoint: string) => request<{ ok: true }>("POST", "/push/unsubscribe", { endpoint }),
+  pushTest: () => request<{ sent: number; devices: number }>("POST", "/push/test", {}),
   register: (email: string, password: string, name?: string) =>
     request<{ token: string; user: User }>("POST", "/auth/register", { email, password, name }),
   login: (email: string, password: string) => request<{ token: string; user: User }>("POST", "/auth/login", { email, password }),

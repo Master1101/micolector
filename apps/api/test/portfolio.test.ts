@@ -162,6 +162,51 @@ test("alertas: límite del plan gratis, se cumplen con el precio actual y se bor
   assert.equal(list.alerts[0].triggered_at, null);
 });
 
+test("avisos push: suscribe el dispositivo, avisa una sola vez la alerta cumplida y lo borra", async () => {
+  const { pushOutbox, validEndpoint, vapidKeys } = await import("../src/push.js");
+  const { token } = (await app.inject({ method: "POST", url: "/auth/login", payload: { email: EMAIL, password: "secreto123" } })).json();
+  const key = (await app.inject({ url: "/push/key" })).json().key;
+  assert.equal(key, (await vapidKeys()).publicKey);
+  assert.match(key, /^[A-Za-z0-9_-]{80,}$/);
+  // Solo servicios push conocidos (que el servidor no mande peticiones a cualquier lado).
+  assert.equal(validEndpoint("https://fcm.googleapis.com/fcm/send/abc"), true);
+  assert.equal(validEndpoint("https://wns2-bn3p.notify.windows.com/w/?token=x"), true);
+  assert.equal(validEndpoint("https://web.push.apple.com/abc"), true);
+  assert.equal(validEndpoint("https://evil.com/fcm.googleapis.com"), false);
+  assert.equal(validEndpoint("http://fcm.googleapis.com/x"), false);
+  assert.equal(validEndpoint("https://fcm.googleapis.com:8443/x"), false);
+
+  const endpoint = "https://fcm.googleapis.com/fcm/send/prueba-micolector";
+  const subscription = { endpoint, keys: { p256dh: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM", auth: "tBHItJI5svbpez7KI4CCXg" } };
+  assert.equal((await app.inject({ method: "POST", url: "/push/subscribe", payload: { subscription } })).statusCode, 401);
+  const bad = await app.inject({ method: "POST", url: "/push/subscribe", headers: auth(token), payload: { subscription: { ...subscription, endpoint: "https://evil.com/x" } } });
+  assert.equal(bad.statusCode, 400);
+  const ok = await app.inject({ method: "POST", url: "/push/subscribe", headers: auth(token), payload: { subscription, lang: "es", currency: "USD" } });
+  assert.equal(ok.statusCode, 200);
+  assert.equal((await app.inject({ url: "/push", headers: auth(token) })).json().devices, 1);
+
+  const { pushTriggeredAlerts } = await import("../src/push.js");
+  pushOutbox.length = 0;
+  // Borra las alertas de la prueba anterior y crea una que ya se cumple (Holofoil vale 10).
+  for (const a of (await app.inject({ url: "/alerts", headers: auth(token) })).json().alerts) {
+    await app.inject({ method: "DELETE", url: `/alerts/${a.id}`, headers: auth(token) });
+  }
+  await app.inject({ method: "POST", url: "/alerts", headers: auth(token), payload: { product_id: 990101, direction: "below", target: 12 } });
+  await pushTriggeredAlerts();
+  const mine = pushOutbox.filter((p) => p.endpoint === endpoint);
+  assert.equal(mine.length, 1);
+  assert.match(mine[0].msg.title, /Carta Uno bajó a \$10\.00/);
+  assert.match(mine[0].msg.url, /\/card\/990101/);
+  // La segunda vuelta no repite.
+  await pushTriggeredAlerts();
+  assert.equal(pushOutbox.filter((p) => p.endpoint === endpoint).length, 1);
+
+  const test = (await app.inject({ method: "POST", url: "/push/test", headers: auth(token) })).json();
+  assert.equal(test.sent, 1);
+  await app.inject({ method: "POST", url: "/push/unsubscribe", payload: { endpoint } });
+  assert.equal((await app.inject({ url: "/push", headers: auth(token) })).json().devices, 0);
+});
+
 test("lote: lee cantidades y busca cada línea", async () => {
   const { parseLine } = await import("../src/batch.js");
   assert.deepEqual(parseLine("3x Charizard 4/102"), { qty: 3, text: "Charizard 4/102" });
