@@ -10,10 +10,7 @@ on:
       ios:
         description: "Armar también iOS (usa minutos de Mac, que cuentan 10x)"
         type: boolean
-        default: true
-  push:
-    branches: [claude/project-thread-g3cluj]
-    paths: [".github/workflows/apps-prueba.yml", "scripts/apps/**", "apps/app/**"]
+        default: false
 
 permissions:
   contents: read
@@ -73,7 +70,7 @@ jobs:
         with: { name: prueba-android, path: prueba-android, retention-days: 14 }
 
   ios:
-    if: github.event_name == 'push' || inputs.ios
+    if: inputs.ios
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
