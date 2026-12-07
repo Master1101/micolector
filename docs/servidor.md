@@ -17,3 +17,19 @@ Solo desde **Cloud Shell** de Oracle (consola de Oracle › icono de terminal �
 
 ## Copiar de Neon otra vez (si hiciera falta)
 `~/neon.url` + `~/copiar-neon.sh` (pg_dump de Neon → pg_restore local). Neon puede tardar >10 s en despertar.
+
+## API en el servidor (escáner)
+
+El plan gratis de Workers da 10 ms de CPU por visita. El escáner (`POST /api/scan/match`) arma un índice de
+~130 mil nombres en memoria y no cabe: Cloudflare respondía 503. Ahora esas rutas (`HEAVY_ROUTES` en
+`apps/api/src/worker.ts`: `/scan/match` y `/portfolio/match`) se atienden en el servidor Oracle:
+
+- Servicio systemd `micolector-api` (`servidor/micolector-api.service`): la misma API con Node y Fastify, solo en
+  `127.0.0.1:4849`, con la base local. `TRUST_PROXY_IP=1` toma la IP del visitante de `x-real-ip` (la pone el Worker).
+- Workers VPC service `micolector-api` (HTTP 4849, túnel `micolector`, id `01a2506c-512f-7a81-a9f7-7c256109bd62`),
+  ligado al Worker como `VPS` en `wrangler.jsonc`.
+- `servidor/actualizar-precios.sh` (cron de los lunes) reinicia el servicio al final para que tome el código nuevo.
+  Tras un merge que cambie el escáner: `ssh mc 'cd micolector && git pull -q && sudo systemctl restart micolector-api'`.
+
+Instalar (una vez): `sudo cp ~/micolector/servidor/micolector-api.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now micolector-api`.
+Probar: `curl -s localhost:4849/health`.

@@ -9,6 +9,8 @@ import { requestPool } from "./db.js";
 interface Env {
   ASSETS: { fetch(req: Request | string): Promise<Response> };
   HYPERDRIVE?: { connectionString: string };
+  /** Workers VPC "micolector-api": la misma API corriendo en el servidor Oracle (127.0.0.1:4849, por el túnel). */
+  VPS?: { fetch(req: Request | string, init?: RequestInit): Promise<Response> };
   [key: string]: unknown;
 }
 interface Ctx {
@@ -54,6 +56,34 @@ export function routeOf(pathname: string): string | null {
   return null;
 }
 
+/**
+ * Rutas que gastan más CPU de los 10 ms por visita del plan gratis (Cloudflare responde 503/1102): se
+ * atienden en el servidor Oracle, donde corre la misma API con Node. El escáner arma un índice de ~130k
+ * nombres en memoria (1-4 s): en el Worker nunca cabe. Ver docs/servidor.md, "API en el servidor".
+ */
+export const HEAVY_ROUTES = [/^\/scan\/match$/, /^\/portfolio\/match$/];
+export const isHeavy = (route: string) => HEAVY_ROUTES.some((r) => r.test(route));
+
+/** Pasa la visita tal cual a la API del servidor Oracle (con la IP y el país del visitante). */
+async function toVps(env: Env, request: Request, route: string, search: string): Promise<Response> {
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  const ip = request.headers.get("cf-connecting-ip");
+  if (ip) headers.set("x-real-ip", ip);
+  const country = request.headers.get("cf-ipcountry");
+  if (country) headers.set("x-vercel-ip-country", country);
+  const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  const res = await env.VPS!.fetch("http://127.0.0.1:4849" + route + search, {
+    method: request.method,
+    headers,
+    body: hasBody ? await request.arrayBuffer() : undefined,
+    redirect: "manual",
+  });
+  const out = new Response(res.body, res);
+  for (const [k, v] of securityHeaders) if (!out.headers.has(k)) out.headers.set(k, v);
+  return out;
+}
+
 /** Un pool de conexiones por visita (Cloudflare no deja usar una conexión de otra visita). */
 async function withPool<T>(ctx: Ctx, fn: () => Promise<T>): Promise<T> {
   const p = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 4 });
@@ -69,6 +99,14 @@ export default {
     const url = new URL(request.url);
     const route = routeOf(url.pathname);
     if (route === null) return env.ASSETS.fetch(request);
+    if (env.VPS && isHeavy(route)) {
+      try {
+        return await toVps(env, request, route, url.search);
+      } catch (e) {
+        console.error("servidor Oracle no responde", e);
+        return Response.json({ error: "El servidor no responde. Intenta en un momento." }, { status: 503 });
+      }
+    }
 
     const app = await appFor(env);
     const headers: Record<string, string> = {};
