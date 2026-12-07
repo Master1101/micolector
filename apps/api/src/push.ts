@@ -10,19 +10,20 @@ import { cardPath } from "./slug.js";
 import { BRAND } from "./brand.js";
 
 interface Vapid { publicKey: string; privateKey: string }
-let vapid: Promise<Vapid> | null = null;
+// Se guardan las llaves ya leídas, no la promesa: en Cloudflare Workers una promesa creada en una visita no puede
+// terminar en otra ("This promise was created by a request that has since ended").
+let vapid: Vapid | null = null;
 
-export function vapidKeys(): Promise<Vapid> {
+export async function vapidKeys(): Promise<Vapid> {
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
-    return Promise.resolve({ publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY });
+    return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
   }
-  vapid ??= (async () => {
-    const fresh = generateVAPIDKeys();
-    // Si dos funciones las crean a la vez, gana la primera y las dos usan la misma.
-    await pool.query("insert into app_keys (name, value) values ('vapid', $1) on conflict (name) do nothing", [fresh]);
-    const { rows } = await pool.query<{ value: Vapid }>("select value from app_keys where name = 'vapid'");
-    return rows[0].value;
-  })().catch((e) => { vapid = null; throw e; });
+  if (vapid) return vapid;
+  const fresh = generateVAPIDKeys();
+  // Si dos visitas las crean a la vez, gana la primera y las dos usan la misma.
+  await pool.query("insert into app_keys (name, value) values ('vapid', $1) on conflict (name) do nothing", [fresh]);
+  const { rows } = await pool.query<{ value: Vapid }>("select value from app_keys where name = 'vapid'");
+  vapid = rows[0].value;
   return vapid;
 }
 

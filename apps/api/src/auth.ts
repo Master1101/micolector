@@ -70,8 +70,10 @@ export async function register(body: { email?: unknown; password?: unknown; name
   return { token: await newSession(rows[0].id), user: rows[0] };
 }
 
-let dummy: Promise<string> | null = null;
-const dummyHash = () => (dummy ??= hashPassword(randomBytes(16).toString("hex")));
+// Se guarda el texto ya listo, no la promesa: en Cloudflare Workers una promesa creada en una visita no puede
+// terminar en otra ("This promise was created by a request that has since ended").
+let dummy: string | null = null;
+const dummyHash = async () => (dummy ??= await hashPassword(randomBytes(16).toString("hex")));
 
 export async function login(body: { email?: unknown; password?: unknown }) {
   const email = normalizeEmail(body.email);
