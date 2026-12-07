@@ -26,7 +26,7 @@ Solo desde **Cloud Shell** de Oracle (consola de Oracle › icono de terminal �
 
 El plan gratis de Workers da 10 ms de CPU por visita. El escáner (`POST /api/scan/match`) arma un índice de
 ~130 mil nombres en memoria y no cabe: Cloudflare respondía 503. Ahora esas rutas (`HEAVY_ROUTES` en
-`apps/api/src/worker.ts`: `/scan/match` y `/portfolio/match`) se atienden en el servidor Oracle:
+`apps/api/src/worker.ts`: `/scan/match`, `/portfolio/match` y los `sitemap-cartas-N.xml`) se atienden en el servidor Oracle:
 
 - Servicio systemd `micolector-api` (`servidor/micolector-api.service`): la misma API con Node y Fastify, solo en
   `127.0.0.1:4849`, con la base local. `TRUST_PROXY_IP=1` toma la IP del visitante de `x-real-ip` (la pone el Worker).
