@@ -17,6 +17,7 @@ import { PAGE_MAX, useTheme, type Theme, holoFill } from "@/theme";
 import { ExploreSkeleton } from "@/components/skeleton";
 import { usePageTitle } from "@/lib/page-title";
 import { tr, trn } from "@/lib/i18n";
+import { cardPath, setPath } from "@/lib/slug";
 
 type CardList = "gainers" | "losers" | "momentum" | "dips" | "blue_chips" | "volatile" | "valuable";
 
@@ -311,7 +312,7 @@ function CardRow({
   // En celular la mini gráfica se quita para que se lea el nombre completo de la carta.
   const narrow = useWindowDimensions().width < 480;
   return (
-    <Link href={`/card/${c.id}`} asChild>
+    <Link href={cardPath(c)} asChild>
       <Pressable style={s.row}>
         <Text style={s.rank}>{rank}</Text>
         <CardImage url={c.image_url} style={s.thumb} />
@@ -343,7 +344,7 @@ function SetSection({
     <View style={[s.card, s.section, wide && s.half]}>
       <SectionTitle t={t} title={title} hint={hint} />
       {sets.slice(0, ROWS).map((st) => (
-        <Link key={st.id} href={`/set/${st.id}`} asChild>
+        <Link key={st.id} href={setPath(st)} asChild>
         <Pressable style={s.row}>
           <CardImage url={st.top_image} style={s.thumb} />
           <View style={{ flex: 1, minWidth: 0 }}>

@@ -71,7 +71,7 @@ jobs:
         run: npx tsx e2e/seed.mts
       - name: Levantar API y web
         run: |
-          (cd apps/api && PORT=3001 nohup npx tsx src/server.ts > /tmp/api.log 2>&1 &)
+          (cd apps/api && PORT=3001 SEO_TEMPLATE=../app/dist/index.html nohup npx tsx src/server.ts > /tmp/api.log 2>&1 &)
           nohup node e2e/serve.mjs 8081 > /tmp/web.log 2>&1 &
           for i in $(seq 1 30); do curl -fs http://localhost:8081/api/health && exit 0; sleep 2; done
           cat /tmp/api.log; exit 1

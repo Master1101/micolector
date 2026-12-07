@@ -17,6 +17,7 @@ import { eventQuery, variantWords } from "@/lib/ebay-variant";
 import { openExternal } from "@/lib/open-external";
 import { usePageTitle } from "@/lib/page-title";
 import { locale, tr, trn } from "@/lib/i18n";
+import { cardPath, gamePath, idOf, setPath } from "@/lib/slug";
 
 /** Solo se abren links https (los datos vienen de fuentes externas; nada de "javascript:"). */
 const isHttps = (u: unknown): u is string => typeof u === "string" && /^https:\/\//i.test(u);
@@ -54,12 +55,13 @@ export default function CardScreen() {
       imageUrl: c.image_url,
     };
   }, [card, money]);
-  usePageTitle(card ? `${card.name}${card.number ? ` ${card.number}` : ""} · ${card.set_name}` : null);
+  // Con "precio" en el título: así lo buscan en Google ("charizard obsidian flames precio").
+  usePageTitle(card ? `${card.name}${card.number ? ` ${card.number}` : ""} · ${card.set_name} · ${tr("precio")}` : null);
 
   useEffect(() => {
     setCard(null);
     setError(null);
-    api.card(Number(id)).then(setCard).catch(setError);
+    api.card(idOf(id)).then(setCard).catch(setError);
   }, [id, attempt]);
 
   if (error) return <LoadError t={t} error={error} what="carta" onRetry={() => setAttempt((n) => n + 1)} />;
@@ -84,8 +86,8 @@ export default function CardScreen() {
       }} />
       <Breadcrumbs t={t} items={[
         { label: tr("Inicio"), href: "/" },
-        { label: card.game_name, href: `/buscar?game=${card.game_id}` },
-        { label: card.set_name, href: `/set/${card.set_id}` },
+        { label: card.game_name, href: gamePath(card.game_name) },
+        { label: card.set_name, href: setPath({ id: card.set_id, name: card.set_name }) },
         { label: card.name },
       ]} />
       <View style={s.top}>
@@ -98,12 +100,12 @@ export default function CardScreen() {
           <Text style={s.title}>{card.name}</Text>
           <Text style={s.muted}>{card.game_name}</Text>
           <Text style={s.muted}>
-            <Link href={`/set/${card.set_id}`} style={{ color: t.accent }}>{card.set_name}</Link>
+            <Link href={setPath({ id: card.set_id, name: card.set_name })} style={{ color: t.accent }}>{card.set_name}</Link>
             {card.number ? ` · #${card.number}` : ""}{card.rarity ? ` · ${card.rarity}` : ""}
           </Text>
           <View style={{ marginVertical: 4 }}>
             <ShareCardButton t={t} build={shareData} slug={slugOf(card.name, card.number)}
-              url={typeof location !== "undefined" ? `${location.host}/card/${card.id}` : `micolector.vercel.app/card/${card.id}`} />
+              url={`${typeof location !== "undefined" ? location.host : "micolector.vercel.app"}${cardPath(card)}`} />
           </View>
 
           {raw.length > 0 && <View style={s.priceBox}>
@@ -338,7 +340,7 @@ function OtherVersions({ t, card }: { t: Theme; card: Card }) {
       </Text>
       <View style={s.versions}>
         {ov.cards.map((c) => (
-          <Link key={c.id} href={`/card/${c.id}`} asChild>
+          <Link key={c.id} href={cardPath(c)} asChild>
             <Pressable style={s.version}>
               <CardImage url={c.image_url} style={s.versionImage} />
               <Text style={s.versionName} numberOfLines={2}>{c.name}</Text>

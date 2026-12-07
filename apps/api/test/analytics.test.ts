@@ -23,6 +23,8 @@ after(async () => {
 
 test("normalizeRoute agrupa por tipo de página", () => {
   assert.equal(normalizeRoute("/card/123"), "/card/[id]");
+  assert.equal(normalizeRoute("/card/123-charizard-ex-obsidian-flames"), "/card/[id]");
+  assert.equal(normalizeRoute("/precios/pokemon"), "/precios/[game]");
   assert.equal(normalizeRoute("/set/45?x=1"), "/set/[id]");
   assert.equal(normalizeRoute("/"), "/");
   assert.equal(normalizeRoute("/buscar/"), "/buscar");

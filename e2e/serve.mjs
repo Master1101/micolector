@@ -23,8 +23,12 @@ createServer(async (req, res) => {
   // Mismas cabeceras de seguridad que en Vercel (menos HSTS, que aquí es http).
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (k !== "strict-transport-security") res.setHeader(k, v);
   const url = new URL(req.url ?? "/", "http://x");
-  if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-    const path = url.pathname.replace(/^\/api/, "") || "/";
+  // Como en Vercel (scripts/vercel-build.mjs): cartas, sets, juegos y mapa del sitio los arma la API (SEO).
+  // La API usa como plantilla el index.html de la web: levántala con SEO_TEMPLATE=apps/app/dist/index.html.
+  const seo = /^\/(card|set)\/(\d+(?:-[a-z0-9-]*)?)\/?$/.exec(url.pathname) ?? /^\/(precios)\/([a-z0-9-]+)\/?$/.exec(url.pathname);
+  const sitemap = /^\/sitemap(-[a-z0-9-]+)?\.xml$/.test(url.pathname);
+  if (url.pathname === "/api" || url.pathname.startsWith("/api/") || seo || sitemap) {
+    const path = seo ? `/seo/${seo[1]}/${seo[2]}` : sitemap ? url.pathname : url.pathname.replace(/^\/api/, "") || "/";
     const fwd = request({ host: api.hostname, port: api.port, method: req.method, path: path + url.search, headers: { ...req.headers, host: api.host } }, (r) => {
       res.writeHead(r.statusCode ?? 502, r.headers);
       r.pipe(res);

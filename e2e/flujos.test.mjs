@@ -64,6 +64,23 @@ test("buscar la carta y abrir su ficha", async () => {
   await text("Precio actual").waitFor();
 });
 
+test("links con nombre: carta y precios del juego (SEO)", async () => {
+  // El link viejo (solo número) lleva al que tiene nombre, y la app pinta la ficha encima del resumen para Google.
+  await go(`/card/${CARD}`);
+  await page.waitForURL(new RegExp(`/card/${CARD}-dragon-de-prueba-set-e2e$`));
+  await text("Precio actual").waitFor();
+  assert.equal(await page.locator("#mc-seo").count(), 0);
+  assert.match(await page.locator('link[rel="canonical"]').getAttribute("href"), new RegExp(`/card/${CARD}-dragon-de-prueba-set-e2e$`));
+  // Las migas llevan a "Precios de cartas Juego E2E" con su propio link.
+  await page.getByRole("link", { name: "Juego E2E" }).first().click();
+  await page.waitForURL(/\/precios\/juego-e2e$/);
+  // Abre en las cartas del juego, de la más cara a la más barata.
+  await text("Precio: más alto · Juego E2E").waitFor();
+  assert.match(await page.title(), /Precios de cartas Juego E2E/);
+  const map = await (await fetch(BASE + "/sitemap-paginas.xml")).text();
+  assert.match(map, /\/precios\/juego-e2e<\/loc>/);
+});
+
 test("agregar la carta al portafolio", async () => {
   await go(`/card/${CARD}`);
   await page.getByLabel("Más").click();

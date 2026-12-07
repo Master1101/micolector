@@ -20,6 +20,7 @@ import { usePortfolios } from "@/lib/portfolios";
 import { useTheme, type Theme, holoFill } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
 import { tr, trn } from "@/lib/i18n";
+import { cardPath } from "@/lib/slug";
 
 export default function PortfolioScreen() {
   usePageTitle(tr("Mi portafolio"));
@@ -386,7 +387,7 @@ function PortfolioView({ t }: { t: Theme }) {
 
   const props = (item: PortfolioItem) => ({
     t,
-    href: `/card/${item.product_id}`,
+    href: cardPath({ id: item.product_id, name: item.name, set_name: item.set_name }),
     image: item.image_url,
     title: item.name,
     line1: `${item.set_name}${item.number ? ` · ${item.number}` : ""}`,

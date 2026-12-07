@@ -6,14 +6,14 @@ import { pool } from "./db.js";
 
 const KNOWN = [
   "/", "/buscar", "/explorar", "/portafolio", "/escanear", "/lote", "/planes", "/privacidad", "/terminos", "/cuenta",
-  "/ayuda", "/olvide", "/restablecer", "/card/[id]", "/set/[id]",
+  "/ayuda", "/olvide", "/restablecer", "/card/[id]", "/set/[id]", "/precios/[game]",
 ];
 
 /** "/card/123?x=1" → "/card/[id]". Lo que no sea una página conocida se cuenta como "otra". */
 export function normalizeRoute(path: unknown): string {
   if (typeof path !== "string") return "otra";
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
-  const route = clean.replace(/^\/(card|set)\/\d+$/, "/$1/[id]").replace(/^\/\(tabs\)/, "") || "/";
+  const route = clean.replace(/^\/(card|set)\/\d+(-[a-z0-9-]*)?$/, "/$1/[id]").replace(/^\/precios\/[a-z0-9-]+$/, "/precios/[game]").replace(/^\/\(tabs\)/, "") || "/";
   return KNOWN.includes(route) ? route : "otra";
 }
 

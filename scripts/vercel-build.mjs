@@ -33,6 +33,10 @@ const meta = [
   '<meta name="apple-mobile-web-app-capable" content="yes">',
   '<meta name="apple-mobile-web-app-title" content="MiColector">',
   '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+  // Verificación de Google Search Console (opcional): GOOGLE_SITE_VERIFICATION en Vercel. Ver docs/seo.md.
+  process.env.GOOGLE_SITE_VERIFICATION
+    ? `<meta name="google-site-verification" content="${process.env.GOOGLE_SITE_VERIFICATION.replace(/[^\w-]/g, "")}">`
+    : "",
 ].join("");
 // Arranque rápido (ver docs/velocidad.md). Sin esto el navegador baja ~1.5 MB de JavaScript, lo corre, y hasta
 // entonces descubre qué pantalla abrir, pide su código y después sus datos: una cosa tras otra.
@@ -43,6 +47,7 @@ const chunk = (prefix) => chunks.filter((f) => f.startsWith(prefix)).map((f) => 
 const routeChunks = {
   home: chunk("index-"), buscar: chunk("buscar-"), explorar: chunk("explorar-"), portafolio: chunk("portafolio-"),
   ficha: chunk("[id]-"), // ficha de carta y página de set (dos archivos chicos)
+  precios: chunk("[game]-"), // "Precios de Pokémon" (/precios/pokemon)
 };
 const fontFile = readdirSync(`${out}/static/assets/assets/fonts`).find((f) => f.endsWith(".ttf"));
 // Color de fondo de cada tema (de apps/app/src/theme.ts), para pintar el del usuario desde el inicio.
@@ -52,11 +57,12 @@ const themeBases = Object.fromEntries(
 const boot = `(function(){try{
 try{var th=${JSON.stringify(themeBases)}[localStorage.getItem("micolector.theme")];if(th)document.documentElement.style.background=th}catch(e){}
 var d=document,p=location.pathname.replace(/\\/+$/,"")||"/",q=new URLSearchParams(location.search),R=${JSON.stringify(routeChunks)},js=chunk=>chunk.forEach(function(h){var l=d.createElement("link");l.rel="preload";l.as="script";l.href=h;d.head.appendChild(l)});
-var api=["/api/fx"],m=p.match(/^\\/(card|set)\\/(\\d+)$/);
+var api=["/api/fx"],m=p.match(/^\\/(card|set)\\/(\\d+)(?:-[a-z0-9-]*)?$/);
 if(p==="/"){js(R.home);api.push("/api/explore")}
 else if(p==="/explorar"){js(R.explorar);var g=Number(q.get("game"))||0;api.push("/api/explore"+(g?"?game="+g:""))}
 else if(p==="/buscar"){js(R.buscar);if(!q.toString())api.push("/api/games")}
 else if(p==="/portafolio")js(R.portafolio);
+else if(/^\\/precios\\/[a-z0-9-]+$/.test(p)){js(R.precios);api.push("/api/games")}
 else if(m){js(R.ficha);api.push("/api/"+m[1]+"s/"+m[2])}
 var cur=null;try{cur=localStorage.getItem("micolector.currency")}catch(e){}
 if(!cur)api.push("/api/geo");
@@ -86,6 +92,15 @@ writeFileSync(
     // La página está en español: lectores de pantalla y traductores lo necesitan (Expo la exporta como "en").
     .replace(/<html lang="[^"]*"/, '<html lang="es-MX"')
     .replace(/<title>[^<]*<\/title>/, `<title>MiColector · Precios de cartas TCG</title>${meta}`),
+);
+
+// robots.txt con el dominio del sitio (PUBLIC_SITE_URL cuando haya dominio propio).
+// La API no se bloquea: Google la necesita para pintar las páginas (su JSON lleva "noindex").
+const site = (process.env.PUBLIC_SITE_URL ?? "https://micolector.vercel.app").replace(/\/$/, "");
+writeFileSync(
+  `${out}/static/robots.txt`,
+  ["User-agent: *", "Allow: /", "Disallow: /cuenta", "Disallow: /portafolio", "Disallow: /lote", "Disallow: /olvide",
+    "Disallow: /restablecer", "Disallow: /api/auth/", "Disallow: /api/portfolio", "", `Sitemap: ${site}/sitemap.xml`, ""].join("\n"),
 );
 
 // Qué commit quedó publicado: el flujo "Publicar en Vercel" lo revisa después de cada merge.
@@ -142,9 +157,11 @@ writeFileSync(
         { src: "^/manifest\\.webmanifest$", headers: { "content-type": "application/manifest+json" }, continue: true },
         { handle: "filesystem" },
         { src: "^/api(?:/(.*))?$", dest: "/api?__path=$1" },
-        // Cartas y sets con su propio título e imagen para buscadores y links compartidos; y el mapa del sitio.
-        { src: "^/(card|set)/(\\d+)/?$", dest: "/api?__path=seo/$1/$2" },
-        { src: "^/sitemap\\.xml$", dest: "/api?__path=sitemap.xml" },
+        // Cartas, sets y juegos con su propio título, foto y resumen para buscadores y links compartidos
+        // (/card/123-charizard-ex-obsidian-flames, /set/45-obsidian-flames, /precios/pokemon); y el mapa del sitio.
+        { src: "^/(card|set)/(\\d+(?:-[a-z0-9-]*)?)/?$", dest: "/api?__path=seo/$1/$2" },
+        { src: "^/precios/([a-z0-9-]+)/?$", dest: "/api?__path=seo/precios/$1" },
+        { src: "^/(sitemap(?:-[a-z0-9-]+)?\\.xml)$", dest: "/api?__path=$1" },
         { src: "^/(.*)$", dest: "/index.html" },
       ],
     },
