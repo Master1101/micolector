@@ -12,7 +12,7 @@ export default function Terminos() {
   return (
     <LegalPage
       title={tr("Términos de uso")}
-      updated={tr("3 de diciembre de 2026")}
+      updated={tr("7 de diciembre de 2026")}
       sections={[
         { h: tr("El servicio"), p: [
           tr("{name} (\"nosotros\") es un servicio que muestra precios de mercado de cartas coleccionables y producto sellado, y te deja llevar portafolios y alertas de precio. Al usarlo aceptas estos términos y nuestro Aviso de privacidad. Si no estás de acuerdo, no uses el servicio.", { name: BRAND.name }),

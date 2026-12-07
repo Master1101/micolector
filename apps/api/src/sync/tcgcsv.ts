@@ -2,7 +2,7 @@
 // Funciones puras separadas del acceso a red/BD para poder probarlas.
 
 const BASE = process.env.TCGCSV_BASE ?? "https://tcgcsv.com/tcgplayer";
-const USER_AGENT = "micolector-weekly-sync/0.1";
+const USER_AGENT = "tcghits-weekly-sync/0.1";
 const MAX_EXTENDED_LEN = 80;
 
 export interface TcgcsvCategory { categoryId: number; name: string; displayName: string; modifiedOn: string }

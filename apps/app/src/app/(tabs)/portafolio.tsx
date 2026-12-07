@@ -638,7 +638,7 @@ function downloadCsv(items: PortfolioItem[], name?: string) {
   const a = document.createElement("a");
   a.href = url;
   const slug = name ? `-${name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : "";
-  a.download = `micolector-portafolio${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `tcghits-portafolio${slug}-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

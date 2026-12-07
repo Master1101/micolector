@@ -1,6 +1,6 @@
 {
-  "name": "MiColector · Precios de cartas TCG",
-  "short_name": "MiColector",
+  "name": "TCG Hits · Precios de cartas TCG",
+  "short_name": "TCG Hits",
   "description": "Precios semanales de cartas y producto sellado, y el valor de tu colección.",
   "lang": "es-MX",
   "start_url": "/",

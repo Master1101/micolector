@@ -1,4 +1,4 @@
-# MiColector
+# TCG Hits
 
 App de precios de cartas TCG (web, Android e iOS).
 

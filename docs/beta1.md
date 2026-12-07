@@ -95,7 +95,7 @@ Revisado en celular (390 px), tablet (820 px) y escritorio con datos reales, axe
 - **Celular**: botón "‹ Inicio" arriba cuando abres una carta, set o Ayuda desde un link compartido; en la ficha de carta el precio va antes del cuadro PSA (PR 47).
 - **Errores**: carta o set que no existe dice "no existe"; si falla la red, "Reintentar". Lo mismo en Buscar si no cargan los juegos (PR 47 y 50).
 - **Carga**: esqueletos en Explorar, carta y set en vez del circulito; el menú ya no muestra "Entrar" un instante a quien tiene sesión (PR 48).
-- **Pestañas del navegador**: cada página tiene su título, p. ej. "Charizard · Base Set · MiColector" (PR 49).
+- **Pestañas del navegador**: cada página tiene su título, p. ej. "Charizard · Base Set · TCG Hits" (PR 49).
 - **Búsqueda sin resultados**: sugiere qué probar y ofrece "Quitar filtros" (PR 49).
 - **Rendimiento**: conexión adelantada al servidor de fotos de TCGplayer (PR 48). El JS de la web pesa ~370 KB comprimido, casi todo de Expo Router, React Native Web y React DOM; bajarlo de verdad requiere pasar la web a páginas pre-armadas (export "static"), un cambio grande que conviene después de la beta.
 
@@ -137,7 +137,7 @@ Sirve para "olvidé mi contraseña", los avisos de alertas, los mensajes de Ayud
 3. En Resend › API Keys › Create, con permiso "Sending access". Cópiala.
 4. En Vercel › micolector › Settings › Environment Variables (Production), agrega:
    - `RESEND_API_KEY` = la key
-   - `EMAIL_FROM` = `MiColector <avisos@tudominio.com>`
+   - `EMAIL_FROM` = `TCG Hits <avisos@tudominio.com>`
    - `SUPPORT_TO` = tu correo, para los mensajes de Ayuda
    - `ADMIN_EMAIL` = tu correo, para el aviso diario de errores
    - `CRON_SECRET` = cualquier texto largo al azar (protege el cron diario)

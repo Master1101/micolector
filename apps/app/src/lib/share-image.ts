@@ -167,7 +167,7 @@ export async function drawShareImage(canvas: HTMLCanvasElement, t: Theme, d: Sha
   ctx.textBaseline = "middle";
   ctx.fillText(d.badge, 100, 96);
 
-  // Marca arriba a la derecha: mini carta foil + "Mi" + "Colector" con brillo.
+  // Marca arriba a la derecha: mini carta foil + el logo de la marca con brillo.
   const [a, b] = BRAND.logo;
   ctx.font = `700 40px ${display}`;
   const wa = ctx.measureText(a).width;

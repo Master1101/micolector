@@ -1,4 +1,4 @@
-// Título de la pestaña del navegador por página ("Charizard · Base Set · MiColector"). Antes todas decían
+// Título de la pestaña del navegador por página ("Charizard · Base Set · TCG Hits"). Antes todas decían
 // lo mismo y no se distinguían en pestañas ni en el historial. Solo web; se aplica cada vez que la pantalla
 // queda enfrente (las pestañas de abajo siguen montadas al cambiar de sección).
 import { useCallback } from "react";

@@ -9,7 +9,7 @@ import { renderPage, setPageTemplate } from "../src/seo.js";
 process.env.NODE_ENV = "test";
 const GAME = 990003, SET = 990003, CARD = 990301;
 const TEMPLATE =
-  '<!DOCTYPE html><html><head><meta charset="utf-8"><title>MiColector · Precios</title>' +
+  '<!DOCTYPE html><html><head><meta charset="utf-8"><title>TCG Hits · Precios</title>' +
   '<meta name="description" content="genérica"><meta property="og:title" content="genérico"></head><body><div id="root"></div></body></html>';
 let app: Awaited<ReturnType<typeof buildApp>>;
 
@@ -54,7 +54,7 @@ test("ficha de carta trae su nombre, precio e imagen en el HTML", async () => {
   assert.equal(r.statusCode, 200);
   assert.match(r.headers["content-type"] as string, /text\/html/);
   assert.match(r.headers["cache-control"] as string, /s-maxage/);
-  assert.match(r.body, /<title>Dragón &quot;Rojo&quot; 7\/99 · Set &lt;SEO&gt; · precio \| MiColector<\/title>/);
+  assert.match(r.body, /<title>Dragón &quot;Rojo&quot; 7\/99 · Set &lt;SEO&gt; · precio \| TCG Hits<\/title>/);
   assert.match(r.body, /US\$12\.50/);
   assert.match(r.body, /Bajó 3\.2%/);
   assert.match(r.body, /og:image" content="https:\/\/img\.test\/7\.jpg"/);

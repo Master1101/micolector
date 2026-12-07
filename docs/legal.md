@@ -32,7 +32,7 @@ Se prepararon sin abogado, con base en:
 
 ## Puntos que conviene confirmar con un abogado
 
-1. Ogar decidió (5-dic-2026) publicar como responsable la marca (MiColector) y no su nombre. La ley pide
+1. Ogar decidió (5-dic-2026) publicar como responsable la marca (antes MiColector, desde el 7-dic-2026 TCG Hits) y no su nombre. La ley pide
    nombre o razón social y domicilio del responsable, y una marca no es persona: confirmar si basta mientras
    no se cobre, o si hay que publicar nombre/razón social y domicilio (o crear una sociedad) antes de cobrar.
 2. Si hay que inscribir el contrato de adhesión de la suscripción en el Registro Público de Contratos de Adhesión

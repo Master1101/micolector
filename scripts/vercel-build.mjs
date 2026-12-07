@@ -21,7 +21,7 @@ cpSync("apps/app/dist", `${out}/static`, { recursive: true });
 const indexFile = `${out}/static/index.html`;
 const meta = [
   '<meta name="description" content="Precios semanales de cartas y producto sellado de Pokémon, Magic, Yu-Gi-Oh!, One Piece y más. Lleva el valor de tu colección en pesos o dólares.">',
-  '<meta property="og:title" content="MiColector · Precios de cartas TCG">',
+  '<meta property="og:title" content="TCG Hits · Precios de cartas TCG">',
   '<meta property="og:description" content="Consulta precios de cartas coleccionables y sigue el valor de tu colección.">',
   '<meta property="og:type" content="website">',
   '<meta name="theme-color" content="#0A0812">',
@@ -31,7 +31,7 @@ const meta = [
   '<link rel="manifest" href="/manifest.webmanifest">',
   '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
   '<meta name="apple-mobile-web-app-capable" content="yes">',
-  '<meta name="apple-mobile-web-app-title" content="MiColector">',
+  '<meta name="apple-mobile-web-app-title" content="TCG Hits">',
   '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
 ].join("");
 // Arranque rápido (ver docs/velocidad.md). Sin esto el navegador baja ~1.5 MB de JavaScript, lo corre, y hasta
@@ -85,7 +85,7 @@ writeFileSync(
     .replace('<div id="root"></div>', '<div id="root"><div id="mc-boot"><i></i></div></div>')
     // La página está en español: lectores de pantalla y traductores lo necesitan (Expo la exporta como "en").
     .replace(/<html lang="[^"]*"/, '<html lang="es-MX"')
-    .replace(/<title>[^<]*<\/title>/, `<title>MiColector · Precios de cartas TCG</title>${meta}`),
+    .replace(/<title>[^<]*<\/title>/, `<title>TCG Hits · Precios de cartas TCG</title>${meta}`),
 );
 
 // Qué commit quedó publicado: el flujo "Publicar en Vercel" lo revisa después de cada merge.

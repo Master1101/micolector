@@ -158,7 +158,7 @@ export function AccountMenu({ t, compact, hideLogin }: { t: Theme; compact?: boo
 // Barra translúcida con desenfoque en la web (efecto vidrio).
 const glass = (Platform.OS === "web" ? { backdropFilter: "blur(24px) saturate(180%)" } : {}) as object;
 
-/** Logo: una mini carta foil inclinada (igual que el ícono de la app) y "MiColector" con brillo holográfico en "Colector". */
+/** Logo: una mini carta foil inclinada (igual que el ícono de la app) y el nombre de la marca con brillo holográfico en la segunda parte. */
 export function Logo({ t, size = 20 }: { t: Theme; size?: number }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>

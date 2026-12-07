@@ -1,5 +1,5 @@
 // Correos con Resend (https://resend.com). Sin RESEND_API_KEY no se manda nada y quien llama decide qué hacer.
-// EMAIL_FROM: remitente de un dominio verificado en Resend, p. ej. "MiColector <avisos@tudominio.com>".
+// EMAIL_FROM: remitente de un dominio verificado en Resend, p. ej. "TCG Hits <avisos@tudominio.com>".
 // Sin dominio propio Resend solo deja mandar desde onboarding@resend.dev a la misma cuenta de Resend.
 import { BRAND } from "./brand.js";
 export const emailEnabled = () => Boolean(process.env.RESEND_API_KEY);

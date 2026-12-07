@@ -13,7 +13,7 @@ Sin `RESEND_API_KEY` no sale ningún correo: "Olvidé mi contraseña" pide escri
 | Variable | Qué es |
 | :--- | :--- |
 | `RESEND_API_KEY` | API key de Resend (permiso "Sending access"). Secreta. |
-| `EMAIL_FROM` | Remitente de un dominio verificado, p. ej. `MiColector <avisos@tudominio.com>`. |
+| `EMAIL_FROM` | Remitente de un dominio verificado, p. ej. `TCG Hits <avisos@tudominio.com>`. |
 | `SUPPORT_TO` | Correo donde te llegan los mensajes de Ayuda. |
 | `CRON_SECRET` | Opcional. Si la pones, `/api/cron/avisos` solo acepta al cron de Vercel. |
 
