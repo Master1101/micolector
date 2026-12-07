@@ -41,6 +41,9 @@ más rápido. **Storage & Databases › Hyperdrive › Create** con la cadena de
 `wrangler.jsonc` quitar las `//` de la línea `"hyperdrive"` y pegar el id. Con Hyperdrive el Worker ya no usa el
 `DATABASE_URL` de sus variables.
 
+**Importante:** en Hyperdrive › Settings › **Caching** debe estar **Disabled**. Con la caché prendida, lo que
+se acaba de guardar (portafolio, alertas, cuenta) tarda hasta 75 s en verse. Ver docs/servidor.md.
+
 ## Límites del plan gratis
 
 - 100,000 visitas a la API por día (la web estática no cuenta). Hyperdrive: 100,000 consultas por día.

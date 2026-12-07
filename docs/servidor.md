@@ -8,6 +8,10 @@ Desde el 7 dic 2026 la base de MiColector vive en un servidor **Always Free** de
   `cloudflared` (servicio en el servidor) → túnel **micolector** → Workers VPC **micolector-db** (127.0.0.1:5432)
   → Hyperdrive **micolector-oracle** → binding `HYPERDRIVE` del Worker (`wrangler.jsonc`).
 - `apps/api/src/worker.ts` usa `env.HYPERDRIVE.connectionString` como `DATABASE_URL`.
+- **Caché de Hyperdrive: APAGADA** (Hyperdrive › micolector-oracle › Settings › Caching: Disabled, 7 dic 2026).
+  Con la caché prendida (60 s) las lecturas salían viejas después de escribir: agregabas una carta al portafolio y no
+  aparecía, igual con alertas, cuenta y sesiones. No volver a prenderla: lo público ya se guarda en `api_cache` y en el
+  CDN (cache-control).
 - La compilación de Cloudflare **no** puede llegar a la base (es privada): las migraciones nuevas se aplican en el servidor.
 
 ## Entrar al servidor
