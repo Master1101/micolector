@@ -23,6 +23,7 @@ import { WideItems, WidePage, WIDE, useWideGrid } from "@/components/wide-layout
 import { PAGE_MAX, useTheme, type Theme, holoFill, sheetStyle } from "@/theme";
 import { pressed } from "@/lib/a11y";
 import { tr, trn } from "@/lib/i18n";
+import { cardPath, setPath } from "@/lib/slug";
 
 const SORT_OPTIONS: { value: Sort; label: string; needsText?: boolean; setOnly?: boolean }[] = [
   { value: "relevance", label: tr("Relevancia"), needsText: true },
@@ -48,8 +49,10 @@ function activeExtras(f: SearchFilters, locked: boolean) {
 }
 
 export function CardSearch({
-  locked, top, autoFocus, onCancel, initialQ, initialGame, defaultKind,
+  locked, top, autoFocus, onCancel, initialQ, initialGame, defaultKind, initialMode = "sets",
 }: {
+  /** Qué se ve al abrir sin texto: sets del juego o sus cartas ("Precios de Pokémon" abre en cartas). */
+  initialMode?: "sets" | "cards";
   /** Tipo inicial sin texto (p. ej. "all" en un set que solo tiene producto sellado). */
   defaultKind?: Kind;
   initialQ?: string;
@@ -80,7 +83,7 @@ export function CardSearch({
   const [filters, setFilters] = useState<SearchFilters>(initialGame ? { ...base, game: initialGame } : base);
   const [askAccount, setAskAccount] = useState(false);
   // Sin texto, Buscar abre en "Sets" (juegos y luego sus sets); "Cartas" lista cartas con filtros y orden.
-  const [mode, setMode] = useState<"sets" | "cards">("sets");
+  const [mode, setMode] = useState<"sets" | "cards">(initialMode);
   const [setHits, setSetHits] = useState<SetHit[]>([]);
   // Solo 3 sets a la vista para que las cartas aparezcan sin bajar tanto.
   const [allSets, setAllSets] = useState(false);
@@ -320,7 +323,7 @@ export function CardSearch({
         <View style={s.setBox}>
           <Text style={s.setBoxTitle}>{tr("Sets")}</Text>
           {(allSets ? setHits : setHits.slice(0, 3)).map((x) => (
-            <Link key={x.id} href={`/set/${x.id}`} asChild>
+            <Link key={x.id} href={setPath(x)} asChild>
               <Pressable style={s.setRow}>
                 <SetBanner t={t} banner={x.banner_url} code={x.code ?? undefined} codeSize={10} style={s.setThumb} />
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -350,7 +353,7 @@ export function CardSearch({
 
   const itemProps = (item: SearchResult) => ({
     t,
-    href: `/card/${item.id}`,
+    href: cardPath(item),
     image: item.image_url,
     title: item.name,
     line1: locked

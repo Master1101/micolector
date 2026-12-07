@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { useCurrency, useMoney } from "@/lib/currency";
 import { type Theme, holoFill } from "@/theme";
 import { tr, trn } from "@/lib/i18n";
+import { cardPath } from "@/lib/slug";
 
 const box = (t: Theme) => ({ backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 14, gap: 8 }) as const;
 
@@ -128,7 +129,7 @@ export function AlertsList({ t, refreshKey, hideEmpty }: { t: Theme; refreshKey?
       )}
       {data.alerts.map((a) => (
         <View key={a.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Pressable onPress={() => router.push(`/card/${a.product_id}`)} style={{ flex: 1, gap: 2 }}>
+          <Pressable onPress={() => router.push(cardPath({ id: a.product_id, name: a.name, set_name: a.set_name }))} style={{ flex: 1, gap: 2 }}>
             <Text style={{ color: t.text, fontSize: 14, fontWeight: "600" }} numberOfLines={1}>{a.name}</Text>
             <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{a.set_name} · {condition(a, money)}</Text>
             {status(t, a, money)}

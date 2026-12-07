@@ -497,6 +497,8 @@ export const EN: Record<string, string> = {
   "Las cartas bajaron": "Cards fell",
   " esta semana": " this week",
   "Precios de cartas": "Card prices",
+  "Precios de cartas {g}": "{g} card prices",
+  "precio": "price",
   "en pesos": "in pesos",
   "en dólares": "in dollars",
   "en tu moneda": "in your currency",

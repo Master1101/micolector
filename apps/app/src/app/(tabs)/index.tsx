@@ -17,6 +17,7 @@ import { useContentWidth } from "@/lib/layout";
 import { usePageTitle } from "@/lib/page-title";
 import { PAGE_MAX, holoFill, holoText, useTheme, type Theme } from "@/theme";
 import { tr, trn } from "@/lib/i18n";
+import { cardPath, setPath } from "@/lib/slug";
 
 type Period = "week" | "month";
 const WEEKS: Record<Period, number> = { week: 1, month: 4 };
@@ -195,7 +196,7 @@ function Ticker({ t, cards }: { t: Theme; cards: ExploreCard[] }) {
   if (!items.length) return null;
   const row = (copy: number) =>
     items.map((c) => (
-      <Link key={`${copy}-${c.id}`} href={`/card/${c.id}`} asChild>
+      <Link key={`${copy}-${c.id}`} href={cardPath(c)} asChild>
         <Pressable style={tk.item} accessibilityLabel={`${c.name}, ${signed(c.ret_1w!)}`}>
           <CardImage url={c.image_url} style={tk.img} />
           <Text style={{ color: t.text, fontSize: 13, fontWeight: "600", maxWidth: 170 }} numberOfLines={1}>{c.name}</Text>
@@ -333,7 +334,7 @@ function Shelf({ t, title, hint, tone, cards, width, wide, money }: {
   const cardW = wide ? Math.floor((width - 10 * (cols - 1)) / cols) : 128;
   const list = wide ? cards.slice(0, cols) : cards.slice(0, 10);
   const tiles = list.map((c, i) => (
-    <Link key={c.id} href={`/card/${c.id}`} asChild>
+    <Link key={c.id} href={cardPath(c)} asChild>
       <Pressable style={StyleSheet.flatten([sh.card, { width: cardW, backgroundColor: t.raised }])}>
         <View style={{ width: "100%", aspectRatio: 0.72 }}>
           <CardImage url={c.image_url} style={{ width: "100%", height: "100%", borderRadius: 6 }} alt={c.name} />
@@ -391,7 +392,7 @@ function Podium({ t, cards, money, wide }: { t: Theme; cards: ExploreCard[]; mon
         {order.map((idx, col) => {
           const c = cards[idx];
           return (
-            <Link key={c.id} href={`/card/${c.id}`} asChild>
+            <Link key={c.id} href={cardPath(c)} asChild>
               <Pressable style={{ flex: 1, alignItems: "center", gap: 6, minWidth: 0 }}>
                 <View style={{ width: idx === 0 ? "86%" : "72%", maxWidth: idx === 0 ? 150 : 124, aspectRatio: 0.72 }}>
                   <CardImage url={c.image_url} style={{ width: "100%", height: "100%", borderRadius: 6 }} alt={c.name} />
@@ -416,7 +417,7 @@ function NewSets({ t, sets, money, wide }: { t: Theme; sets: ExploreSet[]; money
   // En ancho, filas completas de 3 (6 o 3 sets) para que no quede una fila a medias.
   const list = sets.slice(0, wide ? (sets.length >= 6 ? 6 : sets.length >= 3 ? 3 : sets.length) : 8);
   const tile = (x: ExploreSet, w?: number) => (
-    <Link key={x.id} href={`/set/${x.id}`} asChild>
+    <Link key={x.id} href={setPath(x)} asChild>
       <Pressable style={StyleSheet.flatten([ns.tile, { backgroundColor: t.raised }, w ? { width: w } : { flexBasis: "30%", flexGrow: 1, maxWidth: "33%" }])}>
         <SetBanner t={t} banner={x.banner_url} fan={x.fan} fallback={x.top_image} code={x.name.slice(0, 3)} style={ns.banner} />
         <Text style={{ color: t.text, fontSize: 13, fontWeight: "600" }} numberOfLines={1}>{x.name}</Text>

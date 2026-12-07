@@ -10,6 +10,7 @@ import { api, imageSrc, type Game, type GameSet } from "@/lib/api";
 import { useMoney } from "@/lib/currency";
 import { type Theme } from "@/theme";
 import { locale, tr, trn } from "@/lib/i18n";
+import { setPath } from "@/lib/slug";
 
 /** En web, Pressable también avisa si el mouse está encima. */
 const hovered = (st: object) => !!(st as { hovered?: boolean }).hovered;
@@ -165,7 +166,7 @@ export function GameSets({ t, game, gameName, inner, onBack }: {
           <Text style={s.year}>{g.year}</Text>
           <View style={s.wrap}>
             {g.sets.map((x) => (
-              <Link key={x.id} href={`/set/${x.id}`} asChild>
+              <Link key={x.id} href={setPath(x)} asChild>
                 <Pressable style={StyleSheet.flatten([s.setTile, { width }])}>
                   <SetBanner t={t} banner={x.banner_url} fan={x.fan} fallback={x.image_url} code={x.code ?? x.name.slice(0, 3)} codeSize={22} style={s.setImageBox} />
                   <Text style={s.setName} numberOfLines={2}>{x.name}</Text>

@@ -1,5 +1,11 @@
 User-agent: *
 Allow: /
-Disallow: /api/
+Disallow: /cuenta
+Disallow: /portafolio
+Disallow: /lote
+Disallow: /olvide
+Disallow: /restablecer
+Disallow: /api/auth/
+Disallow: /api/portfolio
 
 Sitemap: https://micolector.vercel.app/sitemap.xml

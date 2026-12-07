@@ -17,6 +17,7 @@ import { attachZoneCode, codeLines, codeQuery, codeZone, groupCards, nameLines, 
 import { useTheme, holoFill } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
 import { tr, trn } from "@/lib/i18n";
+import { cardPath } from "@/lib/slug";
 
 type Found = { key: number; thumb: string; read: string; candidates: ScanCandidate[]; pick: number; on: boolean; quantity: number; open: boolean; grade?: string };
 
@@ -234,7 +235,7 @@ export default function ScanScreen() {
               </Pressable>
               <Image source={{ uri: f.thumb }} style={{ width: 54, height: 76, borderRadius: 4, backgroundColor: t.bg }} resizeMode="cover" accessibilityLabel={tr("Carta en tu foto")} />
               {c ? (
-                <Pressable onPress={() => router.push(`/card/${c.id}`)} style={{ flexDirection: "row", gap: 10, alignItems: "center", flex: 1 }}>
+                <Pressable onPress={() => router.push(cardPath(c))} style={{ flexDirection: "row", gap: 10, alignItems: "center", flex: 1 }}>
                   <CardImage url={c.image_url} style={{ width: 54, height: 76, borderRadius: 4 }} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={{ color: t.text, fontWeight: "700" }} numberOfLines={2}>{c.name}</Text>
@@ -320,7 +321,7 @@ export default function ScanScreen() {
           <ProductRow
             key={r.id}
             t={t}
-            href={`/card/${r.id}`}
+            href={cardPath(r)}
             image={r.image_url}
             title={r.name}
             line1={`${r.set_name}${r.number ? ` · ${r.number}` : ""}`}

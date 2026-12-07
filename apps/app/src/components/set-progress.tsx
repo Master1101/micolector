@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { useMoney } from "@/lib/currency";
 import { type Theme, holoFill } from "@/theme";
 import { tr, trn } from "@/lib/i18n";
+import { setPath } from "@/lib/slug";
 
 type Row = SetProgress["sets"][number];
 
@@ -53,7 +54,7 @@ export function SetProgressBox({ t, setId }: { t: Theme; setId: number }) {
 function SetRow({ t, r }: { t: Theme; r: Row }) {
   const money = useMoney();
   return (
-    <Link href={`/set/${r.set_id}`} style={{ textDecorationLine: "none" }}>
+    <Link href={setPath({ id: r.set_id, name: r.set_name })} style={{ textDecorationLine: "none" }}>
       <View style={{ backgroundColor: t.card, borderColor: t.border, borderWidth: 1, borderRadius: 12, padding: 10, gap: 5, width: "100%" }}>
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Text style={{ color: t.text, fontWeight: "600", flex: 1 }} numberOfLines={1}>{r.set_name}</Text>

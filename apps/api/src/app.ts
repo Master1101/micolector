@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyReply } from "fastify";
 import { scanMatch } from "./scan.js";
 import cors from "@fastify/cors";
 import {
@@ -7,7 +7,7 @@ import {
 import { createSupportMessage } from "./support.js";
 import { recordView } from "./analytics.js";
 import { emailErrorDigest, recordError } from "./errors.js";
-import { cardMeta, pageTemplate, renderPage, setMeta, sitemap } from "./seo.js";
+import { cardMeta, gameMeta, pageTemplate, renderPage, setMeta, sitemapIndex, sitemapPart, type PageMeta } from "./seo.js";
 import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, emailTriggeredAlerts, listAlerts, markAlertsSeen } from "./alerts.js";
 import { emailEnabled } from "./email.js";
@@ -57,24 +57,36 @@ export async function buildApp() {
   // Que el navegador no adivine tipos (las demás cabeceras de seguridad las pone Vercel: scripts/security-headers.mjs).
   app.addHook("onSend", async (_req, reply, payload) => {
     reply.header("x-content-type-options", "nosniff");
+    // Google puede leer la API (la necesita para pintar las páginas), pero el JSON no debe salir en búsquedas.
+    if (/json/.test(String(reply.getHeader("content-type") ?? ""))) reply.header("x-robots-tag", "noindex");
     return payload;
   });
 
   app.get("/health", async () => ({ ok: true }));
 
-  // SEO: HTML inicial de cada carta y set con su título e imagen (Vercel manda /card/N y /set/N aquí).
-  // Si no existe, se entrega la app tal cual y ella muestra su propio "no encontrado".
+  // SEO: HTML inicial de cada carta, set y juego con su título, foto y resumen (Vercel manda /card/…, /set/… y
+  // /precios/… aquí). El link correcto lleva el nombre (/card/123-charizard-ex-obsidian-flames): con otro texto o sin
+  // él, se redirige con 301. Si no existe, se entrega la app tal cual y ella muestra su propio "no encontrado".
   const SEO_CACHE = "public, s-maxage=86400, stale-while-revalidate=604800";
+  const sendPage = (reply: FastifyReply, meta: PageMeta | null) =>
+    reply.header("cache-control", SEO_CACHE).type("text/html; charset=utf-8").send(meta ? renderPage(pageTemplate(), meta) : pageTemplate());
   for (const kind of ["card", "set"] as const) {
     app.get<{ Params: { id: string } }>(`/seo/${kind}/:id`, async (req, reply) => {
-      const id = Number(req.params.id);
-      const meta = Number.isInteger(id) && id > 0 ? await (kind === "card" ? cardMeta(id) : setMeta(id)) : null;
-      const html = meta ? renderPage(pageTemplate(), meta) : pageTemplate();
-      return reply.header("cache-control", SEO_CACHE).type("text/html; charset=utf-8").send(html);
+      const raw = req.params.id;
+      const id = /^\d+(-[a-z0-9-]*)?$/.test(raw) ? parseInt(raw, 10) : NaN;
+      const meta = Number.isSafeInteger(id) && id > 0 ? await (kind === "card" ? cardMeta(id) : setMeta(id)) : null;
+      if (meta && meta.path !== `/${kind}/${raw}`) return reply.header("cache-control", SEO_CACHE).redirect(meta.path, 301);
+      return sendPage(reply, meta);
     });
   }
-  app.get("/sitemap.xml", async (_req, reply) =>
-    reply.header("cache-control", SEO_CACHE).type("application/xml; charset=utf-8").send(await sitemap()));
+  app.get<{ Params: { slug: string } }>("/seo/precios/:slug", async (req, reply) =>
+    sendPage(reply, /^[a-z0-9-]{1,80}$/.test(req.params.slug) ? await gameMeta(req.params.slug) : null));
+  const sendXml = (reply: FastifyReply, body: string | null) =>
+    body === null ? reply.code(404).send({ error: "no existe" })
+      : reply.header("cache-control", SEO_CACHE).type("application/xml; charset=utf-8").send(body);
+  app.get("/sitemap.xml", async (_req, reply) => sendXml(reply, await sitemapIndex()));
+  app.get<{ Params: { part: string } }>("/sitemap-:part", async (req, reply) =>
+    sendXml(reply, /^[a-z0-9-]+\.xml$/.test(req.params.part) ? await sitemapPart(req.params.part.slice(0, -4)) : null));
 
   // Analítica anónima: la app avisa qué tipo de página se abrió. Si falla, no afecta nada.
   app.post<{ Body: { path?: unknown; ref?: unknown; nuevo?: unknown; cuenta?: unknown; lang?: unknown } }>("/events/view", async (req, reply) => {

@@ -13,6 +13,7 @@ import { useMoney } from "@/lib/currency";
 import { useTheme, type Theme } from "@/theme";
 import { usePageTitle } from "@/lib/page-title";
 import { locale, tr, trn } from "@/lib/i18n";
+import { gamePath, idOf } from "@/lib/slug";
 
 export default function SetScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -25,7 +26,7 @@ export default function SetScreen() {
   useEffect(() => {
     setSet(null);
     setError(null);
-    api.set(Number(id)).then(setSet).catch(setError);
+    api.set(idOf(id)).then(setSet).catch(setError);
   }, [id, attempt]);
 
   if (error) return <LoadError t={t} error={error} what="set" onRetry={() => setAttempt((n) => n + 1)} />;
@@ -52,7 +53,7 @@ function SetHeader({ t, set }: { t: Theme; set: SetInfo }) {
     <View style={{ gap: 10 }}>
       <Breadcrumbs t={t} items={[
         { label: tr("Inicio"), href: "/" },
-        { label: set.game_name, href: `/buscar?game=${set.game_id}` },
+        { label: set.game_name, href: gamePath(set.game_name) },
         { label: set.name },
       ]} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
