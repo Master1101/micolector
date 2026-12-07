@@ -586,7 +586,7 @@ export const EN: Record<string, string> = {
   "No se pudo leer la foto.": "Couldn't read the photo.",
   "No se pudo buscar. Intenta de nuevo.": "Search failed. Please try again.",
   "Muy pronto en la app": "Coming soon to the app",
-  "Por ahora el escaneo funciona en micolector.vercel.app/escanear, desde el navegador de tu celular.": "For now scanning works at micolector.vercel.app/escanear, from your phone's browser.",
+  "Por ahora el escaneo funciona en micolector.ogcmaster11.workers.dev/escanear, desde el navegador de tu celular.": "For now scanning works at micolector.ogcmaster11.workers.dev/escanear, from your phone's browser.",
   "Toma una foto de una carta o de varias a la vez (hasta unas 12, acomodadas en filas), de frente y con luz pareja. Leemos el nombre y el código en tu dispositivo; la foto no se sube a ningún lado.":
     "Take a photo of one card or several at once (up to about 12, arranged in rows), straight on and with even light. We read the name and code on your device; the photo isn't uploaded anywhere.",
   "Tomar otra foto": "Take another photo",

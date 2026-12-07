@@ -182,7 +182,7 @@ export default function ScanScreen() {
         <Stack.Screen options={{ title: tr("Escanear cartas") }} />
         <View style={box}>
           <Text style={{ color: t.text, fontWeight: "700" }}>{tr("Muy pronto en la app")}</Text>
-          <Text style={{ color: t.muted }}>{tr("Por ahora el escaneo funciona en micolector.vercel.app/escanear, desde el navegador de tu celular.")}</Text>
+          <Text style={{ color: t.muted }}>{tr("Por ahora el escaneo funciona en micolector.ogcmaster11.workers.dev/escanear, desde el navegador de tu celular.")}</Text>
         </View>
       </View>
     );

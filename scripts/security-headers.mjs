@@ -1,4 +1,4 @@
-// Cabeceras de seguridad de la web. Las usan Vercel (scripts/vercel-build.mjs) y el servidor de pruebas e2e
+// Cabeceras de seguridad de la web. Las usan Cloudflare (scripts/cloudflare-build.mjs) y el servidor de pruebas e2e
 // (e2e/serve.mjs), así las pruebas de punta a punta corren con las mismas reglas que producción.
 //
 // Content-Security-Policy: el navegador solo corre scripts de nuestro dominio (ni inyectados ni de otros sitios),

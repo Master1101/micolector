@@ -10,7 +10,7 @@ import { pool } from "./db.js";
 import { BRAND } from "./brand.js";
 import { cardPath, gamePath, gameSlug, setPath } from "./slug.js";
 
-export const SITE = (process.env.PUBLIC_SITE_URL ?? "https://micolector.vercel.app").replace(/\/$/, "");
+export const SITE = (process.env.PUBLIC_SITE_URL ?? "https://micolector.ogcmaster11.workers.dev").replace(/\/$/, "");
 /** Cartas por archivo del mapa del sitio (Google acepta hasta 50,000; con fotos conviene menos). */
 // 2,500 por archivo: armar uno gasta poco CPU (en Cloudflare cada visita tiene 10 ms) y se guarda ya armado.
 export const SITEMAP_PAGE = 2500;

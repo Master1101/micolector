@@ -47,7 +47,7 @@ test("renderPage cambia título y metas, y escapa el texto", () => {
   const html = renderPage(TEMPLATE, { title: 'A <b> & "c"', description: "d", path: "/card/1", image: "https://i/x.jpg" });
   assert.match(html, /<title>A &lt;b&gt; &amp; &quot;c&quot;<\/title>/);
   assert.doesNotMatch(html, /genéric/);
-  assert.match(html, /<link rel="canonical" href="https:\/\/micolector\.vercel\.app\/card\/1">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/micolector\.ogcmaster11\.workers\.dev\/card\/1">/);
   assert.match(html, /og:image" content="https:\/\/i\/x\.jpg"/);
   assert.equal((html.match(/<title>/g) ?? []).length, 1);
 });
@@ -81,7 +81,7 @@ test("ficha de carta trae su nombre, precio, foto y resumen en el HTML", async (
   assert.match(r.body, /US\$12\.50/);
   assert.match(r.body, /Bajó 3\.2%/);
   assert.match(r.body, /og:image" content="https:\/\/img\.test\/7_400w\.jpg"/);
-  assert.match(r.body, new RegExp(`<link rel="canonical" href="https://micolector.vercel.app${CARD_PATH}">`));
+  assert.match(r.body, new RegExp(`<link rel="canonical" href="https://micolector.ogcmaster11.workers.dev${CARD_PATH}">`));
   assert.match(r.body, /application\/ld\+json/);
   assert.match(r.body, /"@type":"BreadcrumbList"/);
   // Resumen dentro de #root: foto con texto alternativo, h1 y links al juego, al set y a otras cartas.
@@ -128,11 +128,11 @@ test("mapa del sitio: índice, páginas, sets y cartas con foto", async () => {
   assert.equal(idx.statusCode, 200);
   assert.match(idx.headers["content-type"] as string, /xml/);
   assert.match(idx.body, /<sitemapindex/);
-  assert.match(idx.body, /<loc>https:\/\/micolector\.vercel\.app\/sitemap-cartas-1\.xml<\/loc>/);
+  assert.match(idx.body, /<loc>https:\/\/micolector\.ogcmaster11\.workers\.dev\/sitemap-cartas-1\.xml<\/loc>/);
   const pages = await app.inject({ url: "/sitemap-paginas.xml" });
-  assert.match(pages.body, /<loc>https:\/\/micolector\.vercel\.app\/precios\/juego-seo-japon<\/loc>/);
+  assert.match(pages.body, /<loc>https:\/\/micolector\.ogcmaster11\.workers\.dev\/precios\/juego-seo-japon<\/loc>/);
   const sets = await app.inject({ url: "/sitemap-sets.xml" });
-  assert.match(sets.body, new RegExp(`<loc>https://micolector.vercel.app${SET_PATH}</loc>`));
+  assert.match(sets.body, new RegExp(`<loc>https://micolector.ogcmaster11.workers.dev${SET_PATH}</loc>`));
   // Las cartas van por id; las de prueba quedan en alguna página.
   const n = (idx.body.match(/sitemap-cartas-/g) ?? []).length;
   let found = "";
@@ -140,7 +140,7 @@ test("mapa del sitio: índice, páginas, sets y cartas con foto", async () => {
     const r = await app.inject({ url: `/sitemap-cartas-${i}.xml` });
     if (r.body.includes(CARD_PATH)) found = r.body;
   }
-  assert.match(found, new RegExp(`<url><loc>https://micolector.vercel.app${CARD_PATH}</loc><image:image><image:loc>https://img.test/7_400w.jpg</image:loc></image:image></url>`));
+  assert.match(found, new RegExp(`<url><loc>https://micolector.ogcmaster11.workers.dev${CARD_PATH}</loc><image:image><image:loc>https://img.test/7_400w.jpg</image:loc></image:image></url>`));
   assert.match(found, /xmlns:image=/);
   assert.equal((await app.inject({ url: "/sitemap-cartas-99999.xml" })).statusCode, 404);
   assert.equal((await app.inject({ url: "/sitemap-otra.xml" })).statusCode, 404);

@@ -6,7 +6,7 @@ import { migrate } from "../migrate.js";
 import { createResetToken } from "../auth.js";
 
 const email = process.argv[2] ?? "";
-const base = process.env.SITE_URL ?? "https://micolector.vercel.app";
+const base = process.env.SITE_URL ?? "https://micolector.ogcmaster11.workers.dev";
 await migrate();
 const token = await createResetToken(email);
 let out: string;

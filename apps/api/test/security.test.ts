@@ -53,11 +53,11 @@ test("registro: máximo 20 cuentas por hora desde la misma IP", async () => {
 
 test("CORS: solo nuestros orígenes leen respuestas desde otro dominio", async () => {
   assert.equal(allowedOrigin(undefined), true);
-  assert.equal(allowedOrigin("https://micolector.vercel.app"), true);
+  assert.equal(allowedOrigin("https://micolector.ogcmaster11.workers.dev"), true);
   assert.equal(allowedOrigin("https://www.ebay.com"), true);
   assert.equal(allowedOrigin("http://localhost:8081"), true);
   assert.equal(allowedOrigin("https://sitio-malo.com"), false);
-  assert.equal(allowedOrigin("https://micolector.vercel.app.sitio-malo.com"), false);
+  assert.equal(allowedOrigin("https://micolector.ogcmaster11.workers.dev.sitio-malo.com"), false);
   const bad = await app.inject({ method: "GET", url: "/health", headers: { origin: "https://sitio-malo.com" } });
   assert.equal(bad.headers["access-control-allow-origin"], undefined);
   const good = await app.inject({ method: "GET", url: "/health", headers: { origin: "https://www.ebay.com" } });

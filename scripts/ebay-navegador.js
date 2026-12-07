@@ -5,7 +5,7 @@
 // Si eBay pide captcha o iniciar sesión, se detiene: no se evade nada. Corre en segundo plano; el avance queda en
 // window.__micolector (consúltalo con otra expresión).
 (() => {
-  const API = "https://micolector.vercel.app/api";
+  const API = "https://micolector.ogcmaster11.workers.dev/api";
   const LIMIT = 120;
   const st = (window.__micolector = { started: new Date().toISOString(), done: 0, total: 0, sent: [], stopped: null, finished: false });
   const token = localStorage.getItem("micolector_ebay_token");

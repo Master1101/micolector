@@ -69,6 +69,6 @@ export function allowedOrigin(origin: string | undefined): boolean {
   if (!origin) return true; // app del celular, curl, mismo dominio
   const extra = (process.env.CORS_ORIGIN ?? "").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
   if (extra.includes("*")) return true;
-  const allowed = new Set([SITE, "https://micolector.vercel.app", "https://www.ebay.com", "https://www.pricecharting.com", ...extra]);
+  const allowed = new Set([SITE, "https://www.ebay.com", "https://www.pricecharting.com", ...extra]);
   return allowed.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 }

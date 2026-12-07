@@ -10,7 +10,7 @@ export const OP_EN_GAME = 68;
 export const SET_OFFSET = 1_400_000_000;
 const JP = "https://www.onepiece-cardgame.com";
 const ASIA = "https://asia-en.onepiece-cardgame.com";
-const UA = "TCGHitsBot/1.0 (+https://micolector.vercel.app)";
+const UA = "TCGHitsBot/1.0 (+https://micolector.ogcmaster11.workers.dev)";
 
 export interface Series { id: number; name: string }
 export interface OfficialCard { key: string; number: string; rarity: string; type: string; name: string; image: string }

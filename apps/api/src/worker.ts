@@ -44,7 +44,7 @@ function appFor(env: Env): Promise<FastifyInstance> {
   return ready;
 }
 
-/** Igual que en Vercel (scripts/vercel-build.mjs): qué ruta interna de la API atiende cada dirección. */
+/** Qué ruta interna de la API atiende cada dirección. */
 export function routeOf(pathname: string): string | null {
   let m: RegExpMatchArray | null;
   if ((m = pathname.match(/^\/api(?:\/(.*))?$/))) return "/" + (m[1] ?? "");

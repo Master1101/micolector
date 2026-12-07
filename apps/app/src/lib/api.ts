@@ -5,7 +5,7 @@ import { locale, tr } from "@/lib/i18n";
 // Web en desarrollo usa la API local; en celular (Expo Go o la app instalada) la de producción,
 // porque "localhost" ahí sería el propio teléfono. EXPO_PUBLIC_API_URL siempre manda.
 const API_URL = (
-  process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "web" ? "http://localhost:3001" : "https://micolector.vercel.app/api")
+  process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === "web" ? "http://localhost:3001" : "https://micolector.ogcmaster11.workers.dev/api")
 ).replace(/\/$/, "");
 
 /** Fotos de sitios que no se dejan mostrar desde otro dominio: pasan por nuestra API (/img). */
@@ -176,7 +176,7 @@ export function setSessionToken(token: string | null) {
 
 /**
  * En la web, index.html pide los datos de la primera pantalla mientras baja el JavaScript (ver
- * scripts/vercel-build.mjs). La primera vez que la app pide esa misma URL usa esa respuesta en vez de esperar otra.
+ * scripts/web-static.mjs). La primera vez que la app pide esa misma URL usa esa respuesta en vez de esperar otra.
  */
 function takePreloaded(url: string): Promise<Response> | undefined {
   if (Platform.OS !== "web" || typeof window === "undefined") return undefined;

@@ -23,7 +23,7 @@ createServer(async (req, res) => {
   // Mismas cabeceras de seguridad que en Vercel (menos HSTS, que aquí es http).
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (k !== "strict-transport-security") res.setHeader(k, v);
   const url = new URL(req.url ?? "/", "http://x");
-  // Como en Vercel (scripts/vercel-build.mjs): cartas, sets, juegos y mapa del sitio los arma la API (SEO).
+  // Como en Cloudflare (apps/api/src/worker.ts): cartas, sets, juegos y mapa del sitio los arma la API (SEO).
   // La API usa como plantilla el index.html de la web: levántala con SEO_TEMPLATE=apps/app/dist/index.html.
   const seo = /^\/(card|set)\/(\d+(?:-[a-z0-9-]*)?)\/?$/.exec(url.pathname) ?? /^\/(precios)\/([a-z0-9-]+)\/?$/.exec(url.pathname);
   const sitemap = /^\/sitemap(-[a-z0-9-]+)?\.xml$/.test(url.pathname);
