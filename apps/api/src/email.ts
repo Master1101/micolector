@@ -3,7 +3,7 @@
 // Sin dominio propio Resend solo deja mandar desde onboarding@resend.dev a la misma cuenta de Resend.
 import { BRAND } from "./brand.js";
 export const emailEnabled = () => Boolean(process.env.RESEND_API_KEY);
-export const siteUrl = () => (process.env.SITE_URL || "https://micolector.vercel.app").replace(/\/+$/, "");
+export const siteUrl = () => (process.env.SITE_URL || "https://micolector.ogcmaster11.workers.dev").replace(/\/+$/, "");
 const from = () => process.env.EMAIL_FROM || `${BRAND} <onboarding@resend.dev>`;
 
 export interface Email { to: string; subject: string; html: string; text: string; replyTo?: string }

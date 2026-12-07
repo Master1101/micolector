@@ -130,7 +130,7 @@ export function onePieceCover(productHtml: string, productPath: string): string 
 
 async function exists(url: string) {
   try {
-    const r = await fetch(url, { method: "HEAD", headers: { "user-agent": "TCGHitsBot/1.0 (+https://micolector.vercel.app)" } });
+    const r = await fetch(url, { method: "HEAD", headers: { "user-agent": "TCGHitsBot/1.0 (+https://micolector.ogcmaster11.workers.dev)" } });
     return r.ok && /^image\//.test(r.headers.get("content-type") ?? "");
   } catch {
     return false;

@@ -8,4 +8,4 @@ Disallow: /restablecer
 Disallow: /api/auth/
 Disallow: /api/portfolio
 
-Sitemap: https://micolector.vercel.app/sitemap.xml
+Sitemap: https://micolector.ogcmaster11.workers.dev/sitemap.xml

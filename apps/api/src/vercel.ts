@@ -1,5 +1,5 @@
 // Entrada para Vercel: sirve la API de Fastify bajo /api/* en el mismo dominio que la web.
-// scripts/vercel-build.mjs la empaqueta en una sola función.
+// (Vercel ya no se usa: la web vive en Cloudflare. Se queda por apiPath, que usan las pruebas.)
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { buildApp } from "./app.js";
 

@@ -105,7 +105,7 @@ export default function CardScreen() {
           </Text>
           <View style={{ marginVertical: 4 }}>
             <ShareCardButton t={t} build={shareData} slug={slugOf(card.name, card.number)}
-              url={`${typeof location !== "undefined" ? location.host : "micolector.vercel.app"}${cardPath(card)}`} />
+              url={`${typeof location !== "undefined" ? location.host : "micolector.ogcmaster11.workers.dev"}${cardPath(card)}`} />
           </View>
 
           {raw.length > 0 && <View style={s.priceBox}>

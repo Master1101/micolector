@@ -7,7 +7,7 @@
 import { runInPage } from "./runner.js";
 import { runPcInPage } from "./runner-pc.js";
 
-const API = "https://micolector.vercel.app/api";
+const API = "https://micolector.ogcmaster11.workers.dev/api";
 const DEFAULTS = { enabled: false, token: "", day: 2, hour: 13, limit: 60, lastRun: 0, status: null, running: false,
   pc: true, pcLimit: 40, pcStatus: null };
 const MIN_GAP_MS = 20 * 60 * 60 * 1000; // nunca dos corridas en menos de 20 horas

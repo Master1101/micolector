@@ -73,9 +73,9 @@ La columna `source` en los precios deja lugar para eBay (promedio de las última
 
 ## Producción
 
-- **Vercel** sirve la web y la API en el mismo dominio (`/api/*`). `npm run vercel-build` arma `.vercel/output` con la [Build Output API](https://vercel.com/docs/build-output-api): la web estática y la API empaquetada como una sola función. En Vercel van las variables `DATABASE_URL` (conexión *pooled* de Neon) y `PG_POOL_MAX=3`.
-- **Neon** (Postgres). Cabe en el plan gratis (0.5 GB) al inicio; el historial semanal lo va llenando, así que en unas semanas hay que pasar al plan de pago por uso.
-- **GitHub Actions** corre `sync-semanal.yml` con el secreto `DATABASE_URL` (conexión directa de Neon).
+- **Cloudflare Workers** sirve la web y la API en el mismo dominio (https://micolector.ogcmaster11.workers.dev). Ver `docs/cloudflare.md`.
+- **Servidor Oracle (gratis)** con Postgres 18; Cloudflare llega por un túnel + Hyperdrive. Ver `docs/servidor.md`.
+- **Vercel y Neon ya no se usan** (7 dic 2026): micolector.vercel.app solo redirige al sitio nuevo.
 
 ## Prueba e2e (navegador)
 

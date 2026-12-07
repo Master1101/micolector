@@ -1,11 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "npm ci",
-  "buildCommand": "npm run vercel-build",
-  "git": {
-    "deploymentEnabled": {
-      "main": false
-    }
-  }
+  "installCommand": "echo sin-instalar",
+  "buildCommand": "mkdir -p .redireccion && echo MiColector se mudo > .redireccion/index.html",
+  "outputDirectory": ".redireccion",
+  "redirects": [
+    { "source": "/(.*)", "destination": "https://micolector.ogcmaster11.workers.dev/$1", "permanent": true }
+  ],
+  "git": { "deploymentEnabled": false }
 }

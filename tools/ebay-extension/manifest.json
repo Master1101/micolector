@@ -12,7 +12,7 @@
   "host_permissions": [
     "https://www.ebay.com/*",
     "https://www.pricecharting.com/*",
-    "https://micolector.vercel.app/*"
+    "https://micolector.ogcmaster11.workers.dev/*"
   ],
   "background": {
     "service_worker": "background.js",

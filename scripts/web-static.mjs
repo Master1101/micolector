@@ -1,5 +1,5 @@
 // Arma la web (Expo) como archivos estáticos listos para publicar, en la carpeta `dir`: index.html con título,
-// arranque rápido y CSP; robots.txt y version.json. La usan scripts/vercel-build.mjs y scripts/cloudflare-build.mjs.
+// arranque rápido y CSP; robots.txt y version.json. La usa scripts/cloudflare-build.mjs.
 // Devuelve las cabeceras de seguridad (con la huella del script de arranque) y la ruta del index.html.
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -93,7 +93,7 @@ export function buildWebStatic(dir, { commit } = {}) {
 
   // robots.txt con el dominio del sitio (PUBLIC_SITE_URL cuando haya dominio propio).
   // La API no se bloquea: Google la necesita para pintar las páginas (su JSON lleva "noindex").
-  const site = (process.env.PUBLIC_SITE_URL ?? "https://micolector.vercel.app").replace(/\/$/, "");
+  const site = (process.env.PUBLIC_SITE_URL ?? "https://micolector.ogcmaster11.workers.dev").replace(/\/$/, "");
   writeFileSync(
     `${dir}/robots.txt`,
     ["User-agent: *", "Allow: /", "Disallow: /cuenta", "Disallow: /portafolio", "Disallow: /lote", "Disallow: /olvide",
