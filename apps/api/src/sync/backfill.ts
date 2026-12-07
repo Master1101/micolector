@@ -60,8 +60,8 @@ async function loadWeek(week: string, games: Set<number>) {
       }
       for (let i = 0; i < rows.length; i += 20000) {
         const r = await pool.query(
-          `insert into price_history (product_id, sub_type, week, low, mid, market)
-           select x.product_id, x.sub_type, $2::date, x.low, x.mid, x.market
+          `insert into price_history (product_id, sub_type, week, market)
+           select x.product_id, x.sub_type, $2::date, x.market
            from jsonb_to_recordset($1::jsonb) as x(product_id int, sub_type text, low numeric, mid numeric, market numeric)
            join products p on p.id = x.product_id
            on conflict (product_id, sub_type, source, week) do nothing`,

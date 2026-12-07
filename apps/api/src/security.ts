@@ -13,7 +13,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  * fuera de Vercel esos encabezados los puede inventar cualquiera, así que se usa la conexión.
  */
 export function clientIp(req: Req): string {
-  if (process.env.VERCEL) return first(req.headers["x-real-ip"]) ?? first(req.headers["x-forwarded-for"]) ?? req.ip;
+  if (process.env.VERCEL || process.env.CLOUDFLARE) return first(req.headers["x-real-ip"]) ?? first(req.headers["x-forwarded-for"]) ?? req.ip;
   return req.ip;
 }
 

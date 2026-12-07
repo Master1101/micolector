@@ -24,7 +24,8 @@
     "conteo": "tsx src/sync/conteo-run.ts",
     "revisar-japonesas": "tsx src/sync/revisar-run.ts",
     "fx": "tsx src/sync/fx-run.ts",
-    "admin": "node --env-file-if-exists=.env --import tsx src/admin/server.ts"
+    "admin": "node --env-file-if-exists=.env --import tsx src/admin/server.ts",
+    "test:worker": "TSX_TSCONFIG_PATH=tsconfig.worker.json node --import tsx --test test/*.test.ts"
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",

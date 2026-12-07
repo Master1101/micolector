@@ -6,6 +6,8 @@
 import { parseArgs } from "node:util";
 import { pool } from "../db.js";
 import { refreshExploreStats } from "./explore-stats.js";
+import { compactHistory } from "./history.js";
+import { warmCache } from "./warm.js";
 import { migrate } from "../migrate.js";
 import { HISTORY_MIN_MARKET, fillPrevFromHistory, refreshMainPrices } from "./derived.js";
 import { groupDate, tcgcsv, toPriceRow, toProductRow, weekStart, type TcgcsvGroup } from "./tcgcsv.js";
@@ -53,11 +55,11 @@ async function upsertPrices(rows: ReturnType<typeof toPriceRow>[], week: string)
     [json],
   );
   await pool.query(
-    `insert into price_history (product_id, sub_type, week, low, mid, market)
-     select x.product_id, x.sub_type, $2::date, x.low, x.mid, x.market from ${recordset}
+    `insert into price_history (product_id, sub_type, week, market)
+     select x.product_id, x.sub_type, $2::date, x.market from ${recordset}
      where x.market >= ${HISTORY_MIN_MARKET}
      on conflict (product_id, sub_type, source, week) do update set
-       low = excluded.low, mid = excluded.mid, market = excluded.market`,
+       market = excluded.market`,
     [json, week],
   );
 }
@@ -139,6 +141,10 @@ async function main() {
     console.log(`precio anterior desde historial: ${prevFilled}; precios principales actualizados: ${mainUpdated}`);
 
     await refreshExploreStats();
+    // Lo de más de 6 meses queda en un punto por mes (ver sync/history.ts).
+    console.log(`historial compactado: ${await compactHistory()} filas`);
+    // Respuestas pesadas ya armadas para la web (ver sync/warm.ts). Si falla, la web las arma sola.
+    console.log(`respuestas guardadas: ${await warmCache().catch((e) => `falló (${(e as Error).message})`)}`);
 
     const status = stats.failedSets.length ? "partial" : "ok";
     await pool.query("update sync_runs set finished_at = now(), status = $2, stats = $3 where id = $1", [runId, status, stats]);

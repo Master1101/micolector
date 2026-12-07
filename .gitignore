@@ -10,3 +10,6 @@ apps/app/web-build/
 .DS_Store
 .vercel/
 e2e/fallas/
+.cloudflare/
+.wrangler/
+.dev.vars

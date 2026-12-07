@@ -1,0 +1,12 @@
+{
+  // Igual que tsconfig.json, pero "fastify" y "@fastify/cors" son los de bolsillo (como en Cloudflare Workers).
+  // Lo usa `npm run test:worker`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "fastify": ["./src/mini-fastify.ts"],
+      "@fastify/cors": ["./src/mini-cors.ts"]
+    }
+  }
+}

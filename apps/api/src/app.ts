@@ -7,7 +7,7 @@ import {
 import { createSupportMessage } from "./support.js";
 import { recordView } from "./analytics.js";
 import { emailErrorDigest, recordError } from "./errors.js";
-import { cardMeta, gameMeta, pageTemplate, renderPage, setMeta, sitemapIndex, sitemapPart, type PageMeta } from "./seo.js";
+import { cardMeta, gameMeta, gamesWithSlugs, pageTemplate, renderPage, setMeta, sitemapIndex, sitemapPart, type PageMeta } from "./seo.js";
 import { matchLines } from "./batch.js";
 import { createAlert, deleteAlert, emailTriggeredAlerts, listAlerts, markAlertsSeen } from "./alerts.js";
 import { pushDevices, pushTriggeredAlerts, sendTestPush, subscribe, unsubscribe, vapidKeys } from "./push.js";
@@ -51,8 +51,10 @@ async function pickOne(productId: number, lang: Lang, grade: Grade) {
 }
 
 // Todas las consultas de usuarios leen solo nuestra BD; nunca se llama a fuentes externas aquí.
-export async function buildApp() {
-  const app = Fastify({ logger: process.env.NODE_ENV !== "test", bodyLimit: 1024 * 1024 });
+export async function buildApp(opts: { logger?: boolean } = {}) {
+  // En Cloudflare los registros los guarda la plataforma (y pino no corre ahí).
+  const logger = opts.logger ?? (process.env.NODE_ENV !== "test" && !process.env.CLOUDFLARE);
+  const app = Fastify({ logger, bodyLimit: 1024 * 1024 });
   // Solo nuestros orígenes pueden leer respuestas desde otro dominio (ver allowedOrigin).
   await app.register(cors, { origin: (origin, cb) => cb(null, allowedOrigin(origin)) });
 
@@ -81,20 +83,29 @@ export async function buildApp() {
       return sendPage(reply, meta);
     });
   }
-  app.get<{ Params: { slug: string } }>("/seo/precios/:slug", async (req, reply) =>
-    sendPage(reply, /^[a-z0-9-]{1,80}$/.test(req.params.slug) ? await gameMeta(req.params.slug) : null));
+  // Ya armada en api_cache (en Cloudflare cada visita tiene 10 ms de CPU); solo juegos que existen.
+  app.get<{ Params: { slug: string } }>("/seo/precios/:slug", async (req, reply) => {
+    const slug = req.params.slug;
+    const known = (await cached("seo:juegos", gamesWithSlugs)).some((g) => g.slug === slug);
+    return sendPage(reply, known ? await cached(`seo:precios:${slug}`, () => gameMeta(slug)) : null);
+  });
   const sendXml = (reply: FastifyReply, body: string | null) =>
     body === null ? reply.code(404).send({ error: "no existe" })
       : reply.header("cache-control", SEO_CACHE).type("application/xml; charset=utf-8").send(body);
-  app.get("/sitemap.xml", async (_req, reply) => sendXml(reply, await sitemapIndex()));
-  app.get<{ Params: { part: string } }>("/sitemap-:part", async (req, reply) =>
-    sendXml(reply, /^[a-z0-9-]+\.xml$/.test(req.params.part) ? await sitemapPart(req.params.part.slice(0, -4)) : null));
+  // Los mapas del sitio se guardan ya armados (api_cache): armar el de cartas gasta mucho CPU y en Cloudflare
+  // cada visita tiene 10 ms. Solo nombres válidos, para que nadie llene la tabla con nombres inventados.
+  app.get("/sitemap.xml", async (_req, reply) => sendXml(reply, await cached("sitemap", sitemapIndex)));
+  app.get<{ Params: { part: string } }>("/sitemap-:part", async (req, reply) => {
+    const part = req.params.part.replace(/\.xml$/, "");
+    if (!/\.xml$/.test(req.params.part) || !/^(paginas|sets|cartas-\d{1,4})$/.test(part)) return sendXml(reply, null);
+    return sendXml(reply, await cached(`sitemap:${part}`, () => sitemapPart(part)));
+  });
 
   // Analítica anónima: la app avisa qué tipo de página se abrió. Si falla, no afecta nada.
   app.post<{ Body: { path?: unknown; ref?: unknown; nuevo?: unknown; cuenta?: unknown; lang?: unknown } }>("/events/view", async (req, reply) => {
     try { await limit(`view|${clientIp(req)}`, 300, 60); } catch { return reply.code(204).send(); }
     const b = req.body ?? {};
-    const country = process.env.VERCEL ? String(req.headers["x-vercel-ip-country"] ?? "") : null;
+    const country = process.env.VERCEL || process.env.CLOUDFLARE ? String(req.headers["x-vercel-ip-country"] ?? "") : null;
     await recordView({
       path: b.path, ref: b.ref, nuevo: b.nuevo, cuenta: b.cuenta, lang: b.lang,
       ip: clientIp(req), ua: String(req.headers["user-agent"] ?? ""), country,

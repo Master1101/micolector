@@ -12,7 +12,8 @@ import { cardPath, gamePath, gameSlug, setPath } from "./slug.js";
 
 export const SITE = (process.env.PUBLIC_SITE_URL ?? "https://micolector.vercel.app").replace(/\/$/, "");
 /** Cartas por archivo del mapa del sitio (Google acepta hasta 50,000; con fotos conviene menos). */
-export const SITEMAP_PAGE = 10000;
+// 2,500 por archivo: armar uno gasta poco CPU (en Cloudflare cada visita tiene 10 ms) y se guarda ya armado.
+export const SITEMAP_PAGE = 2500;
 
 let template: string | null = null;
 /** El index.html de la web; en Vercel va junto a la función. Sin él se usa uno mínimo. */
@@ -229,7 +230,7 @@ export async function setMeta(id: number): Promise<PageMeta | null> {
 }
 
 /** Juegos con productos, con su parte del link (/precios/<slug>). */
-async function gamesWithSlugs() {
+export async function gamesWithSlugs() {
   const { rows } = await pool.query(
     `select g.id, g.display_name as name from games g
      where g.enabled and exists (select 1 from products p where p.game_id = g.id)`,

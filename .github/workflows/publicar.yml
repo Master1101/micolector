@@ -5,9 +5,9 @@
 # construye la punta actual de main.
 name: Publicar en Vercel
 
+# Desde dic 2026 el sitio se publica en Cloudflare (Workers Builds, sin minutos de GitHub; ver docs/cloudflare.md).
+# Esto queda solo a mano, por si hay que volver a Vercel.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:

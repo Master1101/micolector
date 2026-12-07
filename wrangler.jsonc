@@ -1,0 +1,28 @@
+// Cloudflare Workers: la web (archivos estáticos) y la API en un solo Worker. Ver docs/cloudflare.md.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "micolector",
+  "main": "apps/api/src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Fastify no corre en Workers (genera código con new Function): se usa la versión de bolsillo (ver mini-fastify.ts).
+  "alias": {
+    "fastify": "./apps/api/src/mini-fastify.ts",
+    "@fastify/cors": "./apps/api/src/mini-cors.ts"
+  },
+  "assets": {
+    "directory": ".cloudflare/public",
+    "binding": "ASSETS",
+    // Cualquier otra dirección abre la app (es de una sola página).
+    "not_found_handling": "single-page-application",
+    // Estas pasan primero por la API: datos, páginas con SEO y mapa del sitio.
+    "run_worker_first": ["/api/*", "/api", "/card/*", "/set/*", "/precios/*", "/sitemap*"]
+  },
+  // La API corre cerca de la base (Neon, AWS us-east-2) y no cerca de cada visitante: cada visita hace varias consultas.
+  "placement": { "mode": "smart" },
+  // Avisos de alertas de precio, diario a las 9:00 a.m. de CDMX (15:00 UTC).
+  "triggers": { "crons": ["0 15 * * *"] },
+  "observability": { "enabled": true }
+  // Hyperdrive (gratis): conexiones a Neon ya abiertas y más rápidas. Al crearlo en Cloudflare, quitar las // y poner su id:
+  // ,"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "PEGAR_ID_DE_HYPERDRIVE" }]
+}
