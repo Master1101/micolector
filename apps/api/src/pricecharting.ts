@@ -408,7 +408,8 @@ export async function applyPcPrices(items: { id: number; price: number }[]) {
     [ids, prices, PC_SOURCE, HISTORY_MIN_MARKET],
   );
   await pool.query("delete from prices_current where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay'", [ids]);
-  await pool.query("delete from price_history where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay'", [ids]);
+  // Solo el punto de esta semana: las semanas pasadas de eBay se quedan en la gráfica (antes se borraban todas).
+  await pool.query("delete from price_history where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay' and week = date_trunc('week', current_date)::date", [ids]);
   await pool.query(
     `update products p set main_sub_type = 'Normal', main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
      from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = $2 and p.id = any($1::int[])`,
@@ -498,7 +499,7 @@ export async function applyPcPrice(productId: number, price: number) {
     );
   }
   await pool.query("delete from prices_current where product_id = $1 and sub_type = 'Normal' and source = 'ebay'", [productId]);
-  await pool.query("delete from price_history where product_id = $1 and sub_type = 'Normal' and source = 'ebay'", [productId]);
+  await pool.query("delete from price_history where product_id = $1 and sub_type = 'Normal' and source = 'ebay' and week = date_trunc('week', current_date)::date", [productId]);
   await pool.query(
     `update products p set main_sub_type = 'Normal', main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
      from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = $2 and p.id = $1`,
@@ -530,7 +531,8 @@ export interface PcCardItem {
  * 0) las de algún portafolio, 1) las que alguien abrió (su cuadro PSA las pidió) y aún no se leen desde entonces,
  * 2) relleno por popularidad: juego (game-rank), luego sets con más cartas en portafolios o abiertas, luego las más caras.
  * Solo cartas ya empatadas en pc_cards (su set de PriceCharting ya se leyó). Nunca leídas, o con más de 60 días
- * (Ogar, 6 dic); las que pidieron verificación, otra vez al día siguiente.
+ * (Ogar, 6 dic); las que pidieron verificación, otra vez al día siguiente. Al actualizar por popularidad se saltan las
+ * que eBay ya buscó en PSA 10 y PSA 9 dentro del plazo (sus ventas ya se juntan en ebay_sales).
  */
 export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
   const [ids, ranks] = await gameRanks();
@@ -539,7 +541,11 @@ export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
        select distinct on (pc.product_id) pc.pc_id, pc.product_id, pc.url, pc.graded_at, pc.grade_status, p.name, p.game_id, p.set_id,
               p.main_market,
               exists (select 1 from portfolio_items i where i.product_id = pc.product_id) as in_portfolio,
-              (select max(e.requested_at) from ebay_sales e where e.product_id = pc.product_id and e.grade <> '' and e.priority <= 1) as asked_at
+              (select max(e.requested_at) from ebay_sales e where e.product_id = pc.product_id and e.grade <> '' and e.priority <= 1) as asked_at,
+              -- Cuándo eBay (no esta misma página) buscó por última vez los dos grados: si fue hace poco, no hace falta leerla aquí.
+              (select case when count(*) = 2 then min(e.fetched_at) end from ebay_sales e
+                where e.product_id = pc.product_id and e.grade in ('psa10', 'psa9') and e.query <> 'pricecharting'
+                  and e.status in ('ok', 'none')) as ebay_at
        from pc_cards pc join products p on p.id = pc.product_id
        order by pc.product_id, pc.updated_at desc
      ),
@@ -554,10 +560,11 @@ export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
      from c join sets st on st.id = c.set_id join games g on g.id = c.game_id
             left join pop on pop.set_id = c.set_id
             left join unnest($2::int[], $3::int[]) as r(id, rank) on r.id = c.game_id
-     where c.graded_at is null
-        or (c.grade_status = 'blocked' and c.graded_at < now() - interval '1 day')
-        or c.graded_at < now() - (case when c.in_portfolio then $4::int else $5::int end) * interval '1 day'
-        or c.asked_at > c.graded_at
+     where (c.grade_status = 'blocked' and c.graded_at < now() - interval '1 day')
+        or c.asked_at > coalesce(c.graded_at, 'epoch')
+        or ((c.graded_at is null or c.graded_at < now() - (case when c.in_portfolio then $4::int else $5::int end) * interval '1 day')
+            -- Relleno por popularidad: si eBay ya trajo PSA 10 y PSA 9 dentro del plazo, se salta (no buscar dos veces lo mismo).
+            and (c.in_portfolio or c.ebay_at is null or c.ebay_at < now() - $5::int * interval '1 day'))
      order by prio, (c.game_id = $6 and not c.in_portfolio and not coalesce(c.asked_at > coalesce(c.graded_at, 'epoch'), false)), coalesce(r.rank, 999), coalesce(pop.n, 0) desc, c.main_market desc nulls last, c.product_id
      limit $1`,
     [limit, ids, ranks, PC_CARD_DAYS_PORTFOLIO, PC_CARD_DAYS, PC_LAST_GAME],
@@ -655,5 +662,5 @@ async function applyGradedPrice(productId: number, label: string, price: number)
     );
   }
   await pool.query("delete from prices_current where product_id = $1 and sub_type = $2 and source = 'ebay'", [productId, label]);
-  await pool.query("delete from price_history where product_id = $1 and sub_type = $2 and source = 'ebay'", [productId, label]);
+  await pool.query("delete from price_history where product_id = $1 and sub_type = $2 and source = 'ebay' and week = date_trunc('week', current_date)::date", [productId, label]);
 }

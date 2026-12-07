@@ -78,8 +78,12 @@ const GAME = 1068, SET = 991068, GAME_EN = 68, SET_EN = 990068;
 async function cleanup() {
   await pool.query("delete from pc_cards where slug in ('one-piece-japanese-prueba-set', 'one-piece-prueba-en')");
   await pool.query("delete from pc_sets where slug like 'one-piece-japanese-prueba%' or slug in ('one-piece-prueba-en', 'one-piece-zzdemanda-cartas', 'one-piece-zzotro-set')");
-  await pool.query("delete from ebay_sales where product_id = 9900690");
-  await pool.query("delete from products where id = 9900690");
+  await pool.query("delete from ebay_sales where product_id in (9900690, 9900700, 9900701)");
+  await pool.query("delete from pc_cards where product_id in (9900700, 9900701)");
+  await pool.query("delete from prices_current where product_id in (9900700, 9900701)");
+  await pool.query("delete from price_history where product_id in (9900700, 9900701)");
+  await pool.query("delete from products where id in (9900690, 9900700, 9900701)");
+  await pool.query("delete from sets where id = 990070");
   await pool.query("delete from sets where id = 990069");
   await pool.query("delete from ebay_sales where product_id in (select id from products where set_id in ($1, $2))", [SET, SET_EN]);
   await pool.query("delete from portfolio_items where product_id in (select id from products where set_id in ($1, $2))", [SET, SET_EN]);
@@ -202,6 +206,37 @@ test("sets en inglés: solo empate (precio suelto sigue de TCGplayer); cartas po
   assert.deepEqual(e2, [{ grade: "psa10", status: "ok", done: true }, { grade: "psa9", status: "none", done: true }]);
   const ebayQ = (await pickQueue(500)).filter((x) => x.product_id === 9900682 && x.grade !== "");
   assert.deepEqual(ebayQ, []);
+});
+
+test("PriceCharting no borra las semanas pasadas de eBay y no relee PSA que eBay ya trajo", async () => {
+  await pool.query("insert into sets (id, game_id, name) values (990070, $1, 'Zzhistoria')", [GAME_EN]);
+  await pool.query("insert into products (id, game_id, set_id, name, number, is_card) values (9900700, $1, 990070, 'Zoro', 'ZZ96-001', true), (9900701, $1, 990070, 'Nami', 'ZZ96-002', true)", [GAME_EN]);
+  await pool.query(
+    `insert into pc_cards (pc_id, product_id, slug, url, title, updated_at) values
+       (700, 9900700, 'one-piece-zzhistoria', '/game/x/zoro', 'Zoro ZZ96-001', now()),
+       (701, 9900701, 'one-piece-zzhistoria', '/game/x/nami', 'Nami ZZ96-002', now())`);
+  // eBay ya dejó dos semanas de PSA 10 de Zoro (una pasada y la actual).
+  await pool.query(
+    `insert into price_history (product_id, sub_type, source, week, market) values
+       (9900700, 'PSA 10', 'ebay', date_trunc('week', current_date)::date - 7, 90),
+       (9900700, 'PSA 10', 'ebay', date_trunc('week', current_date)::date, 95)`);
+  await saveCardResult({ pcId: 700, psa10: "$100.00", psa10Sales: [{ date: "2026-11-02", title: "Zoro PSA 10", price: "$100" }], psa9Sales: [] });
+  const { rows: h } = await pool.query(
+    "select source, market::float8 as m from price_history where product_id = 9900700 and sub_type = 'PSA 10' order by week, source");
+  // La semana pasada de eBay se queda; esta semana queda solo la de la corrida más reciente (PriceCharting).
+  assert.deepEqual(h, [{ source: "ebay", m: 90 }, { source: "pricecharting", m: 100 }]);
+
+  // Nami: eBay ya buscó PSA 10 y PSA 9 hace 3 días. Por popularidad no se vuelve a leer en PriceCharting...
+  await pool.query(
+    `insert into ebay_sales (product_id, lang, grade, priority, status, query, sales, fetched_at) values
+       (9900701, 'en', 'psa10', 2, 'ok', 'nami psa 10', '[]', now() - interval '3 days'),
+       (9900701, 'en', 'psa9', 3, 'none', 'nami psa 9', '[]', now() - interval '3 days')`);
+  let q = (await pcCardQueue(1000)).map((c) => c.product_id);
+  assert.ok(!q.includes(9900701));
+  // ...pero si eBay solo trajo un grado, sí.
+  await pool.query("delete from ebay_sales where product_id = 9900701 and grade = 'psa9'");
+  q = (await pcCardQueue(1000)).map((c) => c.product_id);
+  assert.ok(q.includes(9900701));
 });
 
 test("sets con cartas pedidas van primero y la lista de espera dice qué les falta", async () => {
