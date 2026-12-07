@@ -428,7 +428,8 @@ export async function buildApp() {
     const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 600);
     const items = await pickQueue(limit);
     reply.header("cache-control", "no-store");
-    return { items: items.map(({ product_id, lang, grade, url }) => ({ product_id, lang, ...(grade ? { grade } : {}), url })) };
+    // name/number/set_name: para que el registro de la extensión diga qué carta busca.
+    return { items: items.map(({ product_id, lang, grade, url, name, number, set_name }) => ({ product_id, lang, ...(grade ? { grade } : {}), url, name, number, set_name })) };
   });
 
   // Cuerpo (JSON, también como text/plain para poder mandarlo sin CORS desde ebay.com):

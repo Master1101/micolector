@@ -64,5 +64,6 @@ que una app que usan otros no puede mostrar sus precios sin permiso escrito. Si 
 - `/pc/queue` pone primero los sets que traen cartas pedidas (portafolios o fichas abiertas) que aún no tienen su carta de
   PriceCharting, y manda `info` por set: juego, idioma, si toma precio suelto y por qué toca (demanda / nuevo / refresco /
   reintento). `/pc/cards/queue` manda también set, juego y `why` (portafolio / abierta / popularidad).
+- `/ebay/queue` manda también `name`, `number` y `set_name` de cada carta, para el registro.
 - `POST /espera` (`{ token }`, solo lee) da la pestaña "Lista de espera" de la extensión 3.3: cartas pedidas bajo demanda con lo
   que les falta en eBay y en PriceCharting, y cuántas cosas siguen en cada fila.
