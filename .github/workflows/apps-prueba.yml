@@ -1,0 +1,99 @@
+name: Apps de prueba (Android e iOS)
+
+# Arma las apps de celular para probar, sin cuentas de Expo ni de Apple:
+# - Android: APK listo para instalar (firmado con la llave de prueba).
+# - iOS: .ipa SIN firmar, para instalar con Sideloadly/AltStore y tu Apple ID (ver docs/apps-prueba.md).
+# Además abre cada app en un emulador/simulador y guarda capturas y errores.
+on:
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: "Armar también iOS (usa minutos de Mac, que cuentan 10x)"
+        type: boolean
+        default: true
+  push:
+    branches: [claude/project-thread-g3cluj]
+    paths: [".github/workflows/apps-prueba.yml", "scripts/apps/**", "apps/app/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-prueba-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - name: Generar proyecto Android
+        working-directory: apps/app
+        run: npx expo prebuild --platform android --no-install
+      - name: Armar APK
+        working-directory: apps/app/android
+        # arm64 = celulares de verdad; x86_64 = el emulador de la prueba.
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+      - run: cp apps/app/android/app/build/outputs/apk/release/app-release.apk TCGHits-prueba.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: TCGHits-android-apk, path: TCGHits-prueba.apk, retention-days: 30 }
+      - name: Activar KVM para el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Probar en emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash scripts/apps/probar-android.sh TCGHits-prueba.apk prueba-android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: prueba-android, path: prueba-android, retention-days: 14 }
+
+  ios:
+    if: github.event_name == 'push' || inputs.ios
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Generar proyecto iOS
+        working-directory: apps/app
+        run: npx expo prebuild --platform ios
+      - name: Armar .ipa sin firmar (para iPhone)
+        working-directory: apps/app/ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME="${WS%.xcworkspace}"
+          echo "SCHEME=$SCHEME" >> "$GITHUB_ENV"
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build-device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          mkdir -p Payload && cp -R build-device/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry "$GITHUB_WORKSPACE/TCGHits-prueba.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: TCGHits-ios-ipa, path: TCGHits-prueba.ipa, retention-days: 30 }
+      - name: Armar para el simulador
+        working-directory: apps/app/ios
+        run: |
+          xcodebuild -workspace "$SCHEME.xcworkspace" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+      - name: Probar en simulador
+        run: bash scripts/apps/probar-ios.sh "$(ls -d apps/app/ios/build-sim/Build/Products/Release-iphonesimulator/*.app | head -1)" prueba-ios
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: prueba-ios, path: prueba-ios, retention-days: 14 }
