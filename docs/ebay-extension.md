@@ -55,3 +55,15 @@ PriceCharting, como piden sus términos.
 **Riesgo aceptado por Ogar (5 dic 2026):** el robots.txt de PriceCharting permite leer estas páginas, pero sus términos dicen
 que una app que usan otros no puede mostrar sus precios sin permiso escrito. Si lo piden, se apaga la casilla y se borra con
 `delete from prices_current where source = 'pricecharting'` (y lo mismo en `price_history`).
+
+## Sets en inglés y lista de espera (7 dic 2026)
+
+- Los sets en inglés (Pokémon, One Piece, Magic…) se leen **solo para aprender qué carta de PriceCharting es cuál**: por eso
+  salen "0 con precio" (el precio suelto inglés sigue de TCGplayer). Sin ese empate no se puede leer el PSA 10 / PSA 9 de
+  esas cartas. Se vuelven a leer cada **90 días** (antes 30); los japoneses con precio suelto, cada 6.
+- `/pc/queue` pone primero los sets que traen cartas pedidas (portafolios o fichas abiertas) que aún no tienen su carta de
+  PriceCharting, y manda `info` por set: juego, idioma, si toma precio suelto y por qué toca (demanda / nuevo / refresco /
+  reintento). `/pc/cards/queue` manda también set, juego y `why` (portafolio / abierta / popularidad).
+- `/ebay/queue` manda también `name`, `number` y `set_name` de cada carta, para el registro.
+- `POST /espera` (`{ token }`, solo lee) da la pestaña "Lista de espera" de la extensión 3.3: cartas pedidas bajo demanda con lo
+  que les falta en eBay y en PriceCharting, y cuántas cosas siguen en cada fila.

@@ -17,6 +17,7 @@ import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.j
 import { timingSafeEqual } from "node:crypto";
 import { allowedOrigin, check, clientIp, failed, limit } from "./security.js";
 import { pcCardQueue, pcQueue, saveCardResult, saveSetResult, saveSets } from "./pricecharting.js";
+import { waitlist } from "./espera.js";
 import { getExplore, getIndexHistory } from "./explore.js";
 import { cached } from "./cache.js";
 import { canUsePeriod, periodOf } from "./plans.js";
@@ -427,7 +428,8 @@ export async function buildApp() {
     const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 600);
     const items = await pickQueue(limit);
     reply.header("cache-control", "no-store");
-    return { items: items.map(({ product_id, lang, grade, url }) => ({ product_id, lang, ...(grade ? { grade } : {}), url })) };
+    // name/number/set_name: para que el registro de la extensión diga qué carta busca.
+    return { items: items.map(({ product_id, lang, grade, url, name, number, set_name }) => ({ product_id, lang, ...(grade ? { grade } : {}), url, name, number, set_name })) };
   });
 
   // Cuerpo (JSON, también como text/plain para poder mandarlo sin CORS desde ebay.com):
@@ -505,6 +507,14 @@ export async function buildApp() {
     if (!(await ingestOk(req, body.token))) return reply.code(401).send({ error: "token inválido" });
     const slug = String(body.slug ?? "");
     return saveSetResult(slug, body.blocked ? { blocked: true } : { rows: body.rows });
+  });
+  // { token }: lista de espera de la extensión (cartas pedidas bajo demanda y lo que sigue en cada fila). Solo lee.
+  app.post("/espera", async (req, reply) => {
+    const body = jsonBody(req.body);
+    if (!body) return reply.code(400).send({ error: "JSON inválido" });
+    if (!(await ingestOk(req, body.token))) return reply.code(401).send({ error: "token inválido" });
+    reply.header("cache-control", "no-store");
+    return waitlist();
   });
   // Cartas por leer una por una (PSA 10 / PSA 9): portafolios, abiertas y luego por popularidad.
   app.get<{ Querystring: { limit?: string } }>("/pc/cards/queue", async (req, reply) => {

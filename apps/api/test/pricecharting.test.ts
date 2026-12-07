@@ -5,7 +5,8 @@ import { pool } from "../src/db.js";
 import { mergeSales, saleDay } from "../src/ebay.js";
 import { pickQueue, saveResult } from "../src/sync/ebay-queue.js";
 import { migrate } from "../src/migrate.js";
-import { PC_LAST_GAME, gameOfSlug, kindOfName, matchRows, numberKey, onlyPsa9, parseSales, parseTitle, parseUsd, pcCardQueue, saveCardResult, saveSetResult, saveSets, type PcRow } from "../src/pricecharting.js";
+import { waitlist } from "../src/espera.js";
+import { PC_LAST_GAME, gameOfSlug, kindOfName, matchRows, numberKey, onlyPsa9, parseSales, parseTitle, parseUsd, pcCardQueue, pcQueue, saveCardResult, saveSetResult, saveSets, type PcRow } from "../src/pricecharting.js";
 
 test("lee nombre, número y versión del título", () => {
   assert.deepEqual(parseTitle("Roronoa Zoro OP01-001"), { name: "Roronoa Zoro", number: "OP01-001", kind: "normal" });
@@ -76,7 +77,10 @@ test("empata solo lo seguro", () => {
 const GAME = 1068, SET = 991068, GAME_EN = 68, SET_EN = 990068;
 async function cleanup() {
   await pool.query("delete from pc_cards where slug in ('one-piece-japanese-prueba-set', 'one-piece-prueba-en')");
-  await pool.query("delete from pc_sets where slug like 'one-piece-japanese-prueba%' or slug = 'one-piece-prueba-en'");
+  await pool.query("delete from pc_sets where slug like 'one-piece-japanese-prueba%' or slug in ('one-piece-prueba-en', 'one-piece-zzdemanda-cartas', 'one-piece-zzotro-set')");
+  await pool.query("delete from ebay_sales where product_id = 9900690");
+  await pool.query("delete from products where id = 9900690");
+  await pool.query("delete from sets where id = 990069");
   await pool.query("delete from ebay_sales where product_id in (select id from products where set_id in ($1, $2))", [SET, SET_EN]);
   await pool.query("delete from portfolio_items where product_id in (select id from products where set_id in ($1, $2))", [SET, SET_EN]);
   await pool.query("delete from users where email = 'pc-prueba@example.test'");
@@ -198,6 +202,31 @@ test("sets en inglés: solo empate (precio suelto sigue de TCGplayer); cartas po
   assert.deepEqual(e2, [{ grade: "psa10", status: "ok", done: true }, { grade: "psa9", status: "none", done: true }]);
   const ebayQ = (await pickQueue(500)).filter((x) => x.product_id === 9900682 && x.grade !== "");
   assert.deepEqual(ebayQ, []);
+});
+
+test("sets con cartas pedidas van primero y la lista de espera dice qué les falta", async () => {
+  await pool.query("insert into sets (id, game_id, name) values (990069, $1, 'Zzdemanda Cartas')", [GAME_EN]);
+  await pool.query("insert into products (id, game_id, set_id, name, number, is_card) values (9900690, $1, 990069, 'Kid', 'ZZ97-001', true)", [GAME_EN]);
+  await saveSets(["/console/one-piece-zzotro-set", "/console/one-piece-zzdemanda-cartas"]);
+  // Nadie la pidió: el set va en su orden normal, como set nuevo y solo para empatar (inglés, sin precio suelto).
+  let q = await pcQueue(300);
+  assert.deepEqual(q.info["one-piece-zzdemanda-cartas"], { game: "One Piece Card Game", lang: "en", price: false, why: "nuevo" });
+  // Alguien abrió la ficha de Kid: su set (por nombre, aún no leído) sube al principio.
+  await pool.query("insert into ebay_sales (product_id, lang, grade, priority) values (9900690, 'en', 'psa10', 1)");
+  q = await pcQueue(300);
+  assert.equal(q.sets[0], "one-piece-zzdemanda-cartas");
+  assert.deepEqual(q.info["one-piece-zzdemanda-cartas"], { game: "One Piece Card Game", lang: "en", price: false, why: "demanda", demand: 1 });
+  assert.equal(q.info["one-piece-zzotro-set"].why, "nuevo");
+  const w = await waitlist();
+  const kid = w.cards.find((c) => c.product_id === 9900690);
+  assert.equal(kid?.why, "abierta");
+  assert.equal(kid?.pc, "sin-set");
+  assert.deepEqual(kid?.ebay, ["psa10"]);
+  assert.equal(w.pcSets.next[0].slug, "one-piece-zzdemanda-cartas");
+  // Ya leído (aunque Kid no empatara): no se vuelve a pedir por demanda.
+  await saveSetResult("one-piece-zzdemanda-cartas", { rows: [] });
+  q = await pcQueue(300);
+  assert.ok(!q.sets.includes("one-piece-zzdemanda-cartas"));
 });
 
 test("fechas de venta y ventas juntas sin repetir", () => {
