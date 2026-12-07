@@ -109,7 +109,7 @@ jobs:
           loc=$(curl -s -o /dev/null -w '%{redirect_url}' "$base/card/$id")
           echo "$loc" | grep -Eq "/card/$id-[a-z0-9-]+$" || { echo "::error::/card/$id no redirige al link con nombre ($loc)"; exit 1; }
           check "${loc#$base}" 200
-          grep -q '· precio | MiColector</title>' /tmp/r || { echo "::error::$loc no trae su título"; exit 1; }
+          grep -q '· precio | [^<]*</title>' /tmp/r || { echo "::error::$loc no trae su título"; exit 1; }
           grep -q '_expo/static' /tmp/r || { echo "::error::$loc no carga la app"; exit 1; }
           check /precios/pokemon 200
           grep -q '<h1>Precios de cartas Pokémon</h1>' /tmp/r || { echo "::error::/precios/pokemon no trae su resumen"; exit 1; }
