@@ -1,4 +1,4 @@
-# Probar MiColector en el celular
+# Probar TCG Hits en el celular
 
 La app de celular es la misma de la web (Expo). En el teléfono usa la API de producción
 (`https://micolector.vercel.app/api`), así que ve los mismos precios y la misma cuenta.

@@ -28,7 +28,7 @@ export function pastMondays(today: Date, weeks: number): string[] {
 }
 
 async function loadWeek(week: string, games: Set<number>) {
-  const res = await fetch(`${ARCHIVE}/prices-${week}.ppmd.7z`, { headers: { "user-agent": "micolector-backfill/0.1" } });
+  const res = await fetch(`${ARCHIVE}/prices-${week}.ppmd.7z`, { headers: { "user-agent": "tcghits-backfill/0.1" } });
   if (!res.ok) {
     console.warn(`  ${week}: no hay archivo (HTTP ${res.status}), se omite`);
     return 0;

@@ -155,7 +155,7 @@ export const EXTRA_CURRENCIES = ["ARS", "CLP", "COP", "PEN", "UYU", "CRC", "GTQ"
 
 async function fetchRates(url: string, pick: (body: any) => Record<string, number> | undefined) {
   try {
-    const res = await fetch(url, { headers: { "user-agent": "micolector-sync/0.1" } });
+    const res = await fetch(url, { headers: { "user-agent": "tcghits-sync/0.1" } });
     if (!res.ok) return {};
     const rates = pick(await res.json()) ?? {};
     return Object.fromEntries(Object.entries(rates).filter(([c, r]) => /^[A-Z]{3}$/.test(c) && typeof r === "number" && r > 0));

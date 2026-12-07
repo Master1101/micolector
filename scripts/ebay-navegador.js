@@ -1,7 +1,7 @@
 // Ventas de eBay desde el navegador de Claude, con la sesión de eBay del proyecto (eBay pide sesión para ver vendidas).
 // Se corre como una sola expresión en una pestaña de https://www.ebay.com con la sesión iniciada.
 // El token va una vez en localStorage de ebay.com: localStorage.setItem("micolector_ebay_token", "<EBAY_INGEST_TOKEN>").
-// Lee la fila de MiColector (hasta 120 cartas, unos 16 min), busca cada carta despacio (6 a 10 s) y manda lo leído en tandas de 5.
+// Lee la fila de TCG Hits (hasta 120 cartas, unos 16 min), busca cada carta despacio (6 a 10 s) y manda lo leído en tandas de 5.
 // Si eBay pide captcha o iniciar sesión, se detiene: no se evade nada. Corre en segundo plano; el avance queda en
 // window.__micolector (consúltalo con otra expresión).
 (() => {

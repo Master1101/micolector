@@ -1,8 +1,8 @@
-// Service worker de MiColector: permite instalar la web como app y abrirla sin conexión.
+// Service worker de TCG Hits: permite instalar la web como app y abrirla sin conexión.
 // - Páginas: primero la red (siempre la versión nueva); sin red, la última copia guardada.
 // - Archivos de /_expo/static: llevan huella en el nombre, se guardan y se sirven desde caché.
 // - La API (/api) nunca se guarda: los precios y tu portafolio siempre vienen frescos.
-const CACHE = "micolector-v2"; // v2: tema Holo e íconos nuevos
+const CACHE = "tcghits-v3"; // v3: marca TCG Hits (íconos nuevos)
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
