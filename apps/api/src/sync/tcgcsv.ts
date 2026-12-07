@@ -3,7 +3,8 @@
 
 const BASE = process.env.TCGCSV_BASE ?? "https://tcgcsv.com/tcgplayer";
 const USER_AGENT = "tcghits-weekly-sync/0.1";
-const MAX_EXTENDED_LEN = 80;
+// Los atributos de TCGplayer (HP, tipo, texto...) no se muestran en la app: solo se leen número y rareza.
+// Guardarlos ocupaba ~66 MB de la base gratis de 1 GB (ver docs/cloudflare.md).
 
 export interface TcgcsvCategory { categoryId: number; name: string; displayName: string; modifiedOn: string }
 export interface TcgcsvGroup { groupId: number; name: string; abbreviation: string | null; publishedOn: string | null; modifiedOn: string; categoryId: number }
@@ -51,11 +52,9 @@ export function groupDate(publishedOn: string | null): string | null {
 }
 
 export function toProductRow(p: TcgcsvProduct): ProductRow {
-  const extended: Record<string, string> = {};
-  // Solo datos cortos (tipo, HP, color...). El texto largo de la carta ocupa ~1/3 de la BD y no lo usamos.
-  for (const e of p.extendedData ?? []) if (e.value.length <= MAX_EXTENDED_LEN) extended[e.name] = e.value;
-  const number = extended["Number"] ?? null;
-  const rawRarity = extended["Rarity"] ?? null;
+  const attr = (name: string) => p.extendedData?.find((e) => e.name === name)?.value ?? null;
+  const number = attr("Number");
+  const rawRarity = attr("Rarity");
   // Algunos juegos ponen "None" como rareza: se guarda vacía (pero sigue contando como carta).
   const rarity = rawRarity && !/^(none|n\/a|-)$/i.test(rawRarity.trim()) ? rawRarity : null;
   return {
@@ -69,8 +68,9 @@ export function toProductRow(p: TcgcsvProduct): ProductRow {
     // Las cartas sueltas traen número o rareza; el sellado (sobres, cajas) no.
     is_card: number !== null || rawRarity !== null,
     image_url: p.imageUrl,
-    tcgplayer_url: p.url,
-    extended,
+    // El link de TCGplayer sale del id (tcgplayer.com/product/<id>): no se guarda (~38 MB).
+    tcgplayer_url: null,
+    extended: {},
   };
 }
 
