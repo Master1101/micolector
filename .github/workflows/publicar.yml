@@ -104,9 +104,17 @@ jobs:
           check /api/alerts 401
           # SEO: la ficha de una carta real trae su propio título y la app; el mapa del sitio responde.
           id=$(curl -fsS "$base/api/search?q=pikachu&limit=1" | jq -r '.results[0].id')
-          check "/card/$id" 200
-          grep -q '· precio | MiColector</title>' /tmp/r || { echo "::error::/card/$id no trae su título"; exit 1; }
-          grep -q '_expo/static' /tmp/r || { echo "::error::/card/$id no carga la app"; exit 1; }
+          # El link sin nombre redirige (301) al que lo lleva: /card/123-charizard-ex-obsidian-flames.
+          check "/card/$id" 301
+          loc=$(curl -s -o /dev/null -w '%{redirect_url}' "$base/card/$id")
+          echo "$loc" | grep -Eq "/card/$id-[a-z0-9-]+$" || { echo "::error::/card/$id no redirige al link con nombre ($loc)"; exit 1; }
+          check "${loc#$base}" 200
+          grep -q '· precio | MiColector</title>' /tmp/r || { echo "::error::$loc no trae su título"; exit 1; }
+          grep -q '_expo/static' /tmp/r || { echo "::error::$loc no carga la app"; exit 1; }
+          check /precios/pokemon 200
+          grep -q '<h1>Precios de cartas Pokémon</h1>' /tmp/r || { echo "::error::/precios/pokemon no trae su resumen"; exit 1; }
           check /sitemap.xml 200
-          grep -q '<urlset' /tmp/r || { echo "::error::sitemap.xml vino vacío"; exit 1; }
+          grep -q '<sitemapindex' /tmp/r || { echo "::error::sitemap.xml vino vacío"; exit 1; }
+          check /sitemap-cartas-1.xml 200
+          grep -q '<image:loc>' /tmp/r || { echo "::error::sitemap-cartas-1.xml sin fotos"; exit 1; }
           echo "Sitio en vivo OK ✅"
