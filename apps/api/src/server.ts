@@ -3,4 +3,4 @@ import { migrate } from "./migrate.js";
 
 await migrate();
 const app = await buildApp();
-await app.listen({ port: Number(process.env.PORT ?? 3001), host: "0.0.0.0" });
+await app.listen({ port: Number(process.env.PORT ?? 3001), host: process.env.HOST ?? "0.0.0.0" });

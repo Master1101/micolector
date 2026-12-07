@@ -25,5 +25,8 @@
   "observability": { "enabled": true },
   // Hyperdrive "micolector-oracle": Postgres 18 del servidor Oracle, por el túnel de Cloudflare
   // (Workers VPC "micolector-db"); la base no tiene ningún puerto abierto a internet. Ver docs/servidor.md.
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "3532a1cf22da49059bd63b5f0c52752d" }]
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "3532a1cf22da49059bd63b5f0c52752d" }],
+  // Workers VPC "micolector-api": la misma API con Node en el servidor Oracle (127.0.0.1:4849, por el túnel).
+  // worker.ts le pasa las rutas que no caben en los 10 ms de CPU del plan gratis (escáner). Ver docs/servidor.md.
+  "vpc_services": [{ "binding": "VPS", "service_id": "01a2506c-512f-7a81-a9f7-7c256109bd62" }]
 }

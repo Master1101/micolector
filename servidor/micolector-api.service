@@ -1,0 +1,15 @@
+[Unit]
+Description=API de MiColector en el servidor (solo 127.0.0.1:4849; el Worker le pasa el escáner por el túnel)
+After=network-online.target postgresql.service
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/micolector/apps/api
+EnvironmentFile=/home/ubuntu/db.env
+Environment=HOST=127.0.0.1 PORT=4849 TRUST_PROXY_IP=1 NODE_ENV=production
+ExecStart=/bin/bash -c 'DATABASE_URL="$LOCAL_DATABASE_URL" exec /usr/bin/node --import tsx src/server.ts'
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
