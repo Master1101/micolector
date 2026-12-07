@@ -188,26 +188,94 @@ async function gameRanks() {
   return [rows.map((g) => g.id), rows.map((g) => gameRank(g.name))];
 }
 
+/** Días para volver a leer un set: los de precio suelto japonés seguido; los demás solo dan el empate carta a carta. */
+export const PC_SET_DAYS_PRICE = 6;
+export const PC_SET_DAYS_MAP = 90;
+
+/** Para el registro de la extensión: qué se busca en cada set y por qué toca. */
+export interface PcSetInfo {
+  game: string;
+  lang: "en" | "jp";
+  /** true: se toma el precio suelto (japonesas de PC_RAW_GAMES); false: solo se aprende qué carta es cuál, para leer su PSA después. */
+  price: boolean;
+  why: "demanda" | "nuevo" | "refresco" | "reintento";
+  /** Cartas de portafolios o abiertas de ese set que aún no tienen su liga de PriceCharting. */
+  demand?: number;
+}
+
+/** Cartas pedidas (en portafolios o abiertas en los últimos 60 días) que aún no tienen su carta de PriceCharting. */
+const DEMAND_SQL = `p.is_card and (p.id in (select product_id from portfolio_items)
+  or p.id in (select product_id from ebay_sales where priority <= 1 and requested_at > now() - interval '60 days'))`;
+
 /**
- * Sets por leer: los que nunca se leyeron, los japoneses con precio suelto de aquí (PC_RAW_GAMES) cada 6 días y los
- * demás cada 30 (de esos solo se usa el empate carta a carta). Los nunca leídos primero, por popularidad del juego.
+ * Sets de PriceCharting que traen cartas pedidas aún sin empatar: [slug, cuántas]. Si el set ya se leyó se conoce
+ * por pc_sets.set_id; si no, por el nombre más parecido (uno solo). Solo los que nunca se leyeron o se bloquearon:
+ * si ya se leyó y la carta no empató, volver a leerlo no ayuda.
+ */
+async function demandSets(): Promise<Map<string, number>> {
+  const { rows: want } = await pool.query<{ set_id: number; set_name: string; game_id: number; n: number }>(
+    `select p.set_id, s.name as set_name, p.game_id, count(*)::int as n
+     from products p join sets s on s.id = p.set_id
+     where ${DEMAND_SQL} and not exists (select 1 from pc_cards pc where pc.product_id = p.id)
+     group by 1, 2, 3`,
+  );
+  const out = new Map<string, number>();
+  if (!want.length) return out;
+  const { rows: sets } = await pool.query<{ slug: string; game_id: number; set_id: number | null; due: boolean }>(
+    `select slug, game_id, set_id,
+            (fetched_at is null or (status = 'blocked' and fetched_at < now() - interval '1 day')) as due
+     from pc_sets where game_id = any($1::int[])`,
+    [[...new Set(want.map((w) => w.game_id))]],
+  );
+  for (const w of want) {
+    const same = sets.filter((x) => x.game_id === w.game_id);
+    let pick = same.filter((x) => x.set_id === w.set_id);
+    if (!pick.length) {
+      const scored = same.filter((x) => x.set_id == null).map((x) => [x, setScore(x.slug, w.set_name)] as const)
+        .filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+      if (scored.length && (scored.length === 1 || scored[1][1] < scored[0][1])) pick = [scored[0][0]];
+    }
+    for (const x of pick) if (x.due) out.set(x.slug, (out.get(x.slug) ?? 0) + w.n);
+  }
+  return out;
+}
+
+/**
+ * Sets por leer: primero los que traen cartas pedidas (portafolios / abiertas) que aún no tienen liga, luego los que
+ * nunca se leyeron (por popularidad del juego), los japoneses con precio suelto de aquí (PC_RAW_GAMES) cada 6 días y
+ * los demás cada 90 (de esos solo se usa el empate carta a carta, y casi nunca cambia).
  */
 export async function pcQueue(limit: number) {
   const [ids, ranks] = await gameRanks();
-  const { rows } = await pool.query<{ slug: string }>(
-    `select s.slug from pc_sets s left join unnest($2::int[], $3::int[]) as r(id, rank) on r.id = s.game_id
+  const { rows } = await pool.query<{ slug: string; game_id: number; game: string; fetched: boolean; blocked: boolean }>(
+    `select s.slug, s.game_id, g.name as game, s.fetched_at is not null as fetched, coalesce(s.status = 'blocked', false) as blocked
+     from pc_sets s join games g on g.id = s.game_id left join unnest($2::int[], $3::int[]) as r(id, rank) on r.id = s.game_id
      where s.fetched_at is null
-        or s.fetched_at < now() - case when s.game_id = any($4::int[]) then interval '6 days' else interval '30 days' end
+        or s.fetched_at < now() - case when s.game_id = any($4::int[]) then $6::int else $7::int end * interval '1 day'
         or (s.status = 'blocked' and s.fetched_at < now() - interval '1 day')
      order by s.fetched_at is not null, s.game_id = $5, coalesce(r.rank, 999), s.fetched_at nulls first, s.slug limit $1`,
-    [limit, ids, ranks, [...PC_RAW_GAMES], PC_LAST_GAME],
+    [limit, ids, ranks, [...PC_RAW_GAMES], PC_LAST_GAME, PC_SET_DAYS_PRICE, PC_SET_DAYS_MAP],
   );
+  const demand = await demandSets();
+  const info: Record<string, PcSetInfo> = {};
+  const { rows: extra } = demand.size
+    ? await pool.query<{ slug: string; game_id: number; game: string }>(
+      "select s.slug, s.game_id, g.name as game from pc_sets s join games g on g.id = s.game_id where s.slug = any($1::text[])", [[...demand.keys()]])
+    : { rows: [] };
+  const describe = (slug: string, game_id: number, game: string, why: PcSetInfo["why"]) => {
+    info[slug] = { game, lang: /^[a-z-]*japanese/.test(slug) || /jap/i.test(game) ? "jp" : "en", price: PC_RAW_GAMES.has(game_id), why,
+      ...(demand.has(slug) ? { demand: demand.get(slug) } : {}) };
+  };
+  const first = extra.sort((a, b) => (demand.get(b.slug) ?? 0) - (demand.get(a.slug) ?? 0));
+  for (const x of first) describe(x.slug, x.game_id, x.game, "demanda");
+  for (const x of rows) if (!info[x.slug]) describe(x.slug, x.game_id, x.game, x.blocked ? "reintento" : x.fetched ? "refresco" : "nuevo");
+  const sets = Object.keys(info).slice(0, limit);
   const { rows: last } = await pool.query<{ last: string | null }>("select max(found_at)::text as last from pc_sets");
   // También si aún no hay sets en inglés: antes solo se guardaban los japoneses.
   const { rows: en } = await pool.query<{ n: number }>(
     "select count(*)::int as n from pc_sets where not (game_id = any($1::int[]))", [[...PC_RAW_GAMES]]);
   const discover = !last[0]?.last || Date.now() - Date.parse(last[0].last) > 7 * 86400000 || en[0].n === 0;
-  return { discover, categories: PC_CATEGORIES, sets: rows.map((r) => r.slug) };
+  return { discover, categories: PC_CATEGORIES, sets, info: Object.fromEntries(sets.map((s) => [s, info[s]])) };
 }
 
 /** Guarda los sets encontrados en las categorías (los de juegos o idiomas que no usamos se ignoran). En una consulta. */
@@ -451,7 +519,11 @@ export async function pcUrlOf(productId: number) {
 export const PC_CARD_DAYS = 60;
 export const PC_CARD_DAYS_PORTFOLIO = 60;
 
-export interface PcCardItem { pc_id: number; product_id: number; url: string; name: string; game_id: number }
+export interface PcCardItem {
+  pc_id: number; product_id: number; url: string; name: string; game_id: number;
+  /** Para el registro: set y juego de la carta, y por qué toca (portafolio, abierta por alguien o relleno por popularidad). */
+  set_name?: string; game?: string; why?: "portafolio" | "abierta" | "popularidad";
+}
 
 /**
  * Cartas por leer en PriceCharting, en este orden:
@@ -477,9 +549,10 @@ export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
           or p.id in (select product_id from ebay_sales where priority <= 1 and requested_at > now() - interval '60 days')
        group by p.set_id
      )
-     select c.pc_id, c.product_id, c.url, c.name, c.game_id,
+     select c.pc_id, c.product_id, c.url, c.name, c.game_id, st.name as set_name, g.name as game,
             case when c.in_portfolio then 0 when c.asked_at > coalesce(c.graded_at, 'epoch') then 1 else 2 end as prio
-     from c left join pop on pop.set_id = c.set_id
+     from c join sets st on st.id = c.set_id join games g on g.id = c.game_id
+            left join pop on pop.set_id = c.set_id
             left join unnest($2::int[], $3::int[]) as r(id, rank) on r.id = c.game_id
      where c.graded_at is null
         or (c.grade_status = 'blocked' and c.graded_at < now() - interval '1 day')
@@ -489,7 +562,8 @@ export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
      limit $1`,
     [limit, ids, ranks, PC_CARD_DAYS_PORTFOLIO, PC_CARD_DAYS, PC_LAST_GAME],
   );
-  return rows.map(({ pc_id, product_id, url, name, game_id }) => ({ pc_id, product_id, url, name, game_id }));
+  const WHY = ["portafolio", "abierta", "popularidad"] as const;
+  return rows.map(({ pc_id, product_id, url, name, game_id, set_name, game, prio }) => ({ pc_id, product_id, url, name, game_id, set_name, game, why: WHY[prio] }));
 }
 
 /** Ventas tal como las manda la extensión: [{date, title, price}] (precio "$1,234.56" o número, en dólares). */
