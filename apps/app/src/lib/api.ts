@@ -19,11 +19,31 @@ export function proxiedImage(url: string) {
   return `${API_URL}/img?u=${encodeURIComponent(url)}`;
 }
 
-/** Analítica anónima: cuenta una visita a este tipo de página. Nunca falla ni espera. */
+/**
+ * Analítica anónima: cuenta una visita a este tipo de página. Nunca falla ni espera.
+ * Además manda, sin identificar a nadie: de qué sitio llegó (solo el dominio, una vez por visita), si es la primera
+ * vez que este navegador entra (una marca "ya vino", no un identificador), si hay sesión y el idioma.
+ */
+let refSent = false;
 export function trackView(path: string) {
   try {
+    let ref: string | undefined, nuevo = false, lang: string | undefined;
+    if (typeof window !== "undefined" && typeof document !== "undefined") {
+      lang = navigator.language;
+      if (!refSent) {
+        refSent = true;
+        const utm = new URLSearchParams(location.search).get("utm_source");
+        let host = "";
+        try { host = document.referrer ? new URL(document.referrer).hostname : ""; } catch {}
+        ref = utm || (host && host !== location.hostname ? host : undefined);
+      }
+      try {
+        if (!localStorage.getItem("mc_visto")) { nuevo = true; localStorage.setItem("mc_visto", "1"); }
+      } catch {}
+    }
     fetch(`${API_URL}/events/view`, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }), keepalive: true,
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path, ref, nuevo, cuenta: !!sessionToken, lang }), keepalive: true,
     }).catch(() => {});
   } catch {}
 }

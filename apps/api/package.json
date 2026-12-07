@@ -23,7 +23,8 @@
     "apify": "tsx src/sync/apify-run.ts",
     "conteo": "tsx src/sync/conteo-run.ts",
     "revisar-japonesas": "tsx src/sync/revisar-run.ts",
-    "fx": "tsx src/sync/fx-run.ts"
+    "fx": "tsx src/sync/fx-run.ts",
+    "admin": "node --env-file-if-exists=.env --import tsx src/admin/server.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
