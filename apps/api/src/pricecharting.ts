@@ -586,11 +586,33 @@ export function parseSales(raw: unknown): Sale[] {
     const o = s as Record<string, unknown>;
     const price = typeof o.price === "number" ? o.price : parseUsd(String(o.price ?? ""));
     if (price == null || !Number.isFinite(price) || price <= 0) continue;
-    const date = /^\d{4}-\d{2}-\d{2}/.test(String(o.date ?? "")) ? String(o.date).slice(0, 10) : null;
+    const date = pcSaleDate(o.date);
     out.push({ price: Math.round(price * 100) / 100, date, title: String(o.title ?? "").slice(0, 200), src: "pc" });
   }
   // Más recientes primero.
   return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+}
+
+/** PriceCharting also emits dates like "Tue Dec 08". Convert those to ISO dates before PostgreSQL sees them. */
+function pcSaleDate(value: unknown): string | null {
+  const s = String(value ?? "").trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return s.slice(0, 10);
+  const m = s.match(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)?\s*([A-Za-z]{3})\s+(\d{1,2})(?:,?\s+(\d{4}))?$/i);
+  if (!m) return null;
+  const months: Record<string, string> = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+  const month = months[m[1].toLowerCase()];
+  const day = Number(m[2]);
+  if (!month || day < 1 || day > 31) return null;
+  let year = m[3] ? Number(m[3]) : new Date().getUTCFullYear();
+  if (!m[3]) {
+    const now = new Date();
+    const candidate = new Date(Date.UTC(year, Number(month) - 1, day));
+    if (candidate.getTime() > now.getTime() + 86_400_000) year--;
+  }
+  const date = new Date(Date.UTC(year, Number(month) - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== Number(month) || date.getUTCDate() !== day) return null;
+  return `${year}-${month}-${String(day).padStart(2, "0")}`;
 }
 
 /** PSA 9 de la tabla "Grade 9" de PriceCharting, que mezcla casas: solo títulos con "PSA 9" exacto y sin autógrafo. */
