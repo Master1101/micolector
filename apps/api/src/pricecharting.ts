@@ -16,7 +16,7 @@ export const PC_CATEGORIES = ["pokemon-cards", "one-piece-cards", "dragon-ball-c
   "lorcana-cards", "star-wars-cards", "magic-cards", "other-tcg-cards"];
 
 /** Juegos japoneses cuyo precio suelto (Normal) es el de PriceCharting. Pokémon Japón sigue con TCGplayer. */
-export const PC_RAW_GAMES = new Set([1068, 1080, 1086]);
+export const PC_RAW_GAMES = new Set([85, 1063, 1068, 1080, 1081, 1086]);
 /**
  * Pokémon Japón: su precio suelto ya viene gratis de TCGplayer, así que aquí solo se lee su PSA 10 / PSA 9, y al final:
  * después de todos los demás juegos (sus sets y sus cartas de relleno). Portafolios y fichas abiertas siguen primero.
@@ -407,9 +407,6 @@ export async function applyPcPrices(items: { id: number; price: number }[]) {
      on conflict (product_id, sub_type, source, week) do update set market = excluded.market`,
     [ids, prices, PC_SOURCE, HISTORY_MIN_MARKET],
   );
-  await pool.query("delete from prices_current where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay'", [ids]);
-  // Solo el punto de esta semana: las semanas pasadas de eBay se quedan en la gráfica (antes se borraban todas).
-  await pool.query("delete from price_history where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay' and week = date_trunc('week', current_date)::date", [ids]);
   await pool.query(
     `update products p set main_sub_type = 'Normal', main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
      from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = $2 and p.id = any($1::int[])`,
@@ -478,8 +475,7 @@ export async function recheckPcNormals() {
 }
 
 /**
- * Precio "Ungraded" de PriceCharting como variante Normal (fuente 'pricecharting') y precio principal de la carta.
- * Su Normal de eBay se quita (ventas y PSA de eBay se quedan): así cada carta tiene un solo precio Normal.
+ * Precio "Ungraded" de PriceCharting como variante Normal (fuente 'pricecharting'). Se conserva eBay para comparar fechas.
  */
 export async function applyPcPrice(productId: number, price: number) {
   await pool.query(
@@ -498,8 +494,6 @@ export async function applyPcPrice(productId: number, price: number) {
       [productId, price, PC_SOURCE],
     );
   }
-  await pool.query("delete from prices_current where product_id = $1 and sub_type = 'Normal' and source = 'ebay'", [productId]);
-  await pool.query("delete from price_history where product_id = $1 and sub_type = 'Normal' and source = 'ebay' and week = date_trunc('week', current_date)::date", [productId]);
   await pool.query(
     `update products p set main_sub_type = 'Normal', main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
      from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = $2 and p.id = $1`,
@@ -517,8 +511,8 @@ export async function pcUrlOf(productId: number) {
 // ---------- Cartas una por una: PSA 10 y PSA 9 con sus últimas ventas ----------
 
 /** Días para volver a leer una carta: las de portafolio más seguido. */
-export const PC_CARD_DAYS = 60;
-export const PC_CARD_DAYS_PORTFOLIO = 60;
+export const PC_CARD_DAYS = 20;
+export const PC_CARD_DAYS_PORTFOLIO = 20;
 
 export interface PcCardItem {
   pc_id: number; product_id: number; url: string; name: string; game_id: number;
@@ -538,7 +532,7 @@ export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
   const [ids, ranks] = await gameRanks();
   const { rows } = await pool.query<PcCardItem & { prio: number }>(
     `with c as (
-       select distinct on (pc.product_id) pc.pc_id, pc.product_id, pc.url, pc.graded_at, pc.grade_status, p.name, p.game_id, p.set_id,
+       select distinct on (pc.product_id) pc.pc_id, pc.product_id, pc.url, pc.graded_at, pc.grade_status, pc.updated_at as pc_updated_at, p.name, p.game_id, p.set_id,
               p.main_market,
               exists (select 1 from portfolio_items i where i.product_id = pc.product_id) as in_portfolio,
               (select max(e.requested_at) from ebay_sales e where e.product_id = pc.product_id and e.grade <> '' and e.priority <= 1) as asked_at,
@@ -562,12 +556,13 @@ export async function pcCardQueue(limit: number): Promise<PcCardItem[]> {
             left join unnest($2::int[], $3::int[]) as r(id, rank) on r.id = c.game_id
      where (c.grade_status = 'blocked' and c.graded_at < now() - interval '1 day')
         or c.asked_at > coalesce(c.graded_at, 'epoch')
-        or ((c.graded_at is null or c.graded_at < now() - (case when c.in_portfolio then $4::int else $5::int end) * interval '1 day')
+        or ((c.graded_at is null or c.graded_at < now() - (case when c.in_portfolio then $4::int else $5::int end) * interval '1 day'
+             or (c.game_id = any($7::int[]) and c.pc_updated_at < now() - $5::int * interval '1 day'))
             -- Relleno por popularidad: si eBay ya trajo PSA 10 y PSA 9 dentro del plazo, se salta (no buscar dos veces lo mismo).
             and (c.in_portfolio or c.ebay_at is null or c.ebay_at < now() - $5::int * interval '1 day'))
      order by prio, (c.game_id = $6 and not c.in_portfolio and not coalesce(c.asked_at > coalesce(c.graded_at, 'epoch'), false)), coalesce(r.rank, 999), coalesce(pop.n, 0) desc, c.main_market desc nulls last, c.product_id
      limit $1`,
-    [limit, ids, ranks, PC_CARD_DAYS_PORTFOLIO, PC_CARD_DAYS, PC_LAST_GAME],
+    [limit, ids, ranks, PC_CARD_DAYS_PORTFOLIO, PC_CARD_DAYS, PC_LAST_GAME, [...PC_RAW_GAMES]],
   );
   const WHY = ["portafolio", "abierta", "popularidad"] as const;
   return rows.map(({ pc_id, product_id, url, name, game_id, set_name, game, prio }) => ({ pc_id, product_id, url, name, game_id, set_name, game, why: WHY[prio] }));
@@ -594,7 +589,7 @@ export function onlyPsa9(sales: Sale[]) {
   return sales.filter((s) => (/\bpsa\s*(mint\s*)?9(?!\d|\.\d)/i.test(s.title) && !/\b(auto|autograph|signed|bgs|cgc|sgc|beckett)\b/i.test(s.title)));
 }
 
-export interface PcCardResult { pcId: number; blocked?: boolean; psa10?: unknown; psa10Sales?: unknown; psa9Sales?: unknown }
+export interface PcCardResult { pcId: number; blocked?: boolean; raw?: unknown; psa10?: unknown; psa10Sales?: unknown; psa9Sales?: unknown }
 
 /**
  * Resultado de una carta: precio PSA 10 de PriceCharting (o la mediana de sus últimas 3 ventas si no lo trae),
@@ -613,6 +608,9 @@ export async function saveCardResult(r: PcCardResult) {
     return { status: "blocked" };
   }
   const lang = langFor(card.game_id, "en")!;
+  const raw = typeof r.raw === "number" ? r.raw : parseUsd(String(r.raw ?? ""));
+  const rawSaved = raw != null && PC_RAW_GAMES.has(card.game_id) && await normalPriceOk(card.product_id, raw) ? raw : null;
+  if (rawSaved != null) await applyPcPrice(card.product_id, rawSaved);
   const s10 = parseSales(r.psa10Sales);
   const s9 = onlyPsa9(parseSales(r.psa9Sales));
   const listed10 = typeof r.psa10 === "number" ? r.psa10 : parseUsd(String(r.psa10 ?? ""));
@@ -640,7 +638,7 @@ export async function saveCardResult(r: PcCardResult) {
   }
   const status = priced ? "ok" : "none";
   await pool.query("update pc_cards set grade_status = $2, graded_at = now() where product_id = $1", [card.product_id, status]);
-  return { status, priced, lang, ...prices };
+  return { status, priced, lang, raw: rawSaved, ...prices };
 }
 
 /** Variante "PSA 10"/"PSA 9" con fuente 'pricecharting' (y su punto semanal); quita la de eBay del mismo grado. */
@@ -661,6 +659,4 @@ async function applyGradedPrice(productId: number, label: string, price: number)
       [productId, label, PC_SOURCE, price],
     );
   }
-  await pool.query("delete from prices_current where product_id = $1 and sub_type = $2 and source = 'ebay'", [productId, label]);
-  await pool.query("delete from price_history where product_id = $1 and sub_type = $2 and source = 'ebay' and week = date_trunc('week', current_date)::date", [productId, label]);
 }

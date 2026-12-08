@@ -14,7 +14,7 @@ import { pushDevices, pushTriggeredAlerts, sendTestPush, subscribe, unsubscribe,
 import { emailEnabled } from "./email.js";
 import { pool } from "./db.js";
 import { ebayQuery, getEbay, getGraded, type Grade, type Lang, saleFromParts } from "./ebay.js";
-import { filterSales, mxnRate, pickQueue, saveResult } from "./sync/ebay-queue.js";
+import { filterSales, mxnRate, pickQueue, pickUnifiedQueue, saveResult } from "./sync/ebay-queue.js";
 import { timingSafeEqual } from "node:crypto";
 import { allowedOrigin, check, clientIp, failed, limit } from "./security.js";
 import { pcCardQueue, pcQueue, saveCardResult, saveSetResult, saveSets } from "./pricecharting.js";
@@ -439,7 +439,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   app.get<{ Params: { id: string }; Querystring: { lang?: string } }>("/cards/:id/ebay", async (req, reply) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: "id inválido" });
-    const data = await getEbay(id, req.query.lang === "jp" ? "jp" : "en");
+    const data = await getEbay(id, req.query.lang === "both" ? "both" : req.query.lang === "jp" ? "jp" : "en");
     if (!data) return reply.code(404).send({ error: "No encontrada" });
     if (data === "no_jp") return reply.code(404).send({ error: "Este juego no tiene versión japonesa" });
     reply.header("cache-control", "public, max-age=300");
@@ -461,12 +461,18 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   // Ventas de eBay leídas desde el navegador de Claude con la sesión de eBay del proyecto (eBay pide sesión para ver
   // vendidas). La fila es pública (solo dice qué cartas buscar); los resultados piden EBAY_INGEST_TOKEN.
   app.get<{ Querystring: { limit?: string } }>("/ebay/queue", async (req, reply) => {
-    const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 600);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 3600);
     const items = await pickQueue(limit);
     reply.header("cache-control", "no-store");
     // name/number/set_name: para que el registro de la extensión diga qué carta busca. why: la extensión (3.5) hace
     // primero lo bajo demanda (portafolio / abierta) y deja el relleno para después.
     return { items: items.map(({ product_id, lang, grade, url, name, number, set_name, why }) => ({ product_id, lang, ...(grade ? { grade } : {}), url, name, number, set_name, why })) };
+  });
+  app.get<{ Querystring: { limit?: string } }>("/collector/queue", async (req, reply) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 40, 1), 600);
+    reply.header("cache-control", "no-store");
+    const [ebay, pc] = await Promise.all([pickUnifiedQueue(limit), pcCardQueue(limit)]);
+    return { ebay, pc_cards: pc };
   });
 
   // Cuerpo (JSON, también como text/plain para poder mandarlo sin CORS desde ebay.com):
@@ -489,6 +495,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     const results = Array.isArray(body.results) ? body.results.slice(0, 600) : [];
     const mxnPerUsd = await mxnRate();
     const saved: Record<string, number> = {};
+    const details: { product_id: number; lang: Lang; grade: string; status: string; avg: number | null }[] = [];
     for (const r of results) {
       if (!Number.isInteger(r.product_id) || (r.lang !== "en" && r.lang !== "jp")) continue;
       const grade = (r.grade ?? "") as Grade;
@@ -504,8 +511,13 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
         status = await saveResult(item, { sales: filterSales(item, sales) });
       }
       saved[status] = (saved[status] ?? 0) + 1;
+      const { rows: price } = await pool.query<{ avg: number | null }>(
+        `select avg_price::float8 as avg from ebay_sales where product_id = $1 and lang = $2 and grade = $3`,
+        [r.product_id, r.lang, grade],
+      );
+      details.push({ product_id: r.product_id, lang: r.lang, grade, status, avg: price[0]?.avg ?? null });
     }
-    return { saved };
+    return { saved, results: details };
   });
 
   // PriceCharting (cartas japonesas): la extensión de la PC pide qué sets leer y manda sus filas. Mismo token que eBay.
@@ -556,7 +568,7 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
   // Cartas por leer una por una (PSA 10 / PSA 9): portafolios, abiertas y luego por popularidad.
   app.get<{ Querystring: { limit?: string } }>("/pc/cards/queue", async (req, reply) => {
     reply.header("cache-control", "no-store");
-    return { cards: await pcCardQueue(Math.min(Math.max(Number(req.query.limit) || 50, 1), 300)) };
+    return { cards: await pcCardQueue(Math.min(Math.max(Number(req.query.limit) || 50, 1), 600)) };
   });
   // { token, items: [{ pcId, blocked?, psa10?, psa10Sales?: [{date,title,price}], psa9Sales? }] } (hasta 20).
   app.post("/pc/cards/results", async (req, reply) => {
