@@ -8,7 +8,7 @@
     "start": "tsx src/server.ts",
     "migrate": "tsx src/migrate.ts",
     "sync": "tsx src/sync/run.ts",
-    "test": "node --import tsx --test test/*.test.ts",
+    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "backfill": "tsx src/sync/backfill.ts",
     "stats": "tsx src/sync/stats-run.ts",
@@ -26,7 +26,7 @@
     "diario": "tsx src/sync/diario-run.ts",
     "fx": "tsx src/sync/fx-run.ts",
     "admin": "node --env-file-if-exists=.env --import tsx src/admin/server.ts",
-    "test:worker": "TSX_TSCONFIG_PATH=tsconfig.worker.json node --import tsx --test test/*.test.ts"
+    "test:worker": "TSX_TSCONFIG_PATH=tsconfig.worker.json node --import tsx --test --test-concurrency=1 test/*.test.ts"
   },
   "dependencies": {
     "7zip-bin": "^5.2.0",
