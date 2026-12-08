@@ -1,8 +1,19 @@
 import { pool } from "./db.js";
 
-type Candidate = { source: string; price: number | null; updated_at: string | null; latest_sale: string | null };
+type Candidate = { source: string; price: number | null; updated_at: string | Date | null; latest_sale: string | Date | null };
 
 const sourceLabel = (s: string) => s === "pricecharting" ? "PriceCharting" : s === "ebay" ? "eBay" : s === "tcgplayer" ? "TCGplayer" : s;
+
+/** Postgres timestamps are returned as Date objects; String(date).slice(0, 10) yields e.g. "Tue Dec 08", not ISO. */
+function dateOnly(value: string | Date | null | undefined): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  const s = String(value).trim();
+  const iso = s.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (iso) return iso[1];
+  const parsed = new Date(s);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+}
 
 /** Registra una observación sin destruir la de otra fuente. */
 export async function observePrice(input: {
@@ -39,11 +50,11 @@ export async function selectWinningPrice(productId: number, subType: string, lan
     winner = tcg ?? winner;
     reason = tcg ? "Inglés raw usa siempre TCGplayer." : reason;
   } else if (pc && ebay) {
-    const pcDate = pc.latest_sale ?? pc.updated_at;
-    const ebayDate = ebay.latest_sale ?? ebay.updated_at;
-    if (ebayDate && pcDate && new Date(ebayDate).getTime() > new Date(pcDate).getTime()) {
+    const pcDate = dateOnly(pc.latest_sale) ?? dateOnly(pc.updated_at);
+    const ebayDate = dateOnly(ebay.latest_sale) ?? dateOnly(ebay.updated_at);
+    if (ebayDate && pcDate && ebayDate > pcDate) {
       winner = ebay;
-      reason = `eBay reemplazó a PriceCharting porque su dato es más reciente (${String(ebayDate).slice(0, 10)}).`;
+      reason = `eBay reemplazó a PriceCharting porque su dato es más reciente (${ebayDate}).`;
     } else {
       winner = pc;
       reason = "PriceCharting permanece como base porque eBay no tiene un dato más reciente.";
@@ -52,17 +63,18 @@ export async function selectWinningPrice(productId: number, subType: string, lan
     winner = pc;
     reason = "PriceCharting es la base y no hay una venta eBay más reciente válida.";
   }
+  const winnerDate = dateOnly(winner.latest_sale) ?? dateOnly(winner.updated_at);
   await pool.query(
     `insert into price_decisions(product_id, sub_type, winner_source, winner_price, winner_date, reason, candidates, decided_at)
      values ($1,$2,$3,$4,$5,$6,$7::jsonb,now())
      on conflict (product_id, sub_type) do update set winner_source=excluded.winner_source,
        winner_price=excluded.winner_price, winner_date=excluded.winner_date, reason=excluded.reason,
        candidates=excluded.candidates, decided_at=now()`,
-    [productId, subType, winner.source, winner.price, winner.latest_sale ?? (winner.updated_at ? String(winner.updated_at).slice(0, 10) : null),
+    [productId, subType, winner.source, winner.price, winnerDate,
       reason, JSON.stringify(candidates)],
   );
   return { product_id: productId, sub_type: subType, winner_source: winner.source, winner_price: winner.price,
-    winner_date: winner.latest_sale ?? winner.updated_at, reason, candidates };
+    winner_date: winnerDate, reason, candidates };
 }
 
 export async function getPricingDecision(productId: number) {
