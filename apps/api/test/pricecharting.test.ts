@@ -114,7 +114,7 @@ before(async () => {
 });
 after(async () => { await cleanup(); await pool.end(); });
 
-test("guarda el precio de PriceCharting como precio principal y quita el Normal de eBay", async () => {
+test("guarda PriceCharting como base y conserva el candidato de eBay", async () => {
   await saveSets(["/console/one-piece-japanese-prueba-set", "/console/pokemon-korean-jungle", "/console/one-piece-prueba-en"]);
   const res = await saveSetResult("one-piece-japanese-prueba-set", {
     rows: [
@@ -130,7 +130,7 @@ test("guarda el precio de PriceCharting como precio principal y quita el Normal 
   const { rows } = await pool.query("select id, main_market::float8 as m from products where set_id = $1 order by id", [SET]);
   assert.deepEqual(rows, [{ id: 9910681, m: 5.5 }, { id: 9910682, m: 40 }, { id: 9910683, m: null }, { id: 9910684, m: null }, { id: 9910685, m: 80 }]);
   const ebay = await pool.query("select 1 from prices_current where product_id = 9910681 and source = 'ebay'");
-  assert.equal(ebay.rowCount, 0);
+  assert.equal(ebay.rowCount, 1);
   const sets = await pool.query("select slug from pc_sets where slug like 'pokemon-korean-%'");
   assert.equal(sets.rowCount, 0);
 });
@@ -186,7 +186,7 @@ test("sets en inglés: solo empate (precio suelto sigue de TCGplayer); cartas po
     { sales: [{ price: 150, date: "Nov 20, 2026", title: "Luffy ZZ98-001 PSA 10" }, { price: 130, date: "Nov 5, 2026", title: "Luffy ZZ98-001 PSA 10" }] });
   const { rows: after } = await pool.query(
     "select source, market::float8 as m from prices_current where product_id = 9900681 and sub_type = 'PSA 10'");
-  assert.deepEqual(after, [{ source: "ebay", m: 130 }]);
+  assert.deepEqual(after, [{ source: "ebay", m: 130 }, { source: "pricecharting", m: 110 }]);
   const { rows: merged } = await pool.query("select sales from ebay_sales where product_id = 9900681 and grade = 'psa10'");
   assert.deepEqual(merged[0].sales.map((x: { price: number }) => x.price), [150, 130, 110]);
   // Ya leída: sale de la fila.

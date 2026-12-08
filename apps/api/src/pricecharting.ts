@@ -7,6 +7,7 @@ import { HISTORY_MIN_MARKET } from "./sync/derived.js";
 import { normalCeiling } from "./sync/ebay-queue.js";
 import { average, langFor, mergeSales, type Sale } from "./ebay.js";
 import { gameRank } from "./game-rank.js";
+import { observePrice, refreshMainFromDecision, selectWinningPrice } from "./pricing.js";
 
 export const PC_SOURCE = "pricecharting";
 export const PC_BASE = "https://www.pricecharting.com";
@@ -407,14 +408,12 @@ export async function applyPcPrices(items: { id: number; price: number }[]) {
      on conflict (product_id, sub_type, source, week) do update set market = excluded.market`,
     [ids, prices, PC_SOURCE, HISTORY_MIN_MARKET],
   );
-  await pool.query("delete from prices_current where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay'", [ids]);
-  // Solo el punto de esta semana: las semanas pasadas de eBay se quedan en la gráfica (antes se borraban todas).
-  await pool.query("delete from price_history where product_id = any($1::int[]) and sub_type = 'Normal' and source = 'ebay' and week = date_trunc('week', current_date)::date", [ids]);
-  await pool.query(
-    `update products p set main_sub_type = 'Normal', main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
-     from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = $2 and p.id = any($1::int[])`,
-    [ids, PC_SOURCE],
-  );
+  // Las observaciones de eBay se conservan; el selector decide qué precio se muestra.
+  for (const item of items) {
+    await observePrice({ productId: item.id, subType: "Normal", source: PC_SOURCE, price: item.price });
+    await selectWinningPrice(item.id, "Normal", "jp");
+    await refreshMainFromDecision(item.id);
+  }
 }
 
 /** clearPcPrice para muchas cartas a la vez. */
@@ -498,13 +497,9 @@ export async function applyPcPrice(productId: number, price: number) {
       [productId, price, PC_SOURCE],
     );
   }
-  await pool.query("delete from prices_current where product_id = $1 and sub_type = 'Normal' and source = 'ebay'", [productId]);
-  await pool.query("delete from price_history where product_id = $1 and sub_type = 'Normal' and source = 'ebay' and week = date_trunc('week', current_date)::date", [productId]);
-  await pool.query(
-    `update products p set main_sub_type = 'Normal', main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
-     from prices_current pc where pc.product_id = p.id and pc.sub_type = 'Normal' and pc.source = $2 and p.id = $1`,
-    [productId, PC_SOURCE],
-  );
+  await observePrice({ productId, subType: "Normal", source: PC_SOURCE, price, evidenceUrl: await pcUrlOf(productId) });
+  await selectWinningPrice(productId, "Normal", "jp");
+  await refreshMainFromDecision(productId);
 }
 
 /** Liga a la carta en PriceCharting (PriceCharting pide citar la fuente con liga). */
@@ -661,6 +656,7 @@ async function applyGradedPrice(productId: number, label: string, price: number)
       [productId, label, PC_SOURCE, price],
     );
   }
-  await pool.query("delete from prices_current where product_id = $1 and sub_type = $2 and source = 'ebay'", [productId, label]);
-  await pool.query("delete from price_history where product_id = $1 and sub_type = $2 and source = 'ebay' and week = date_trunc('week', current_date)::date", [productId, label]);
+  await observePrice({ productId, subType: label, source: PC_SOURCE, price, evidenceUrl: await pcUrlOf(productId) });
+  await selectWinningPrice(productId, label, langFor((await pool.query<{ game_id: number }>("select game_id from products where id = $1", [productId])).rows[0]?.game_id ?? 0, "en"));
+  // No borrar eBay: PriceCharting es la base, pero eBay puede ganar por fecha.
 }

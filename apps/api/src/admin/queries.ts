@@ -217,3 +217,21 @@ export async function health() {
   );
   return { syncs, db, tables, errors, ebay, support };
 }
+
+export async function pricingDecisions(limit = 200) {
+  const decisions = await q(
+    `select d.product_id, p.name, p.number, g.display_name as game, s.name as set_name,
+            d.sub_type, d.winner_source, d.winner_price::float8 as winner_price, d.winner_date,
+            d.reason, d.candidates, d.decided_at
+       from price_decisions d join products p on p.id = d.product_id
+       join games g on g.id = p.game_id join sets s on s.id = p.set_id
+      order by d.decided_at desc limit $1`, [Math.min(Math.max(limit, 1), 500)],
+  );
+  const errors = await q(
+    `select e.id, e.product_id, coalesce(p.name, '—') as name, e.source, e.stage, e.message,
+            e.created_at, e.resolved_at
+       from pricing_errors e left join products p on p.id = e.product_id
+      where e.resolved_at is null order by e.created_at desc limit $1`, [Math.min(Math.max(limit, 1), 500)],
+  );
+  return { decisions, errors };
+}

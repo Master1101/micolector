@@ -57,4 +57,3 @@ const start = (only) => async () => {
   $("msg").textContent = r?.ok ? "Empezó. Puedes cerrar esta ventana; sigue en segundo plano." : r?.error ?? "No se pudo empezar.";
 };
 $("run").onclick = start();
-$("runPc").onclick = start("pc");

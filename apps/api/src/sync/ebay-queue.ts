@@ -2,6 +2,7 @@
 // el script de la PC y el navegador de Claude con la sesión de eBay (vía /ebay/queue y /ebay/results).
 // Si eBay bloquea, pide verificación o manda a iniciar sesión, nos detenemos: no se evade.
 import { pool } from "../db.js";
+import { observePrice, refreshMainFromDecision, selectWinningPrice } from "../pricing.js";
 import { migrate } from "../migrate.js";
 import { HISTORY_MIN_MARKET } from "./derived.js";
 import { gameRank } from "../game-rank.js";
@@ -281,7 +282,14 @@ export async function saveResult(item: Key, result: { blocked: true } | { sales:
     `update ebay_sales set status = $2, query = $3, sales = $4::jsonb, avg_price = $5, fetched_at = now() where product_id = $1 and lang = $6 and grade = $7`,
     [item.product_id, status, item.query, JSON.stringify(sales.slice(0, 10)), avg, item.lang, grade],
   );
-  if (status === "ok" && avg != null) await applyPrice({ ...item, grade }, avg);
+  if (status === "ok" && avg != null) {
+    await applyPrice({ ...item, grade }, avg);
+    const subType = grade ? gradeLabel(grade) : "Normal";
+    await observePrice({ productId: item.product_id, subType, source: "ebay", lang: item.lang, price: avg,
+      saleDate: sales[0]?.date ?? null, evidence: { sales: sales.slice(0, 10), query: item.query } });
+    await selectWinningPrice(item.product_id, subType, item.lang);
+    if (subType === "Normal") await refreshMainFromDecision(item.product_id);
+  }
   return status;
 }
 
@@ -314,9 +322,7 @@ export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "
       [item.product_id, subType, avg],
     );
   }
-  // Un solo precio por variante: el de la corrida más reciente (eBay o PriceCharting), con ventas de los dos.
-  await pool.query("delete from prices_current where product_id = $1 and sub_type = $2 and source = 'pricecharting'", [item.product_id, subType]);
-  await pool.query("delete from price_history where product_id = $1 and sub_type = $2 and source = 'pricecharting' and week = date_trunc('week', current_date)::date", [item.product_id, subType]);
+  // Conservamos también PriceCharting; el selector compara ambas fuentes.
   if (!item.grade) {
     await pool.query(
       `update products p set main_sub_type = pc.sub_type, main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false

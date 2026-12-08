@@ -284,11 +284,33 @@ function start() {
         ]))}
       </div>`;
     },
+
+    async precios(el) {
+      const d = await get("/api/pricing?limit=300");
+      const source = (s) => s === "pricecharting" ? "PriceCharting" : s === "ebay" ? "eBay" : s === "tcgplayer" ? "TCGplayer" : s;
+      el.innerHTML = `<div class="grid">
+        ${stat("c4", "Decisiones guardadas", n(d.decisions.length), "últimas 300")}
+        ${stat("c4", "Errores pendientes", n(d.errors.length), "scraping y procesamiento")}
+      </div><div class="grid"><div class="card c12"><h2>Qué precio ganó y por qué</h2>${table(d.decisions, [
+        { h: "Carta", wrap: 1, v: (r) => `${r.name}${r.number ? ` · ${r.number}` : ""}` },
+        { h: "Juego / set", wrap: 1, v: (r) => `${r.game} · ${r.set_name}` },
+        { h: "Variante", v: (r) => r.sub_type },
+        { h: "Ganador", v: (r) => `${source(r.winner_source)} · ${usd(r.winner_price)}` },
+        { h: "Fecha", v: (r) => r.winner_date ?? "—" },
+        { h: "Motivo", wrap: 1, v: (r) => r.reason },
+        { h: "Decidido", v: (r) => ago(r.decided_at) },
+      ])}</div></div><div class="grid"><div class="card c12"><h2>Errores pendientes</h2>${table(d.errors, [
+        { h: "Carta", wrap: 1, v: (r) => `${r.name}${r.product_id ? ` (#${r.product_id})` : ""}` },
+        { h: "Fuente", v: (r) => `${r.source} · ${r.stage}` },
+        { h: "Mensaje", wrap: 1, v: (r) => r.message },
+        { h: "Fecha", v: (r) => dt(r.created_at) },
+      ])}</div></div>`;
+    },
   };
 
   // ---------- pestañas y refresco ----------
   let current = "vivo", timer = null;
-  const REFRESH = { vivo: 10_000, trafico: 60_000, usuarios: 60_000, salud: 60_000, catalogo: 0 };
+  const REFRESH = { vivo: 10_000, trafico: 60_000, usuarios: 60_000, salud: 60_000, catalogo: 0, precios: 30_000 };
   function fail(el, e) {
     if (e.message === "sesión") return;
     el.innerHTML = `<div class="card err">No se pudo cargar: ${esc(e.message)}</div>`;

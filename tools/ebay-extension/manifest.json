@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "MiColector · eBay y PriceCharting",
-  "version": "1.1.1",
-  "description": "Lee despacio las últimas ventas de eBay y los precios de PriceCharting de las cartas japonesas que pide MiColector, y los sube a la base.",
+  "version": "4.0.0",
+  "description": "Recorre el portafolio, cartas visitadas y datos vencidos; lee eBay y PriceCharting con tu sesión y envía los resultados a MiColector.",
   "permissions": [
     "alarms",
     "storage",
@@ -19,7 +19,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "MiColector · eBay",
+    "default_title": "MiColector · Recorrido de precios 4.0",
     "default_popup": "popup.html"
   },
   "icons": {

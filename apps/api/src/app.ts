@@ -27,6 +27,7 @@ import {
   removeItem, removeItems, renamePortfolio, resolvePortfolio, setQuantity,
 } from "./portfolio.js";
 import { SORTS, getCard, getFilters, getSet, lastSync, listGameSets, listGames, searchProducts, searchSets, type Sort } from "./queries.js";
+import { getPricingDecision } from "./pricing.js";
 
 /** Hosts de fotos que pasan por /img. */
 // tcgplayer-cdn: el escáner compara la foto con la imagen de cada candidato y necesita leer sus pixeles.
@@ -575,6 +576,13 @@ export async function buildApp(opts: { logger?: boolean } = {}) {
     const card = await getCard(id);
     if (!card) return reply.code(404).send({ error: "no encontrada" });
     return card;
+  });
+
+  // Diagnóstico de precios: la web pública puede ignorarlo; el admin y las pruebas lo usan para explicar la decisión.
+  app.get<{ Params: { id: string } }>("/cards/:id/pricing", async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return reply.code(400).send({ error: "id inválido" });
+    return { product_id: id, decisions: await getPricingDecision(id) };
   });
 
   // Los datos cambian una vez por semana: el CDN de Vercel lo guarda 1 hora.

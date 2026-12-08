@@ -168,6 +168,7 @@ async function main() {
       if (path === "/api/users") return json(res, await Q.users());
       if (path === "/api/catalog") return json(res, await Q.catalog(u.searchParams.has("fresh")));
       if (path === "/api/health") return json(res, await Q.health());
+      if (path === "/api/pricing") return json(res, await Q.pricingDecisions(Number(u.searchParams.get("limit")) || 200));
       return send(res, 404, "No existe");
     } catch (e) {
       console.error(e);
