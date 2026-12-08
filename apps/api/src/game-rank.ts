@@ -26,6 +26,7 @@ const ORDER: RegExp[] = [
   /fusion world.*jap/i,
   /^digimon.*jap/i,
   /^gundam.*jap/i,
+  /^kayou/i,
   /^force of will/i,
 ];
 

@@ -5,7 +5,7 @@ import { pool } from "../db.js";
 import { migrate } from "../migrate.js";
 import { HISTORY_MIN_MARKET } from "./derived.js";
 import { gameRank } from "../game-rank.js";
-import { average, mergeSales, EBAY_PRICED_GAMES, ebayQuery, type Grade, gradeLabel, JP_ONLY_GAMES, isChallenge, keepSale, type Lang, parseSold, type Sale, soldUrl, STALE_DAYS } from "../ebay.js";
+import { average, mergeSales, EBAY_PRICED_GAMES, KAYOU_GAMES, ebayQuery, type Grade, gradeLabel, JP_ONLY_GAMES, isChallenge, keepSale, type Lang, parseSold, type Sale, soldUrl, STALE_DAYS } from "../ebay.js";
 
 /** Lo que regresa la página de vendidas: su HTML, la URL final (tras redirecciones) y el código HTTP. */
 export interface Page { html: string; url: string; status: number }
@@ -74,13 +74,13 @@ async function fillGame(gameId: number, grade: Grade, max: number, priority: num
             or p2.id in (select product_id from ebay_sales where priority <= 1))
          group by p2.set_id
        ) pop on pop.set_id = p.set_id
-       where p.game_id = $1 and p.is_card and (p.main_market > 0 or $3 = 'jp') and ($5 = '' or p.main_market >= $4)
+       where p.game_id = $1 and p.is_card and (p.main_market > 0 or $3 = 'jp' or p.game_id = any($7::int[])) and ($5 = '' or p.main_market >= $4)
          and not exists (select 1 from ebay_sales e where e.product_id = p.id and e.grade = $5)
        order by pop desc, p.main_market desc nulls last, p.id
        limit $2
      ) c
      on conflict do nothing`,
-    [gameId, max, JP_ONLY_GAMES.has(gameId) ? "jp" : "en", FILL_PSA_MIN, grade, priority],
+    [gameId, max, JP_ONLY_GAMES.has(gameId) ? "jp" : "en", FILL_PSA_MIN, grade, priority, [...KAYOU_GAMES]],
   );
   return r.rowCount ?? 0;
 }
@@ -290,7 +290,7 @@ export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "
   let subType: string | null = item.grade ? gradeLabel(item.grade) : null;
   if (!subType) {
     const { rows } = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [item.product_id]);
-    if (!rows[0] || !EBAY_PRICED_GAMES.has(rows[0].game_id) || item.lang !== "jp") return;
+    if (!rows[0] || !EBAY_PRICED_GAMES.has(rows[0].game_id) || (item.lang !== "jp" && !KAYOU_GAMES.has(rows[0].game_id))) return;
     subType = "Normal";
   }
   await pool.query(
