@@ -53,7 +53,16 @@ export function gradeOf(subType: string): Grade | null {
 /** 'psa10' -> "PSA 10". */
 export const gradeLabel = (g: Grade) => (g ? `PSA ${g.slice(3)}` : "");
 /** Juegos sin TCGplayer (lista oficial japonesa): su precio principal es la mediana de eBay. */
-export const EBAY_PRICED_GAMES = new Set([1063, 1068, 1080, 1081, 1086]);
+export const EBAY_PRICED_GAMES = new Set([1063, 1068, 1080, 1081, 1086, 1101, 1102, 1103, 1104, 1105, 1106, 1107]);
+/** Kayou en inglés (sync/kayou.ts): no están en TCGplayer, así que su precio sale solo de las ventas de eBay. */
+export const KAYOU_GAMES = new Set([1101, 1102, 1103, 1104, 1105, 1106, 1107]);
+
+/** Código impreso de una carta Kayou ("NRSA01-SSR-021L3", "MJO1-R-020"): set, rareza y número. Pide la rareza solo con
+ *  letras entre guiones, así no se confunde con los números de otros juegos (OP18-001, UA01ST/CGH-1-001). */
+export function kayouParts(number: string | null | undefined) {
+  const m = number?.match(/^([A-Z0-9]+)-([A-Z◇※]+)-(\d+)([A-Z]\d*)?$/i);
+  return m ? { set: m[1], rarity: m[2], n: Number(m[3]) } : null;
+}
 
 /** Pokémon (Japón) y los juegos japoneses de lista oficial (10xx): sus cartas siempre son la versión japonesa. */
 export const JP_ONLY_GAMES = new Set([85, 1063, 1068, 1080, 1081, 1086]);
@@ -174,6 +183,14 @@ export function cleanName(name: string, number: string | null) {
 
 /** Texto de búsqueda: nombre sin paréntesis ni " - número" + número (o el set), "japanese" si es la versión japonesa. */
 export function ebayQuery(name: string, number: string | null, setName: string, lang: Lang = "en", grade: Grade = "") {
+  const k = kayouParts(number);
+  if (k) {
+    // Kayou: nombre, rareza y número ("Kayou Naruto Uzumaki SSR 21"); el código del set casi nunca va en el título.
+    const w = ["Kayou", cleanName(name, null).replace(/\s*\d+\/\d+$/, ""), k.rarity.replace(/[^A-Za-z]/g, ""), String(k.n)];
+    if (grade) w.push(gradeLabel(grade));
+    w.push(...(grade ? EXCLUDE_GRADED : EXCLUDE).map((x) => `-${x}`), "-japanese", "-chinese");
+    return w.filter(Boolean).join(" ");
+  }
   const clean = cleanName(name, number);
   // La alterna no se pide aquí: en eBay también se anuncia como "AA" o "Parallel"; el filtro de títulos la separa.
   // Torneos, eventos y packs especiales: la etiqueta completa ("1st Anniversary Event Winner"); lo demás, sus palabras clave.
@@ -189,6 +206,15 @@ export function ebayQuery(name: string, number: string | null, setName: string, 
 
 /** ¿La venta sí es de la carta que buscamos? eBay a veces ignora las palabras excluidas, así que revisamos el título. */
 export function keepSale(title: string, lang: Lang, cardName?: string, setName?: string, number?: string | null, grade: Grade = "") {
+  const k = kayouParts(number);
+  if (k) {
+    // Kayou: la venta debe decir Kayou (o su juego) y traer la rareza y el número de la carta; sin comparar la versión por nombre.
+    if (!/kayou/i.test(title)) return false;
+    if (k.rarity && !new RegExp(`(^|[^A-Za-z])${k.rarity.replace(/[^A-Za-z]/g, "")}($|[^A-Za-z])`, "i").test(title)) return false;
+    if (!hasNumber(title, String(k.n))) return false;
+    cardName = undefined;
+    number = null;
+  }
   if (cardName && !sameVariant(cardName, title, setName)) return false;
   // Si la carta tiene un número claro (FB01-037, 4/102), la venta debe traerlo: fuera lotes de set y otras cartas.
   if (number && (number.length >= 3 || /[^a-z0-9]/i.test(number)) && !hasNumber(title, number)) return false;

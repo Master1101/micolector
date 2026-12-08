@@ -1,10 +1,11 @@
-// Uso: npm run jp -w api [-- --max-series 3] [--only onepiece,digimon,dbfw,unionarena,gundam].
+// Uso: npm run jp -w api [-- --max-series 3] [--only onepiece,digimon,dbfw,unionarena,gundam,kayou].
 // Corre después del sync semanal de TCGCSV: One Piece y los demás juegos japoneses con lista oficial.
 import { parseArgs } from "node:util";
 import { pool } from "../db.js";
 import { migrate } from "../migrate.js";
 import { BANDAI, syncBandaiJapan } from "./jp-bandai.js";
 import { syncOnePieceJapan } from "./jp-onepiece.js";
+import { syncKayou } from "./kayou.js";
 
 const { values } = parseArgs({ options: { "max-series": { type: "string" }, only: { type: "string" } } });
 
@@ -30,6 +31,16 @@ async function main() {
       } catch (e) {
         console.error(`${src.name}: falló`, (e as Error).message);
         all.push({ game: src.key, error: (e as Error).message });
+      }
+    }
+    if (!only || only.includes("kayou")) {
+      try {
+        const st = await syncKayou({ maxSeries });
+        console.log("Kayou (inglés):", st);
+        all.push(st);
+      } catch (e) {
+        console.error("Kayou: falló", (e as Error).message);
+        all.push({ game: "kayou", error: (e as Error).message });
       }
     }
     const blocked = all.some((x) => x.blocked);
