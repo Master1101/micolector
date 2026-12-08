@@ -1,12 +1,3 @@
-# TCG Hits
-
-App de precios de cartas TCG (web, Android e iOS).
-
-**Beta 1:** qué está listo y qué falta, paso a paso, en [docs/beta1.md](docs/beta1.md).
-
-Todas las búsquedas de los usuarios consultan **solo nuestra base de datos**. Esa base se llena una vez por semana desde [TCGCSV](https://tcgcsv.com), que publica los precios de TCGplayer para todos los juegos (Pokémon, Magic, One Piece, Yu-Gi-Oh!, Lorcana y más).
-
-## Estructura
 
 ```
 apps/
