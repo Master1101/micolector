@@ -9,7 +9,11 @@ import { average, mergeSales, EBAY_PRICED_GAMES, KAYOU_GAMES, ebayQuery, type Gr
 
 /** Lo que regresa la página de vendidas: su HTML, la URL final (tras redirecciones) y el código HTTP. */
 export interface Page { html: string; url: string; status: number }
-export interface QueueItem { product_id: number; lang: Lang; grade: Grade; name: string; number: string | null; set_name: string; query: string; url: string }
+export interface QueueItem {
+  product_id: number; lang: Lang; grade: Grade; name: string; number: string | null; set_name: string; query: string; url: string;
+  /** Por qué está en la fila: portafolio (prioridad 0), abierta (1, ficha abierta) o relleno (popularidad). */
+  why?: "portafolio" | "abierta" | "relleno";
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -98,7 +102,7 @@ export async function pickQueue(limit: number): Promise<QueueItem[]> {
   );
   await fillByPopularity(limit);
   const { rows } = await pool.query(
-    `select e.product_id, e.lang, e.grade, p.name, p.number, s.name as set_name
+    `select e.product_id, e.lang, e.grade, e.priority, p.name, p.number, s.name as set_name
      from ebay_sales e join products p on p.id = e.product_id join sets s on s.id = p.set_id
      where e.fetched_at is null or e.fetched_at < now() - ($1::int * interval '1 day')
         or (e.status in ('error','blocked') and e.fetched_at < now() - interval '6 hours')
@@ -108,7 +112,8 @@ export async function pickQueue(limit: number): Promise<QueueItem[]> {
   );
   return rows.map((r) => {
     const query = ebayQuery(r.name, r.number, r.set_name, r.lang, r.grade);
-    return { product_id: r.product_id, lang: r.lang, grade: r.grade, name: r.name, number: r.number, set_name: r.set_name, query, url: soldUrl(query) };
+    const why = r.priority <= 0 ? "portafolio" : r.priority === 1 ? "abierta" : "relleno";
+    return { product_id: r.product_id, lang: r.lang, grade: r.grade, name: r.name, number: r.number, set_name: r.set_name, query, url: soldUrl(query), why } as QueueItem;
   });
 }
 
