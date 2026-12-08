@@ -21,15 +21,6 @@ import { cardPath, gamePath, idOf, setPath } from "@/lib/slug";
 
 /** Solo se abren links https (los datos vienen de fuentes externas; nada de "javascript:"). */
 const isHttps = (u: unknown): u is string => typeof u === "string" && /^https:\/\//i.test(u);
-const JAPANESE_PRICE_GAMES = new Set([85, 1063, 1068, 1080, 1081, 1086]);
-function mainRawPrice(raw: Card["prices"], gameId: number) {
-  const market = (source: string) => raw.find((p) => p.source === source && p.market !== null);
-  if (JAPANESE_PRICE_GAMES.has(gameId)) {
-    const live = [market("ebay"), market("pricecharting")].filter((p) => p?.updated_at).sort((a, b) => Date.parse(b!.updated_at!) - Date.parse(a!.updated_at!))[0];
-    return live ?? raw.find((p) => p.source === "ebay" || p.source === "pricecharting");
-  }
-  return market("tcgplayer") ?? raw.find((p) => p.market !== null) ?? raw.find((p) => p.low !== null) ?? raw[0];
-}
 
 export default function CardScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,7 +40,7 @@ export default function CardScreen() {
   const shareData = useCallback(() => {
     const c = card!;
     const raw = c.prices.filter((p) => !isGraded(p.sub_type));
-    const main = mainRawPrice(raw, c.game_id);
+    const main = raw.find((p) => p.market !== null) ?? raw.find((p) => p.low !== null) ?? raw[0];
     const listed = isListed(main);
     return {
       name: c.name,
@@ -79,7 +70,7 @@ export default function CardScreen() {
   // Las certificadas (PSA) van en su propio cuadro; el precio principal es el de la carta suelta.
   const raw = card.prices.filter((p) => !isGraded(p.sub_type));
   // Sin ventas (market vacío) se usa el listado más barato y se avisa con ⚠.
-  const main = mainRawPrice(raw, card.game_id);
+  const main = raw.find((p) => p.market !== null) ?? raw.find((p) => p.low !== null) ?? raw[0];
   const mainListed = isListed(main);
   const mainPrice = main ? priceOf(main) : null;
   const updated = main?.updated_at ? new Date(main.updated_at).toLocaleDateString(locale(), { dateStyle: "medium" }) : null;
@@ -120,7 +111,6 @@ export default function CardScreen() {
           {raw.length > 0 && <View style={s.priceBox}>
             <Text style={s.label}>{mainListed ? tr("Precio listado") : tr("Precio actual")}</Text>
             <Text style={[s.bigPrice, mainListed && { color: t.gold }]}>{mainListed ? `⚠ ${money(mainPrice)}` : money(mainPrice)}</Text>
-            {main?.source && <Text style={s.small}>{main.source === "tcgplayer" ? "Mercado de TCGplayer" : main.source === "ebay" ? "Precio raw de eBay" : "Precio raw de PriceCharting"}</Text>}
             {main && main.sub_type !== "Normal" && <Text style={s.muted}>{main.sub_type}</Text>}
             {main?.change_pct != null && main.market_prev != null && (
               <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
@@ -141,7 +131,7 @@ export default function CardScreen() {
           {stacked && <GradedBox t={t} card={card} />}
           {stacked && <AddToPortfolio t={t} productId={card.id} prices={raw} defaultSubType={main?.sub_type} />}
           {/* Solo la versión de la propia carta: inglés, o japonés en los juegos que solo son japoneses. */}
-          <SalesBox t={t} card={card} />
+          <SalesBox t={t} card={card} lang={JP_ONLY_GAMES.has(card.game_id) ? "jp" : "en"} />
           <PriceAlertBox t={t} productId={card.id} subType={main?.sub_type} market={mainPrice} />
           {main?.source === "pricecharting" && isHttps(card.pc_url) && (
             <Pressable onPress={() => openExternal(card.pc_url!)} accessibilityRole="link">
@@ -216,14 +206,14 @@ function SaleRows({ t, sales, heading, open: startOpen }: { t: Theme; sales: Sal
 }
 
 /** Últimas ventas de la carta suelta en eBay, con la misma forma que el cuadro de PSA. Si fallan, la ficha sigue igual. */
-function SalesBox({ t, card }: { t: Theme; card: Card }) {
+function SalesBox({ t, card, lang }: { t: Theme; card: Card; lang: "en" | "jp" }) {
   const s = useMemo(() => styles(t), [t]);
   const money = useMoney();
   const [ebay, setEbay] = useState<EbaySales | null>(null);
   useEffect(() => {
     setEbay(null);
-    api.ebay(card.id, "both").then(setEbay).catch(() => setEbay(null));
-  }, [card.id]);
+    api.ebay(card.id, lang).then(setEbay).catch(() => setEbay(null));
+  }, [card.id, lang]);
   const ok = ebay?.status === "ok" && ebay.avg != null;
   return (
     <View style={[s.priceBox, s.graded]}>
@@ -246,7 +236,7 @@ function SalesBox({ t, card }: { t: Theme; card: Card }) {
             : tr("Estamos juntando las ventas recientes de esta carta. Mientras, revisa la búsqueda:")}
         </Text>
       )}
-      <Pressable onPress={() => openExternal(ebayUrl(card, true, JP_ONLY_GAMES.has(card.game_id) ? "jp" : "en"))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
+      <Pressable onPress={() => openExternal(ebayUrl(card, true, lang))} style={[s.outButton, { alignSelf: "flex-start", marginTop: 6 }]}>
         <Text style={s.outText}>{tr("Ver vendidas ↗")}</Text>
       </Pressable>
     </View>
@@ -302,7 +292,6 @@ function GradedBox({ t, card }: { t: Theme; card: Card }) {
             <Text style={s.gradePrice}>{money(g.avg)}</Text>
           </View>
           <Text style={s.small}>{tr("Mediana de las últimas 3 ventas en {g}, solo PSA.", { g: label })}</Text>
-          <Text style={s.small}>{g.source === "ebay" ? "Precio publicado desde eBay." : "Precio publicado desde PriceCharting."}</Text>
           <SaleRows t={t} sales={g.sales} heading={tr("Últimas ventas · {g}", { g: label })} open />
         </>
       ) : (

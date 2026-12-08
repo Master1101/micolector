@@ -225,7 +225,7 @@ export const api = {
     return get<{ results: SearchResult[] }>(`/search?${params}`, signal).then((r) => r.results);
   },
   card: (id: number) => get<Card>(`/cards/${id}`),
-  ebay: (id: number, lang: "en" | "jp" | "both" = "en") => get<EbaySales>(`/cards/${id}/ebay${lang === "en" ? "" : `?lang=${lang}`}`),
+  ebay: (id: number, lang: "en" | "jp" = "en") => get<EbaySales>(`/cards/${id}/ebay${lang === "jp" ? "?lang=jp" : ""}`),
   graded: (id: number, grade?: string) => get<Graded>(`/cards/${id}/graded${grade ? `?grade=${grade}` : ""}`),
   alerts: () => get<Alerts>("/alerts"),
   createAlert: (a: { product_id: number; sub_type?: string; direction: "below" | "above"; target: number }) =>
@@ -387,7 +387,7 @@ export interface Graded {
 export const isGraded = (subType: string) => /^PSA\s?\d+$/i.test(subType);
 
 export interface EbaySales {
-  lang: "en" | "jp" | "both";
+  lang: "en" | "jp";
   status: "pending" | "ok" | "none" | "blocked" | "error";
   avg: number | null;
   sales: { price: number; date: string | null; title: string }[];
