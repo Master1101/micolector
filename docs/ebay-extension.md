@@ -1,5 +1,15 @@
 # Ventas de eBay y precios de PriceCharting con la extensión (PC de Ogar)
 
+## Versión vigente: recorrido 4.0
+
+La extensión tiene un solo botón para iniciar el recorrido. El servidor ordena las cartas por portafolios, fichas visitadas y precios vencidos (20 días). En cada carta se consulta eBay raw por los idiomas disponibles y PSA 10/9; también PriceCharting raw japonés y PSA 10/9 si existe una ficha emparejada.
+
+Los precios se guardan al terminar cada fuente. La ficha usa TCGplayer para raw inglés; para raw japonés elige el registro más reciente entre PriceCharting y eBay; para PSA 10 prefiere eBay y usa PriceCharting como respaldo. El registro de la extensión mantiene una lista local de cartas actualizadas y permite exportarla a CSV.
+
+Los apartados de versiones anteriores documentan el flujo antiguo. Para instalar el código de la carpeta local, recarga MiColector en edge://extensions o chrome://extensions.
+
+## Guía histórica (versiones 1–3.5)
+
 eBay pide iniciar sesión para ver las **vendidas**, y al navegador controlado por un programa (Playwright) le pone captcha.
 Por eso la lectura semanal la hace una **extensión** en tu Edge o Chrome normal: usa tu sesión de eBay tal cual,
 sin controlar el navegador desde fuera y sin saltarse nada.

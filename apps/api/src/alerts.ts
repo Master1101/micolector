@@ -10,9 +10,13 @@ export const ALERT_LIMITS: Record<string, number> = { free: 1, pro: 10 };
 export async function checkAlerts(userId?: number) {
   await pool.query(
     `update price_alerts a set triggered_at = now(), triggered_price = pc.market, seen = false
-     from prices_current pc
+     from (select distinct on (product_id, sub_type) product_id, sub_type, market
+           from prices_current where source in ('tcgplayer', 'ebay', 'pricecharting') and market is not null
+           order by product_id, sub_type,
+                    updated_at desc,
+                    case when source = 'ebay' then 0 else 1 end) pc
      where ($1::bigint is null or a.user_id = $1) and a.triggered_at is null
-       and pc.product_id = a.product_id and pc.sub_type = a.sub_type and pc.source in ('tcgplayer', 'ebay', 'pricecharting') and pc.market is not null
+       and pc.product_id = a.product_id and pc.sub_type = a.sub_type
        and ((a.direction = 'below' and pc.market <= a.target) or (a.direction = 'above' and pc.market >= a.target))`,
     [userId ?? null],
   );
@@ -28,7 +32,11 @@ export async function listAlerts(userId: number) {
      join products p on p.id = a.product_id
      join sets s on s.id = p.set_id
      join games g on g.id = p.game_id
-     left join prices_current pc on pc.product_id = a.product_id and pc.sub_type = a.sub_type and pc.source in ('tcgplayer', 'ebay', 'pricecharting')
+     left join lateral (
+       select x.market from prices_current x
+       where x.product_id = a.product_id and x.sub_type = a.sub_type and x.source in ('tcgplayer', 'ebay', 'pricecharting')
+       order by x.updated_at desc, case when x.source = 'ebay' then 0 else 1 end limit 1
+     ) pc on true
      where a.user_id = $1
      order by a.triggered_at desc nulls last, a.created_at desc`,
     [userId],

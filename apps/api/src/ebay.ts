@@ -2,8 +2,8 @@
 // vendidas de eBay que usa el trabajo programado. Si eBay bloquea o pide verificación, nos detenemos: no se evade.
 import { pool } from "./db.js";
 
-/** Días para volver a buscar una carta ya buscada (Ogar, 6 dic: 60). */
-export const STALE_DAYS = 60;
+/** Días para volver a buscar precios ya consultados. */
+export const STALE_DAYS = 20;
 export const SALES = 3;
 
 export interface Sale { price: number; date: string | null; title: string; src?: "pc" }
@@ -311,9 +311,24 @@ export function average(sales: Sale[]) {
 
 /** Para la ficha: lo guardado, y si no hay o ya es viejo, pide la carta para la próxima vuelta del trabajo. */
 /** null = la carta no existe; "no_jp" = el juego no tiene versión japonesa. */
-export async function getEbay(productId: number, wanted: Lang = "en") {
+export async function getEbay(productId: number, wanted: Lang | "both" = "en") {
   const game = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [productId]);
   if (!game.rows[0]) return null;
+  if (wanted === "both") {
+    const langs: Lang[] = JP_ONLY_GAMES.has(game.rows[0].game_id) ? ["jp"] : JP_GAMES.has(game.rows[0].game_id) ? ["en", "jp"] : ["en"];
+    for (const lang of langs) await pool.query(
+      `insert into ebay_sales (product_id, lang, grade, priority) values ($1, $2, '', 1)
+       on conflict (product_id, lang, grade) do update set requested_at = now(), priority = least(ebay_sales.priority, 1)`,
+      [productId, lang],
+    );
+    const { rows } = await pool.query<{ lang: Lang; status: string; avg: number | null; sales: Sale[]; fetched_at: string | null; query: string | null }>(
+      `select lang, status, avg_price::float8 as avg, sales, fetched_at, query from ebay_sales
+       where product_id = $1 and lang = any($2::text[]) and grade = ''`, [productId, langs]);
+    const sales = mergeSales(rows.flatMap((r) => r.sales ?? []), []).slice(0, SALES);
+    const latest = rows.map((r) => r.fetched_at).filter(Boolean).sort().at(-1) ?? null;
+    return { lang: "both" as const, status: sales.length ? "ok" : rows.some((r) => r.status === "none") ? "none" : "pending",
+      avg: average(sales), sales, fetched_at: latest, query: rows.find((r) => r.query)?.query ?? null };
+  }
   const lang = langFor(game.rows[0].game_id, wanted);
   if (!lang) return "no_jp" as const;
   const { rows } = await pool.query(
@@ -347,10 +362,19 @@ export async function getGraded(productId: number, wanted?: Grade) {
   );
   return {
     lang,
-    grades: rows.map((r) => ({
-      grade: r.grade as Grade, label: gradeLabel(r.grade), status: r.status as string, avg: r.avg as number | null,
-      sales: (r.sales as Sale[]).slice(0, SALES), fetched_at: r.fetched_at,
-      source: r.query === "pricecharting" ? "pricecharting" : "ebay",
-    })),
+      grades: await Promise.all(rows.map(async (r) => {
+        const label = gradeLabel(r.grade as Grade);
+        const { rows: prices } = await pool.query<{ source: string; market: number | null }>(
+          `select source, market::float8 as market from prices_current
+           where product_id = $1 and sub_type = $2 and source in ('ebay', 'pricecharting') and market is not null
+           order by updated_at desc, case source when 'ebay' then 0 else 1 end limit 1`, [productId, label]);
+        const current = prices[0];
+        return {
+          grade: r.grade as Grade, label, status: r.status as string,
+          avg: current?.market ?? r.avg as number | null,
+          sales: (r.sales as Sale[]).slice(0, SALES), fetched_at: r.fetched_at,
+          source: current?.source ?? (r.query === "pricecharting" ? "pricecharting" : "ebay"),
+        };
+      })),
   };
 }

@@ -3,43 +3,56 @@
 <head>
 <meta charset="utf-8">
 <style>
-  body { width: 320px; margin: 0; padding: 14px; font: 14px system-ui, sans-serif; background: #0A0812; color: #F4F1FF; }
+  body { width: 340px; margin: 0; padding: 14px; font: 14px system-ui, sans-serif; background: #0A0812; color: #F4F1FF; }
   h1 { font-size: 16px; margin: 0 0 4px; }
-  p.muted, .muted { color: #9D96B9; font-size: 12px; margin: 0 0 10px; }
-  label { display: block; font-weight: 600; font-size: 12px; margin: 10px 0 4px; }
-  input, select { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 8px; border: 1px solid #2A2541; background: #14111F; color: #F4F1FF; }
+  .muted { color: #9D96B9; font-size: 12px; margin: 0 0 8px; }
+  label { display: block; font-weight: 600; font-size: 12px; margin: 9px 0 4px; }
+  input, select { width: 100%; box-sizing: border-box; padding: 7px; border-radius: 8px; border: 1px solid #2A2541; background: #14111F; color: #F4F1FF; }
   .row { display: flex; gap: 8px; } .row > div { flex: 1; }
-  .switch { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-weight: 600; }
+  .switch { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-weight: 600; }
   .switch input { width: auto; }
-  button { margin-top: 12px; padding: 9px 12px; border-radius: 8px; border: 0; font-weight: 700; cursor: pointer; }
+  details { margin-top: 10px; } summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  button { margin-top: 10px; padding: 9px 12px; border-radius: 8px; border: 0; font-weight: 700; cursor: pointer; }
   .primary { background: linear-gradient(120deg, #6EF2E0, #B39DFF 38%, #FF8FD0 68%, #FFD27A); color: #120D24; }
   .secondary { background: #14111F; color: #F4F1FF; border: 1px solid #2A2541; }
-  #status { margin-top: 12px; padding: 10px; border-radius: 8px; background: #14111F; font-size: 12px; line-height: 1.5; white-space: pre-line; }
+  .wide { width: 100%; }
+  #status { margin-top: 10px; padding: 10px; border-radius: 8px; background: #14111F; font-size: 12px; line-height: 1.5; white-space: pre-line; }
   #msg { font-size: 12px; margin-top: 8px; color: #4BE3A4; }
 </style>
 </head>
 <body>
-  <h1>MiColector · eBay y PriceCharting</h1>
-  <p class="muted">Una vez por semana lee despacio las ventas de las cartas pendientes con tu sesión de eBay de este navegador, y luego los precios de PriceCharting de los sets japoneses.</p>
-  <div class="switch"><input type="checkbox" id="enabled"><span>Encendida</span></div>
+  <h1>MiColector · Recorrido de precios 4.0</h1>
+  <p class="muted">Actualiza cada carta en una sola corrida: primero portafolios, luego fichas visitadas y al final precios vencidos. Busca ventas en eBay y datos de PriceCharting con tu sesión del navegador.</p>
+  <button class="primary wide" id="openLog">Abrir registro en vivo</button>
+  <div class="switch"><input type="checkbox" id="enabled"><span>Encendida (corre sola)</span></div>
   <label for="token">Token de MiColector (EBAY_INGEST_TOKEN)</label>
   <input id="token" type="password" autocomplete="off" placeholder="Pégalo una vez">
   <div class="row">
+    <div><label for="freq">Cada</label><select id="freq"><option value="week">Semana</option><option value="day">Día</option></select></div>
     <div><label for="day">Día</label>
       <select id="day"><option value="0">Domingo</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option></select></div>
     <div><label for="hour">Hora</label><select id="hour"></select></div>
   </div>
-  <label for="limit">Cartas por semana (empieza con 60; máximo 600)</label>
-  <input id="limit" type="number" min="1" max="600">
-  <div class="switch"><input type="checkbox" id="pc"><span>PriceCharting (japonesas)</span></div>
-  <label for="pcLimit">Sets de PriceCharting por semana (40; máximo 300)</label>
-  <input id="pcLimit" type="number" min="1" max="300">
-  <button class="primary" id="save">Guardar</button>
-  <button class="secondary" id="run">Correr ahora</button>
-  <button class="secondary" id="runPc">Solo PriceCharting ahora</button>
+  <div class="row">
+    <div><label for="limit">Cartas por recorrido (1-600)</label><input id="limit" type="number" min="1" max="600"></div>
+  </div>
+  <details>
+    <summary>Ritmo (para corridas largas)</summary>
+    <div class="row">
+      <div><label for="gapMin">Espera mín. (s)</label><input id="gapMin" type="number" min="8" max="120"></div>
+      <div><label for="gapMax">Espera máx. (s)</label><input id="gapMax" type="number" min="10" max="180"></div>
+    </div>
+    <div class="row">
+      <div><label for="restEvery">Descanso cada (cartas, 0 = nunca)</label><input id="restEvery" type="number" min="0" max="600"></div>
+      <div><label for="restMin">Descanso (min)</label><input id="restMin" type="number" min="1" max="120"></div>
+    </div>
+  </details>
+  <div class="row">
+    <button class="primary" id="save">Guardar</button>
+    <button class="secondary" id="run">Iniciar el recorrido</button>
+  </div>
   <div id="msg"></div>
   <div id="status">Sin corridas todavía.</div>
-  <div id="pcStatus" style="margin-top:8px;padding:10px;border-radius:8px;background:#14111F;font-size:12px;line-height:1.5;white-space:pre-line">PriceCharting: sin corridas todavía.</div>
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>
