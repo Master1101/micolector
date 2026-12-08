@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "MiColector · eBay y PriceCharting",
+  "name": "MiColector · Actualizador de precios",
   "version": "4.0.0",
-  "description": "Recorre el portafolio, cartas visitadas y datos vencidos; lee eBay y PriceCharting con tu sesión y envía los resultados a MiColector.",
+  "description": "Actualiza eBay y PriceCharting por carta, primero portafolios, luego fichas visitadas y después precios vencidos.",
   "permissions": [
     "alarms",
     "storage",
+    "unlimitedStorage",
     "scripting",
     "tabs"
   ],
@@ -19,9 +20,10 @@
     "type": "module"
   },
   "action": {
-    "default_title": "MiColector · Recorrido de precios 4.0",
+    "default_title": "MiColector · Recorrido 4.0",
     "default_popup": "popup.html"
   },
+  "options_page": "registro.html",
   "icons": {
     "128": "icon.png"
   }

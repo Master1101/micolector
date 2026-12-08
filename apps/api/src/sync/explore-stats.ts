@@ -85,13 +85,24 @@ export function chainIndex(rows: { week: string; cur: number; prv: number; n: nu
 
 export async function refreshMarketIndex() {
   const { rows } = await pool.query<{ game_id: number | null; week: string; cur: string; prv: string; n: number }>(
-    `select p.game_id, h.week::text as week, sum(h.market) as cur, sum(prev.market) as prv, count(*)::int as n
-     from price_history h
-     join price_history prev on prev.product_id = h.product_id and prev.sub_type = h.sub_type
-       and prev.source = h.source and prev.week = h.week - 7
-     join products p on p.id = h.product_id and p.is_card
-     where h.week > (select max(week) from price_history) - ${INDEX_WEEKS * 7}
-     group by grouping sets ((p.game_id, h.week), (h.week))`,
+    `with chosen as (
+       select distinct on (p.id, ph.sub_type, ph.week)
+              p.id as product_id, p.game_id, ph.sub_type, ph.week, ph.market
+       from price_history ph join products p on p.id = ph.product_id and p.is_card
+       where ph.market is not null and ph.source in ('tcgplayer', 'ebay', 'pricecharting')
+         and ph.week > (select max(week) from price_history) - ${INDEX_WEEKS * 7}
+       order by p.id, ph.sub_type, ph.week,
+         case when ph.sub_type = 'Normal' and p.game_id in (85, 1063, 1068, 1080, 1081, 1086) and ph.source = 'ebay' then 0
+              when ph.sub_type = 'Normal' and p.game_id in (85, 1063, 1068, 1080, 1081, 1086) and ph.source = 'pricecharting' then 1
+              when ph.sub_type = 'Normal' and ph.source = 'tcgplayer' then 0
+              when ph.sub_type <> 'Normal' and ph.source = 'ebay' then 0 else 2 end
+     ), paired as (
+       select cur.game_id, cur.week, cur.market, prev.market as previous_market
+       from chosen cur join chosen prev on prev.product_id = cur.product_id and prev.sub_type = cur.sub_type
+         and prev.week = cur.week - 7
+     )
+     select game_id, week::text as week, sum(market) as cur, sum(previous_market) as prv, count(*)::int as n
+     from paired group by grouping sets ((game_id, week), (week))`,
   );
   const byGame = new Map<number, { week: string; cur: number; prv: number; n: number }[]>();
   for (const r of rows) {

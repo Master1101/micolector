@@ -28,7 +28,14 @@ export async function listPortfolios(userId: number) {
             round(coalesce(sum(pi.quantity * coalesce(pc.market, pc.low)), 0)::numeric, 2)::float8 as value
      from portfolios p
      left join portfolio_items pi on pi.portfolio_id = p.id
-     left join prices_current pc on pc.product_id = pi.product_id and pc.sub_type = pi.sub_type and pc.source in ('tcgplayer', 'ebay', 'pricecharting')
+     left join products prod on prod.id = pi.product_id
+     left join lateral (
+       select x.market, x.low from prices_current x
+       where x.product_id = pi.product_id and x.sub_type = pi.sub_type and x.source in ('tcgplayer', 'ebay', 'pricecharting')
+       order by case when pi.sub_type = 'Normal' and prod.game_id in (85, 1063, 1068, 1080, 1081, 1086) then 0
+                     when pi.sub_type = 'Normal' and x.source = 'tcgplayer' then 0 else 1 end,
+                x.updated_at desc, case when x.source = 'ebay' then 0 else 1 end limit 1
+     ) pc on true
      where p.user_id = $1
      group by p.id
      order by p.created_at, p.id`,
@@ -183,7 +190,13 @@ export async function getPortfolio(userId: number, portfolioId: number | null = 
      join products p on p.id = pi.product_id
      join sets s on s.id = p.set_id
      join games g on g.id = p.game_id
-     left join prices_current pc on pc.product_id = pi.product_id and pc.sub_type = pi.sub_type and pc.source in ('tcgplayer', 'ebay', 'pricecharting')
+     left join lateral (
+       select x.market, x.low, x.market_prev, x.change_pct from prices_current x
+       where x.product_id = pi.product_id and x.sub_type = pi.sub_type and x.source in ('tcgplayer', 'ebay', 'pricecharting')
+       order by case when pi.sub_type = 'Normal' and p.game_id in (85, 1063, 1068, 1080, 1081, 1086) then 0
+                     when pi.sub_type = 'Normal' and x.source = 'tcgplayer' then 0 else 1 end,
+                x.updated_at desc, case when x.source = 'ebay' then 0 else 1 end limit 1
+     ) pc on true
      where pi.user_id = $1 and ($2::bigint is null or pi.portfolio_id = $2)
      order by coalesce(pc.market, pc.low) * pi.quantity desc nulls last, pi.added_at desc, pi.id`,
     [userId, portfolioId],
@@ -279,15 +292,23 @@ export async function getPortfolioHistory(userId: number, weeks: number, portfol
   const span = Math.min(Math.max(Math.trunc(weeks) || 26, 2), 104);
   const { rows } = await pool.query(
     `with items as (
-       select product_id, sub_type, sum(quantity)::int as quantity from portfolio_items
+       select i.product_id, i.sub_type, sum(i.quantity)::int as quantity, p.game_id from portfolio_items i
+       join products p on p.id = i.product_id
        where user_id = $1 and ($3::bigint is null or portfolio_id = $3)
-       group by product_id, sub_type
+       group by i.product_id, i.sub_type, p.game_id
+     ),
+     sources as (
+       select i.product_id, i.sub_type, pc.source from items i
+       join lateral (select x.source from prices_current x
+         where x.product_id = i.product_id and x.sub_type = i.sub_type and x.source in ('tcgplayer', 'ebay', 'pricecharting')
+         order by case when i.sub_type = 'Normal' and i.game_id not in (85, 1063, 1068, 1080, 1081, 1086) and x.source = 'tcgplayer' then 0 else 1 end,
+                  x.updated_at desc, case when x.source = 'ebay' then 0 else 1 end limit 1) pc on true
      ),
      h as (
        select ph.product_id, ph.sub_type, ph.week, ph.market
        from price_history ph
-       join items i on i.product_id = ph.product_id and i.sub_type = ph.sub_type
-       where ph.source in ('tcgplayer', 'ebay', 'pricecharting') and ph.market is not null and ph.week >= current_date - ($2::int * 7)
+       join sources src on src.product_id = ph.product_id and src.sub_type = ph.sub_type and src.source = ph.source
+       where ph.market is not null and ph.week >= current_date - ($2::int * 7)
      ),
      weeks as (select distinct week from h)
      select to_char(w.week, 'YYYY-MM-DD') as week,

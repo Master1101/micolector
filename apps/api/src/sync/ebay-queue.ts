@@ -6,7 +6,7 @@ import { observePrice, refreshMainFromDecision, selectWinningPrice } from "../pr
 import { migrate } from "../migrate.js";
 import { HISTORY_MIN_MARKET } from "./derived.js";
 import { gameRank } from "../game-rank.js";
-import { average, mergeSales, EBAY_PRICED_GAMES, KAYOU_GAMES, ebayQuery, type Grade, gradeLabel, JP_ONLY_GAMES, isChallenge, keepSale, type Lang, parseSold, type Sale, soldUrl, STALE_DAYS } from "../ebay.js";
+import { average, mergeSales, EBAY_PRICED_GAMES, KAYOU_GAMES, ebayQuery, type Grade, gradeLabel, JP_ONLY_GAMES, JP_GAMES, isChallenge, keepSale, type Lang, parseSold, type Sale, soldUrl, STALE_DAYS } from "../ebay.js";
 
 /** Lo que regresa la página de vendidas: su HTML, la URL final (tras redirecciones) y el código HTTP. */
 export interface Page { html: string; url: string; status: number }
@@ -102,8 +102,8 @@ export async function pickQueue(limit: number): Promise<QueueItem[]> {
     [[...JP_ONLY_GAMES]],
   );
   await fillByPopularity(limit);
-  const { rows } = await pool.query(
-    `select e.product_id, e.lang, e.grade, e.priority, p.name, p.number, s.name as set_name
+  const dueRows = async () => pool.query(
+    `select e.product_id, e.lang, e.grade, e.priority, p.game_id, p.name, p.number, s.name as set_name
      from ebay_sales e join products p on p.id = e.product_id join sets s on s.id = p.set_id
      where e.fetched_at is null or e.fetched_at < now() - ($1::int * interval '1 day')
         or (e.status in ('error','blocked') and e.fetched_at < now() - interval '6 hours')
@@ -111,10 +111,53 @@ export async function pickQueue(limit: number): Promise<QueueItem[]> {
      limit $2`,
     [STALE_DAYS, limit],
   );
+  let { rows } = await dueRows();
+  // La extensión 4.0 recorre una carta y consulta de una vez todas sus variantes e idiomas disponibles.
+  // Creamos solo las combinaciones que aún no tienen fila; las ya consultadas conservan su fecha de vencimiento.
+  const variants = new Map<string, { id: number; lang: Lang; grade: string; priority: number }>();
+  for (const r of rows) {
+    const langs: Lang[] = JP_ONLY_GAMES.has(r.game_id) ? ["jp"] : JP_GAMES.has(r.game_id) ? ["en", "jp"] : ["en"];
+    for (const lang of langs) for (const grade of ["", "psa10", "psa9"]) {
+      const key = `${r.product_id}:${lang}:${grade}`;
+      variants.set(key, { id: r.product_id, lang, grade, priority: r.priority });
+    }
+  }
+  if (variants.size) {
+    const values = [...variants.values()];
+    await pool.query(
+      `insert into ebay_sales (product_id, lang, grade, priority)
+       select * from unnest($1::int[], $2::text[], $3::text[], $4::int[])
+       on conflict (product_id, lang, grade) do nothing`,
+      [values.map((x) => x.id), values.map((x) => x.lang), values.map((x) => x.grade), values.map((x) => x.priority)],
+    );
+    ({ rows } = await dueRows());
+  }
   return rows.map((r) => {
     const query = ebayQuery(r.name, r.number, r.set_name, r.lang, r.grade);
     const why = r.priority <= 0 ? "portafolio" : r.priority === 1 ? "abierta" : "relleno";
     return { product_id: r.product_id, lang: r.lang, grade: r.grade, name: r.name, number: r.number, set_name: r.set_name, query, url: soldUrl(query), why } as QueueItem;
+  });
+}
+
+/** Cola para la extensión 4.0: devuelve todas las búsquedas pendientes de las primeras N cartas, agrupadas por carta. */
+export async function pickUnifiedQueue(limit: number): Promise<QueueItem[]> {
+  const seeded = await pickQueue(Math.min(limit * 6, 3600));
+  const ids = [...new Set(seeded.map((x) => x.product_id))].slice(0, limit);
+  if (!ids.length) return [];
+  const { rows } = await pool.query(
+    `select e.product_id, e.lang, e.grade, e.priority, p.game_id, p.name, p.number, s.name as set_name
+     from ebay_sales e join products p on p.id = e.product_id join sets s on s.id = p.set_id
+     where e.product_id = any($2::int[])
+       and (e.fetched_at is null or e.fetched_at < now() - ($1::int * interval '1 day')
+            or (e.status in ('error','blocked') and e.fetched_at < now() - interval '6 hours'))
+     order by e.priority, e.fetched_at nulls first, e.requested_at desc, e.product_id, e.lang, e.grade`,
+    [STALE_DAYS, ids],
+  );
+  return rows.map((r) => {
+    const query = ebayQuery(r.name, r.number, r.set_name, r.lang, r.grade);
+    const why = r.priority <= 0 ? "portafolio" : r.priority === 1 ? "abierta" : "relleno";
+    return { product_id: r.product_id, lang: r.lang, grade: r.grade, name: r.name, number: r.number,
+      set_name: r.set_name, query, url: soldUrl(query), why } as QueueItem;
   });
 }
 
@@ -303,7 +346,7 @@ export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "
   let subType: string | null = item.grade ? gradeLabel(item.grade) : null;
   if (!subType) {
     const { rows } = await pool.query<{ game_id: number }>("select game_id from products where id = $1", [item.product_id]);
-    if (!rows[0] || !EBAY_PRICED_GAMES.has(rows[0].game_id) || (item.lang !== "jp" && !KAYOU_GAMES.has(rows[0].game_id))) return;
+    if (!rows[0] || (item.lang !== "jp" && !EBAY_PRICED_GAMES.has(rows[0].game_id) && !KAYOU_GAMES.has(rows[0].game_id))) return;
     subType = "Normal";
   }
   await pool.query(
@@ -322,7 +365,7 @@ export async function applyPrice(item: Pick<QueueItem, "product_id" | "lang" | "
       [item.product_id, subType, avg],
     );
   }
-  // Conservamos también PriceCharting; el selector compara ambas fuentes.
+  // Se conservan ambas fuentes; la ficha elige eBay para PSA y el dato japonés más reciente para Normal.
   if (!item.grade) {
     await pool.query(
       `update products p set main_sub_type = pc.sub_type, main_market = pc.market, main_change_pct = pc.change_pct, main_listed = false
