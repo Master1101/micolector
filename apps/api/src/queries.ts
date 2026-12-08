@@ -194,7 +194,10 @@ export async function getCard(id: number) {
   const [prices, history, stats, versions, pcUrl] = await Promise.all([
     pool.query(
       `select sub_type, source, low, mid, high, market, market_prev, change_pct, direct_low, currency, updated_at
-       from prices_current where product_id = $1 order by (market is null), market desc`,
+       from prices_current pc where product_id = $1
+       order by case when exists (select 1 from price_decisions d where d.product_id = pc.product_id
+                                  and d.sub_type = pc.sub_type and d.winner_source = pc.source) then 0 else 1 end,
+                (market is null), market desc`,
       [id],
     ),
     pool.query(
